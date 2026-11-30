@@ -1,10 +1,5 @@
 package com.example.fragmject.feature.authenticator.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,40 +27,33 @@ fun EmptyState(
     description: String,
     modifier: Modifier = Modifier,
 ) {
-    AnimatedVisibility(
-        visible = true,
-        enter = fadeIn(tween(400)) + scaleIn(tween(400), initialScale = 0.85f),
-        exit = fadeOut(tween(300)),
-        modifier = modifier,
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+                .size(80.dp)
+                .background(color = MaterialTheme.colorScheme.surfaceVariant, shape = CircleShape),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    .background(color = MaterialTheme.colorScheme.surfaceVariant, shape = CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(text = "\uD83D\uDD10", fontSize = 36.sp)
-            }
-            Spacer(Modifier.height(16.dp))
-            Text(
-                text = title,
-                fontSize = 20.sp,
-                fontFamily = FontFamily.Serif,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = description,
-                fontSize = 14.sp,
-                textAlign = TextAlign.Center,
-            )
+            Text(text = "\uD83D\uDD10", fontSize = 36.sp)
         }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = title,
+            fontSize = 20.sp,
+            fontFamily = FontFamily.Serif,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = description,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+        )
     }
 }

@@ -22,9 +22,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
@@ -52,6 +54,10 @@ import com.example.fragmject.core.ui.components.rememberCollectInteraction
 import com.example.fragmject.core.ui.mapper.rememberArticleFeedData
 import com.example.fragmject.core.ui.utils.AvatarUtils
 import com.example.fragmject.core.ui.utils.getScreenWidth
+import kotlin.math.roundToInt
+
+/** 头像折叠后的最小缩放（相对标题栏高度）；昵称的避让位置依赖它，所以提成共用常量。 */
+private const val AVATAR_MIN_SCALE = 0.75f
 
 @Composable
 fun UserScreen(
@@ -115,23 +121,42 @@ private fun BoxScope.UserHeaderContent(
                 )
             }
             .clip(CircleShape)
-            .size(state.titleBarSize * state.targetPercent.value.coerceAtLeast(0.75f))
+            .size(state.titleBarSize * state.targetPercent.value.coerceAtLeast(AVATAR_MIN_SCALE))
             .align(Alignment.Center)
     )
+    // 昵称：折叠态紧贴头像右侧、单行省略；展开态居中显示在头像下方。
+    // 不能再用「文字中心 + 固定偏移」，长昵称会向两侧对称撑开而盖住头像和返回按钮（见 NicknameGeometry）。
+    // 折叠进度只在 layout 阶段读取，拖动过程中不触发重组。
     Text(
         text = coin.nickname,
-        modifier = Modifier
-            .offset {
-                val percent = state.targetPercent.value
-                val titleBarDouble = state.titleBarSizePx * 2
-                IntOffset(
-                    x = -((avatarOffsetXPx - titleBarDouble) * (1 - percent)).toInt(),
-                    y = (with(density) { 35.dp.roundToPx() } * percent).toInt(),
-                )
-            }
-            .align(Alignment.Center),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         fontSize = 16.sp,
         color = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier
+            .layout { measurable, constraints ->
+                val boxWidth = constraints.maxWidth
+                val percent = state.targetPercent.value.coerceIn(0f, 1f)
+                val geometry = NicknameGeometry(
+                    boxWidth = boxWidth.toFloat(),
+                    // 与上面头像的偏移公式一致：折叠态头像中心 = 容器中心 -（avatarOffsetXPx - 标题栏）
+                    avatarCenterX = boxWidth / 2f - (avatarOffsetXPx - state.titleBarSizePx),
+                    avatarHalf = state.titleBarSizePx * AVATAR_MIN_SCALE / 2f,
+                    gap = 8.dp.toPx(),
+                    endPadding = 12.dp.toPx(),
+                    sidePadding = 16.dp.toPx(),
+                )
+                val placeable = measurable.measure(
+                    constraints.copy(minWidth = 0, maxWidth = geometry.maxWidth(percent).roundToInt()),
+                )
+                layout(boxWidth, placeable.height) {
+                    placeable.place(
+                        x = geometry.left(percent, placeable.width.toFloat()).roundToInt(),
+                        y = (35.dp.toPx() * percent).roundToInt(),
+                    )
+                }
+            }
+            .align(Alignment.Center),
     )
     Text(
         text = "积分:${coin.coinCount}",

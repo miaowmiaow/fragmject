@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
@@ -23,12 +22,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -47,20 +44,16 @@ import com.example.fragmject.core.ui.components.ContentStateBox
 import com.example.fragmject.core.ui.components.PagingSwipeRefreshBox
 import com.example.fragmject.core.ui.components.contentPhase
 import com.example.fragmject.core.ui.components.rememberCollapsingHeaderState
-import com.example.fragmject.core.ui.utils.getScreenWidth
 import com.example.fragmject.feature.user.impl.R
+import kotlin.math.roundToInt
 
 @Composable
 fun MyCoinScreen(
     viewModel: MyCoinViewModel = hiltViewModel(),
 ) {
-    val context = LocalContext.current
     val userNavigator = LocalNavigators.current.user
     val onNavigateUp = LocalOnNavigateUp.current
-    val density = LocalDensity.current
-    val sw = context.getScreenWidth()
     val collapsingHeaderState = rememberCollapsingHeaderState()
-    val coinOffsetXPx = (sw - collapsingHeaderState.titleBarSizePx) / 2
     val coin by viewModel.coin.collectAsStateWithLifecycle()
     val pagingItems = viewModel.pagingFlow.collectAsLazyPagingItems()
     Scaffold(
@@ -78,9 +71,7 @@ fun MyCoinScreen(
             ) {
                 MyCoinCollapsingTitle(
                     coinCount = coin.coinCount,
-                    coinOffsetXPx = coinOffsetXPx,
                     state = collapsingHeaderState,
-                    density = density,
                 )
             }
         },
@@ -110,44 +101,67 @@ private fun BoxScope.MyCoinRankAction(
     }
 }
 
-/** 折叠头部里的「我的积分」与积分总数，随折叠进度收缩位移。 */
+/**
+ * 折叠头部里的「我的积分」与积分总数。
+ *
+ * 折叠态两段文字同排：标签贴着返回按钮，积分数紧跟标签实测宽度之后；展开态上下分行各自居中。
+ * 因为积分数的位置依赖标签的实测宽度，所以用一个 [Layout] 同时摆放两者，而不是各自 `offset`
+ * （旧写法把标签宽度写死进偏移量，字号放大后会压住返回按钮，见 [MyCoinTitleGeometry]）。
+ * 折叠进度在 layout 阶段读取；积分数字号随进度变化，仍在组合阶段读取（与旧行为一致）。
+ */
 @Composable
 private fun BoxScope.MyCoinCollapsingTitle(
     coinCount: String,
-    coinOffsetXPx: Float,
     state: CollapsingHeaderState,
-    density: Density,
 ) {
-    Text(
-        text = "我的积分",
-        modifier = Modifier
-            .offset {
-                IntOffset(
-                    x = -((coinOffsetXPx - state.titleBarSizePx - with(
-                        density
-                    ) { 10.dp.roundToPx() }) * (1 - state.targetPercent.value)).toInt(),
-                    y = -(state.titleBarSizePx * state.targetPercent.value).toInt()
-                )
-            }
-            .align(Alignment.Center),
-        fontSize = 16.sp,
-        color = MaterialTheme.colorScheme.onPrimaryContainer,
-    )
-    Text(
-        text = coinCount,
-        modifier = Modifier
-            .offset {
-                IntOffset(
-                    x = -((coinOffsetXPx - state.titleBarSizePx - with(
-                        density
-                    ) { 75.dp.roundToPx() }) * (1 - state.targetPercent.value)).toInt(),
-                    y = (with(density) { 10.dp.roundToPx() } * state.targetPercent.value).toInt()
-                )
-            }
-            .align(Alignment.Center),
-        fontSize = 64.sp * state.targetPercent.value.coerceAtLeast(0.25f),
-        color = MaterialTheme.colorScheme.onPrimaryContainer,
-    )
+    val textColor = MaterialTheme.colorScheme.onPrimaryContainer
+    Layout(
+        content = {
+            Text(
+                text = "我的积分",
+                maxLines = 1,
+                fontSize = 16.sp,
+                color = textColor,
+            )
+            Text(
+                text = coinCount,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                fontSize = 64.sp * state.targetPercent.value.coerceAtLeast(0.25f),
+                color = textColor,
+            )
+        },
+        modifier = Modifier.matchParentSize(),
+    ) { measurables, constraints ->
+        val boxWidth = constraints.maxWidth
+        val boxHeight = constraints.maxHeight
+        val percent = state.targetPercent.value.coerceIn(0f, 1f)
+        val geometry = MyCoinTitleGeometry(
+            boxWidth = boxWidth.toFloat(),
+            // 返回按钮 / 排行榜按钮都是 IconButton 的最小交互尺寸 48dp
+            startInset = 48.dp.toPx(),
+            endInset = 48.dp.toPx(),
+            gap = 10.dp.toPx(),
+            sidePadding = 16.dp.toPx(),
+        )
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val label = measurables[0].measure(loose)
+        val labelWidth = label.width.toFloat()
+        val number = measurables[1].measure(
+            loose.copy(maxWidth = geometry.numberMaxWidth(percent, labelWidth).roundToInt()),
+        )
+        layout(boxWidth, boxHeight) {
+            // 竖向：两段文字都以容器中线为基准，标签展开时上移一个标题栏高度，积分数下移 10dp
+            label.place(
+                x = geometry.labelLeft(percent, labelWidth).roundToInt(),
+                y = (boxHeight - label.height) / 2 - (state.titleBarSizePx * percent).roundToInt(),
+            )
+            number.place(
+                x = geometry.numberLeft(percent, labelWidth, number.width.toFloat()).roundToInt(),
+                y = (boxHeight - number.height) / 2 + (10.dp.toPx() * percent).roundToInt(),
+            )
+        }
+    }
 }
 
 /** 积分明细列表。 */

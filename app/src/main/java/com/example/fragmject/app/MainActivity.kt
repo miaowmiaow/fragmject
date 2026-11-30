@@ -176,10 +176,6 @@ class MainActivity : ComponentActivity() {
         if (!securityBlocked) {
             webViewPool.prepare(applicationContext)
         }
-        // 仅在 Debug 构建中启用 WebView 调试，避免在 Release 包暴露调试接口
-        if (BuildConfig.DEBUG) {
-            webViewPool.setDebuggingEnabled(true)
-        }
     }
 
     override fun onNewIntent(intent: Intent) {

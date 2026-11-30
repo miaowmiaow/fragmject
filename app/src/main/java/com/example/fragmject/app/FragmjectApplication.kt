@@ -97,6 +97,17 @@ class FragmjectApplication : Application(), SingletonImageLoader.Factory {
     @ImageOkHttpClient
     lateinit var imageClient: OkHttpClient
 
+    override fun onCreate() {
+        // Hilt 在 super.onCreate() 内完成 @Inject 字段注入，webViewPool 必须在它之后使用
+        super.onCreate()
+        // 仅在 Debug 构建中启用 WebView 调试，避免在 Release 包暴露调试接口。
+        // 这是进程级开关（WebView.setWebContentsDebuggingEnabled 是静态方法），
+        // 不依赖 Activity，放在 Application 里与 onTrimMemory 对池子的管理放在同一处。
+        if (BuildConfig.DEBUG) {
+            webViewPool.setDebuggingEnabled(true)
+        }
+    }
+
     /**
      * 单例 [ImageLoader]（Coil 3：Application 实现 [SingletonImageLoader.Factory] 即被自动识别）。
      *

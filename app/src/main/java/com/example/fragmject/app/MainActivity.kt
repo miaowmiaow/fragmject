@@ -40,7 +40,6 @@ import com.example.fragmject.core.domain.repository.HomeRepository
 import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.contract.Navigators
 import com.example.fragmject.core.navigation.runtime.NavContentContributor
-import com.example.fragmject.core.webview.WebViewPool
 import com.example.security.SecurityGuard
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -90,9 +89,6 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var themeState: ThemeState
-
-    @Inject
-    lateinit var webViewPool: WebViewPool
 
     @Inject
     lateinit var navigationDispatcher: NavigationDispatcher
@@ -170,11 +166,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-        }
-        // WebView 预创建（内部已在主线程 IdleHandler 中执行，不阻塞首帧）
-        // 阻断时跳过：进程即将被终止，预创建只会拖慢提示页首帧
-        if (!securityBlocked) {
-            webViewPool.prepare(applicationContext)
         }
     }
 

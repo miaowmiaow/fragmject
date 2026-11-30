@@ -13,8 +13,17 @@ import android.webkit.WebView
  * 实现见 core:webview 的 [WebViewPoolManager]（由 Hilt 以单例提供）。
  */
 interface WebViewPool {
-    /** 应用启动后预创建一个空闲 WebView，供下次 obtain 复用。 */
-    fun prepare(context: Context)
+    /**
+     * 进程级装配：由实现自行注册内存压力回调（`onTrimMemory` / `onLowMemory` 的档位映射
+     * 属于池的内部策略，组合根不再感知）、按需开启调试、并做启动预热。
+     *
+     * 组合根（`:app`）只负责在 `Application.onCreate` 调一次，之后不再有池相关代码；
+     * 整个进程只应调用一次，重复调用由实现忽略。
+     *
+     * @param debuggable 是否开启 WebView 远程调试。仅可调试包传 true，
+     *   release 传 false（`BuildConfig.DEBUG` 在 release 为常量 false，R8 会折叠掉该分支）。
+     */
+    fun install(debuggable: Boolean)
 
     /** 获取一个 WebView 实例（keep-alive 命中 → 空闲位 → 全新创建）。 */
     fun obtain(context: Context, url: String): WebView
@@ -27,11 +36,4 @@ interface WebViewPool {
 
     /** 极端缺内存时彻底释放所有 WebView。 */
     fun releaseAll()
-
-    /**
-     * 开关 WebView 远程调试（对应 WebView.setWebContentsDebuggingEnabled）。
-     *
-     * 收敛到本契约，避免组合根（app）直接引用 android.webkit.WebView。
-     */
-    fun setDebuggingEnabled(enabled: Boolean)
 }

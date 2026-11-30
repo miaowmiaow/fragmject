@@ -111,7 +111,7 @@ class ArchitecturePlatformApiTest {
      * WebView 平台类型（WebView / CookieManager / WebResourceRequest…）是 UI 基础设施的
      * 实现细节；其他模块必须经 core:webview 的封装使用：
      * - 链接判定 / 长按命中 → [WebViewCommons]
-     * - 调试开关 → WebViewPool.setDebuggingEnabled
+     * - 调试开关 → WebViewPool.install(debuggable = …)
      *
      * 例外：`feature:demo:impl` 是平台 API 演示模块，允许直接使用 WebView 演示原生能力，
      * 业务 feature 不得效仿。

@@ -2,9 +2,11 @@ package com.example.fragmject.core.webview
 
 import android.annotation.SuppressLint
 import android.app.ActivityManager
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.MutableContextWrapper
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
@@ -27,6 +29,8 @@ import kotlinx.coroutines.launch
  * - 维护一个空闲 WebView 实例做热身复用，使用 [MutableContextWrapper] 在 Activity 之间安全切换 baseContext，
  *   不再以 url 为 key 持有多个实例，避免内存堆积与回调闭包泄漏。
  * - 维护 keep-alive 池，实现「详情页返回时不重新加载、不丢失操作」。
+ * - 以 [ComponentCallbacks2] 的形式自管内存压力回收：`onTrimMemory` / `onLowMemory` 的档位映射
+ *   属于池的内部策略，不再散落到组合根 [android.app.Application] 与 Activity。
  *
  * 缓存与加载优化职责已拆至 [WebResourceCacheManager]。
  */
@@ -35,7 +39,7 @@ import kotlinx.coroutines.launch
 class WebViewPoolManager @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val appScope: AppCoroutineScope,
-) : WebViewPool {
+) : WebViewPool, ComponentCallbacks2 {
 
     companion object {
         private const val TAG = "WebViewPoolManager"
@@ -126,14 +130,79 @@ class WebViewPoolManager @Inject constructor(
         return webView
     }
 
+    /** [install] 只装配一次：重复调用会重复注册进程回调，也会让首轮预热白跑。 */
+    private var installed = false
+
     /**
-     * 应用启动后调用：
+     * 进程级装配（见 [WebViewPool.install]）：把三件「进程级」的事一次做完，
+     * 组合根（`:app`）因此不再持有任何池策略。
+     *
+     * 1. 注册内存压力回调（[onTrimMemory] / [onLowMemory]）；
+     * 2. 可调试包开启 WebView 远程调试（`WebView.setWebContentsDebuggingEnabled` 是静态进程开关）；
+     * 3. 预创建一个空闲 WebView（[warmUp]）。
+     *
+     * 这里只往主线程 post 任务，真正的 `new WebView` 发生在主线程**空闲点**，
+     * 因此放在 `Application.onCreate` 不会把 WebView 初始化挪进冷启动关键路径。
+     * 回调不反注册：单例与进程同寿，注销只在进程退出时才有意义。
+     */
+    override fun install(debuggable: Boolean) {
+        if (installed) return
+        installed = true
+        appContext.registerComponentCallbacks(this)
+        // 只在 true 时调用：release 下连 `WebView` 类的加载都推迟到空闲预热，避免给冷启动
+        // 额外增加一次 WebView provider 装载（false 是平台默认值，不调用等价）。
+        if (debuggable) {
+            WebView.setWebContentsDebuggingEnabled(true)
+        }
+        warmUp()
+    }
+
+    /**
+     * 系统内存压力回调：把 WebView 池按档位分级释放。
+     *
+     * - UI 隐藏（应用切到后台）：先把 keep-alive 池清空，仅保留 1 个空闲热身实例，
+     *   既显著降低后台内存占用，又能让用户回到前台时秒开。
+     * - 应用进程已被放进 LRU 后台名单且系统资源紧张：彻底释放，避免被系统直接 kill。
+     * - 前台运行但系统内存紧张：同上，按等级降级保活策略。
+     *
+     * WebView 单实例约 30~80MB，keep-alive 池上限为 8 个，在低端机上前台峰值可达数百 MB。
+     * 主动响应 onTrimMemory 可在系统承压前释放资源，比被动等待 GC/被 kill 友好得多。
+     *
+     * 只在 [install] 之后才会被系统回调；状态全是进程级，因此不依赖任何 Activity 存活。
+     */
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        when (level) {
+            // UI 完全隐藏：用户切到后台/锁屏；保留 spare，清空 keep-alive。
+            ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> trimToSpare()
+            // 进程仍在前台，但系统内存紧张：先做温和回收。
+            ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE,
+            ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> trimToSpare()
+            // 进程已进入后台 LRU，且系统内存严重不足：彻底释放，争取不被 kill。
+            ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL,
+            ComponentCallbacks2.TRIM_MEMORY_BACKGROUND,
+            ComponentCallbacks2.TRIM_MEMORY_MODERATE,
+            ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> releaseAll()
+
+            else -> Unit
+        }
+    }
+
+    @Deprecated("Deprecated in Java", ReplaceWith("releaseAll()"))
+    override fun onLowMemory() {
+        // 老接口的极端兜底：直接释放全部 WebView。
+        releaseAll()
+    }
+
+    /** 池不关心配置变更，实现该接口只为拿到内存压力回调。 */
+    override fun onConfigurationChanged(newConfig: Configuration) = Unit
+
+    /**
      * 用 ApplicationContext 预创建一个空闲 WebView，下次 obtain 直接复用，省掉首屏 WebView 初始化耗时。
      */
-    override fun prepare(context: Context) {
-        val appCtx = context.applicationContext
-        val handler = Handler(appCtx.mainLooper)
-        val warmup = Runnable { warmupSpareWebView(appCtx) }
+    private fun warmUp() {
+        val handler = Handler(appContext.mainLooper)
+        val warmup = Runnable { warmupSpareWebView() }
         // 用 IdleHandler 把预热放到主线程**真正空闲**时：new WebView 会触发 provider/so
         // 加载与渲染进程预热，典型 50–300ms 主线程停顿；固定 postDelayed(500) 无法保证
         // 那一刻主线程是空闲的，往往正好落在首屏加载/骨架屏期间造成掉帧。
@@ -147,11 +216,11 @@ class WebViewPoolManager @Inject constructor(
         }
     }
 
-    private fun warmupSpareWebView(appContext: Context) {
+    private fun warmupSpareWebView() {
         if (spareWebView == null) {
             try {
                 // 用 ApplicationContext 创建，保证空闲实例从一开始就不持有 Activity
-                spareWebView = create(appContext.applicationContext)
+                spareWebView = create(appContext)
             } catch (e: Exception) {
                 Log.e(TAG, "warmupSpareWebView failed", e)
             }
@@ -194,7 +263,6 @@ class WebViewPoolManager @Inject constructor(
             (webView.parent as ViewGroup).removeView(webView)
         }
         // 复用前清掉残留的回调闭包，避免上一个页面的 client 污染当前页
-        webView.tag = null
         webView.webChromeClient = null
         webView.webViewClient = WebViewClient()
         webView.setOnLongClickListener(null)
@@ -224,7 +292,6 @@ class WebViewPoolManager @Inject constructor(
             webView.webViewClient = WebViewClient()
             webView.setOnLongClickListener(null)
             webView.setDownloadListener(null)
-            webView.tag = null
             if (webView.parent != null) {
                 (webView.parent as ViewGroup).removeView(webView)
             }
@@ -323,14 +390,10 @@ class WebViewPoolManager @Inject constructor(
         }
     }
 
-    override fun setDebuggingEnabled(enabled: Boolean) {
-        WebView.setWebContentsDebuggingEnabled(enabled)
-    }
-
     /**
      * 中等内存压力时调用：清空 keep-alive 池中所有缓存的 WebView，仅保留一个空闲热身实例。
      *
-     * 主要应对 onTrimMemory 的 TRIM_MEMORY_BACKGROUND / TRIM_MEMORY_RUNNING_LOW 等档位：
+     * 主要应对 [onTrimMemory] 的 TRIM_MEMORY_BACKGROUND / TRIM_MEMORY_RUNNING_LOW 等档位：
      * 此时仍有继续使用的可能，因此保留 spare 让下一次 obtain 仍可秒开；
      * 但已经堆积的 keep-alive 实例（每个约 30~80MB）应当主动释放，给系统腾出内存。
      */

@@ -100,11 +100,11 @@ class FragmjectApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         // Hilt 在 super.onCreate() 内完成 @Inject 字段注入，webViewPool 必须在它之后使用
         super.onCreate()
-        // 仅在 Debug 构建中启用 WebView 调试，避免在 Release 包暴露调试接口。
-        // 这是进程级开关（WebView.setWebContentsDebuggingEnabled 是静态方法），
-        // 不依赖 Activity，放在 Application 里与 onTrimMemory 对池子的管理放在同一处。
-        if (BuildConfig.DEBUG) {
-            webViewPool.setDebuggingEnabled(true)
+        // WebView 池是进程级资源：装配（注册内存压力回调）、调试开关、启动预热都由池自己负责，
+        // 组合根这里只决定「何时开始」，不再出现 onTrimMemory 档位映射之类的池策略。
+        // 安全阻断时进程会在 ~1.2s 内被 native SIGKILL，跳过预热以免白建 WebView、拖慢提示页首帧。
+        if (!SecurityGuard.isBlocked()) {
+            webViewPool.install(debuggable = BuildConfig.DEBUG)
         }
     }
 
@@ -145,41 +145,4 @@ class FragmjectApplication : Application(), SingletonImageLoader.Factory {
             }
             .build()
     }
-
-    /**
-     * 响应系统内存压力：把 WebView 池按档位分级释放。
-     *
-     * - UI 隐藏（应用切到后台）：先把 keep-alive 池清空，仅保留 1 个空闲热身实例，
-     *   既显著降低后台内存占用，又能让用户回到前台时秒开。
-     * - 应用进程已被放进 LRU 后台名单且系统资源紧张：彻底释放，避免被系统直接 kill。
-     * - 前台运行但系统内存紧张：同上，按等级降级保活策略。
-     *
-     * WebView 单实例约 30~80MB，keep-alive 池上限为 8 个，在低端机上前台峰值可达数百 MB。
-     * 主动响应 onTrimMemory 可在系统承压前释放资源，比被动等待 GC/被 kill 友好得多。
-     */
-    @Suppress("DEPRECATION")
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        when (level) {
-            // UI 完全隐藏：用户切到后台/锁屏；保留 spare，清空 keep-alive。
-            TRIM_MEMORY_UI_HIDDEN -> webViewPool.trimToSpare()
-            // 进程仍在前台，但系统内存紧张：先做温和回收。
-            TRIM_MEMORY_RUNNING_MODERATE,
-            TRIM_MEMORY_RUNNING_LOW -> webViewPool.trimToSpare()
-            // 进程已进入后台 LRU，且系统内存严重不足：彻底释放，争取不被 kill。
-            TRIM_MEMORY_RUNNING_CRITICAL,
-            TRIM_MEMORY_BACKGROUND,
-            TRIM_MEMORY_MODERATE,
-            TRIM_MEMORY_COMPLETE -> webViewPool.releaseAll()
-
-            else -> Unit
-        }
-    }
-
-    override fun onLowMemory() {
-        super.onLowMemory()
-        // 老接口的极端兜底：直接释放全部 WebView。
-        webViewPool.releaseAll()
-    }
-
 }

@@ -196,7 +196,11 @@ private fun WebViewHost(
                 webViewClient =
                     PooledWebViewClient(callbacks, webResourceCache) { chromeClient.resetInjection() }
                 loadUrlIfNeeded(this, url, webResourceCache)
-                tag?.let { title -> callbacks.onTitle(title.toString()) }
+                // keep-alive 命中时页面不会重新加载，onReceivedTitle 不会再回调，
+                // 必须从实例自身回读当前页标题，否则二次进入后顶栏标题为空
+                // （标题同时被收藏 / 浏览记录使用，空串会写脏数据）。
+                // 空白标题不上抛：新建或新载入的实例此时还没有标题，交给后续 onReceivedTitle。
+                title?.takeIf { it.isNotBlank() }?.let(callbacks.onTitle)
                 onCreated(this)
             }
         },

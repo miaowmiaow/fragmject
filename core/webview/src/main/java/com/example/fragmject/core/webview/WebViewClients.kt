@@ -54,7 +54,6 @@ internal class PooledWebChromeClient(
     override fun onReceivedTitle(view: WebView?, title: String?) {
         super.onReceivedTitle(view, title)
         callbacks.onTitle(title)
-        view?.tag = title
     }
 
     override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {

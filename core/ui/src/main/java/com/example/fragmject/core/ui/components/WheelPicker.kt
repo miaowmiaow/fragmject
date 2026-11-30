@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -45,7 +45,7 @@ fun <T> WheelPicker(
             initialFirstVisibleItemIndex = startIndex - startIndex.floorMod(size) + selectIndex,
             initialFirstVisibleItemScrollOffset = ((itemHeightPx - pickerHeightPx) / 2).roundToInt(),
         )
-        val layoutInfo by remember { derivedStateOf { listState.layoutInfo } }
+        val layoutInfo by remember { computedStateOf { listState.layoutInfo } }
         LazyColumn(
             modifier = Modifier,
             state = listState,

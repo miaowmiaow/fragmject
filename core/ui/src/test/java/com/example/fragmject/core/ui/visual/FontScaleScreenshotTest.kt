@@ -6,11 +6,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -105,25 +103,19 @@ class FontScaleScreenshotTest {
      * 主题色回归：Slider / Switch 读的是 colorScheme.primary。
      * 曾因 AppDarkColorScheme 未定义 primary 而落到 Material3 默认紫色。
      */
-    @Suppress("DEPRECATION")
     @Test
     fun themeControls_at1_0x() = captureControls(1f, "theme-controls_1.0x")
 
-    @Suppress("DEPRECATION")
     @Test
     fun themeControlsDark_at1_0x() = captureControls(1f, "theme-controls-dark_1.0x", darkTheme = true)
 
-    @Suppress("DEPRECATION")
     private fun captureControls(fontScale: Float, name: String, darkTheme: Boolean = false) {
         composeRule.setContent {
             AppTheme(darkTheme = darkTheme, fontScale = fontScale) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    var value by remember { mutableFloatStateOf(15f) }
                     Slider(
-                        value = value,
-                        onValueChange = { value = it },
-                        valueRange = 13f..20f,
-                        steps = 6,
+                        state = remember { SliderState(value = 15f, steps = 6, trackRange = 13f..20f) },
+                        onValueChange = {},
                     )
                     Row {
                         Switch(checked = true, onCheckedChange = {})

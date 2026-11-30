@@ -3,6 +3,8 @@ package com.example.fragmject.feature.home.ui.home
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -53,7 +55,10 @@ import org.junit.runner.RunWith
 class HomeFeedContentTest {
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createComposeRule(
+        // Compose 1.13 起默认 InputMode.Touch；显式声明避免迁移期行为漂移。
+        config = ComposeUiTestConfig(inputMode = InputMode.Touch),
+    )
 
     @Test
     fun emptyState_showsEmptyPlaceholder() {

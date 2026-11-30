@@ -13,14 +13,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -135,13 +133,10 @@ private fun PetSwitchRow(
 /**
  * 带本地拖动态的滑杆。
  *
- * [LaunchedEffect] 同步的是「外部已落库的值」：拖动中外部值不变，所以不会和手指打架；
- * 松手提交后外部值回流，再把本地值对齐一次（防止提交被夹紧后显示与库内不一致）。
- *
- * 用旧重载并显式 suppress：替代品（`SliderState` + `Slider(state = ...)`）在当前
- * Material3 版本里还不存在（`Slider` 没有 `state` 参数），依赖升级后再迁移。
+ * stateful 的 [SliderState] 以 (value, valueRange) 为 remember key：拖动中外部值不变，
+ * 本地 state 随手指更新；松手提交后外部值回流，重建 state 把本地值对齐一次
+ * （防止提交被夹紧后显示与库内不一致）。
  */
-@Suppress("DEPRECATION")
 @Composable
 private fun PetSliderRow(
     label: String,
@@ -150,8 +145,9 @@ private fun PetSliderRow(
     display: String,
     onCommit: (Float) -> Unit,
 ) {
-    var current by remember { mutableFloatStateOf(value) }
-    LaunchedEffect(value) { current = value }
+    val state = remember(value, valueRange) {
+        SliderState(value = value, trackRange = valueRange)
+    }
 
     Column(
         modifier = Modifier
@@ -163,10 +159,9 @@ private fun PetSliderRow(
             Text(text = display, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Slider(
-            value = current,
-            onValueChange = { current = it },
-            onValueChangeFinished = { onCommit(current) },
-            valueRange = valueRange,
+            state = state,
+            onValueChange = { state.value = it },
+            onValueChangeFinished = { onCommit(state.value) },
             modifier = Modifier.fillMaxWidth(),
         )
     }

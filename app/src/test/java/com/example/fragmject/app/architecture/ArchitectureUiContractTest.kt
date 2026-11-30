@@ -157,8 +157,8 @@ class ArchitectureUiContractTest {
      * `SecureTextField` / `BasicSecureTextField`（平台安全输入通道，密码不经过普通文本管线）。
      * 本工程统一走 `core:ui` 的 `WhiteSecureTextField`，见规则 32 的同目录实现。
      *
-     * 扫描范围是全量生产代码而非仅 auth：`WhiteTextField` / `ClearTextField` 仍暴露
-     * `visualTransformation` 参数（非密码场景的掩码是合法用法），因此这条 API 可以从任何模块被引用回来。
+     * 扫描范围是全量生产代码而非仅 auth：`PasswordVisualTransformation` 可以从任何模块被引用回来，
+     * 只扫 auth 会让别处的误用漏网。
      */
     @Test
     fun `password inputs do not use deprecated visual transformation`() {

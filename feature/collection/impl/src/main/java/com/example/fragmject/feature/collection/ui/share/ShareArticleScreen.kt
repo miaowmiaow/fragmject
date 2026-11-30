@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -61,8 +64,16 @@ fun ShareArticleScreen(
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val titleText = uiState.title
-    val linkText = uiState.link
+    // 输入文本由 UI 的 TextFieldState 持有，ViewModel 只做单向接收（它没有任何别处会改标题 / 链接）。
+    // 状态建在 LoadingContent 之外：提交中内容被替换为加载态时，已输入的文本不会丢。
+    val titleState = remember { TextFieldState(uiState.title) }
+    val linkState = remember { TextFieldState(uiState.link) }
+    LaunchedEffect(titleState) {
+        snapshotFlow { titleState.text.toString() }.collect { viewModel.updateTitle(it) }
+    }
+    LaunchedEffect(linkState) {
+        snapshotFlow { linkState.text.toString() }.collect { viewModel.updateLink(it) }
+    }
     LaunchedEffect(uiState.message) {
         if (uiState.message.isNotBlank() && !uiState.success) {
             snackbarHostState.showSnackbar(uiState.message)
@@ -76,11 +87,18 @@ fun ShareArticleScreen(
         }
     }
     val openLink: () -> Unit = {
-        if (linkText.isBlank()) {
+        val link = linkState.text.toString()
+        if (link.isBlank()) {
             scope.launch { snackbarHostState.showSnackbar("文章链接不能为空") }
         } else {
-            articleNavigator.openArticle(linkText)
+            articleNavigator.openArticle(link)
         }
+    }
+    val submit: () -> Unit = {
+        // 点击时同步刷一次：snapshotFlow 经协程派发，最后一个字符可能还没推到 ViewModel
+        viewModel.updateTitle(titleState.text.toString())
+        viewModel.updateLink(linkState.text.toString())
+        viewModel.submit()
     }
     Scaffold(
         topBar = {
@@ -103,17 +121,13 @@ fun ShareArticleScreen(
                     ShareInputField(
                         label = "文章标题",
                         placeholder = "请输入文章标题",
-                        value = titleText,
-                        onValueChange = viewModel::updateTitle,
-                        onClear = { viewModel.updateTitle("") },
+                        state = titleState,
                     )
                     Spacer(Modifier.height(15.dp))
                     ShareInputField(
                         label = "文章链接",
                         placeholder = "请输入文章链接",
-                        value = linkText,
-                        onValueChange = viewModel::updateLink,
-                        onClear = { viewModel.updateLink("") },
+                        state = linkState,
                     )
                     Spacer(Modifier.height(15.dp))
                     Text(
@@ -122,7 +136,7 @@ fun ShareArticleScreen(
                         fontSize = 12.sp,
                     )
                     Spacer(Modifier.height(20.dp))
-                    ShareSubmitButton(isLoading = uiState.isLoading, onClick = viewModel::submit)
+                    ShareSubmitButton(isLoading = uiState.isLoading, onClick = submit)
                     Spacer(Modifier.weight(1f))
                     ShareArticleNotice()
                 }
@@ -136,9 +150,7 @@ fun ShareArticleScreen(
 private fun ShareInputField(
     label: String,
     placeholder: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    onClear: () -> Unit,
+    state: TextFieldState,
 ) {
     Text(
         text = label,
@@ -146,9 +158,8 @@ private fun ShareInputField(
     )
     Spacer(Modifier.height(15.dp))
     ClearTextField(
-        value = value,
-        onValueChange = onValueChange,
-        onClear = onClear,
+        state = state,
+        onClear = { state.clearText() },
         modifier = Modifier.height(45.dp),
         textStyle = TextStyle.Default.copy(
             fontSize = 14.sp,

@@ -8,7 +8,9 @@ import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlexBox
+import androidx.compose.foundation.layout.FlexBoxConfig
+import androidx.compose.foundation.layout.FlexWrap
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -280,6 +282,9 @@ private class EdgePagingFlingBehavior(
     }
 }
 
+/** 换行的横向流式布局配置：左 / 上对齐、无间距，等价于原 FlowRow 的默认行为。提为常量避免每次重组新建。 */
+private val WrapRowConfig = FlexBoxConfig { wrap(FlexWrap.Wrap) }
+
 @Composable
 fun NavSystemContent(
     viewModel: NavViewModel,
@@ -310,10 +315,11 @@ fun NavSystemContent(
                     )
                 }
                 item {
-                    FlowRow(
+                    FlexBox(
                         modifier = Modifier
                             .background(MaterialTheme.colorScheme.background)
-                            .fillMaxWidth()
+                            .fillMaxWidth(),
+                        config = WrapRowConfig,
                     ) {
                         data.children?.forEach { children ->
                             Box(modifier = Modifier.padding(15.dp, 0.dp, 15.dp, 0.dp)) {

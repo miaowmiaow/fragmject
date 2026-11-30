@@ -6,7 +6,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlexBox
+import androidx.compose.foundation.layout.FlexBoxConfig
+import androidx.compose.foundation.layout.FlexWrap
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -19,8 +21,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -34,11 +40,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,7 +87,6 @@ import kotlin.time.Duration.Companion.milliseconds
 /** 顶部搜索框的交互回调。 */
 @Stable
 private class SearchBarActions(
-    val onTextChange: (String) -> Unit,
     val onSubmit: (String) -> Unit,
     val onExit: () -> Unit,
     val onClear: () -> Unit,
@@ -114,30 +116,32 @@ fun SearchScreen(
     val hotKeyPhase = hotKeyPhase(isHotKeyLoading, hotKeyError, hotKeyResult)
     val pagingItems = searchViewModel.pagingFlow.collectAsLazyPagingItems()
     val collectInteraction = rememberCollectInteraction(searchViewModel.collectState)
-    var searchText by rememberSaveable { mutableStateOf(key) }
+    // 搜索词由 TextFieldState 持有（rememberTextFieldState 内部可存取，旋转 / 进程重建后恢复）；
+    // searchText 只是它的只读快照，供 BackHandler / 联动副作用按值判断。
+    val searchState = rememberTextFieldState(initialText = key)
+    val searchText = searchState.text.toString()
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     BackHandler(searchText.isNotBlank()) {
-        searchText = ""
+        searchState.clearText()
         searchViewModel.exitSearchResults()
     }
     SearchTextEffects(
         key = key,
         searchText = searchText,
         onInitialKey = { initialKey ->
-            searchText = initialKey
+            searchState.setTextAndPlaceCursorAtEnd(initialKey)
             searchViewModel.submitSearch(initialKey)
         },
         focusRequester = focusRequester,
         keyboardController = keyboardController,
     )
     val barActions = SearchBarActions(
-        onTextChange = { searchText = it },
         onSubmit = searchViewModel::submitSearch,
         onExit = searchViewModel::exitSearchResults,
         onClear = {
-            searchText = ""
+            searchState.clearText()
             searchViewModel.exitSearchResults()
         },
         onCancel = onNavigateUp,
@@ -145,12 +149,12 @@ fun SearchScreen(
     val suggestionActions = SearchSuggestionActions(
         onKeywordClick = { name ->
             focusManager.clearFocus()
-            searchText = name
+            searchState.setTextAndPlaceCursorAtEnd(name)
             searchViewModel.submitSearch(name)
         },
         onHistoryClick = { value ->
             focusManager.clearFocus()
-            searchText = value
+            searchState.setTextAndPlaceCursorAtEnd(value)
             searchViewModel.submitSearch(value)
         },
         onHistoryDelete = searchViewModel::deleteHistory,
@@ -159,7 +163,7 @@ fun SearchScreen(
     Scaffold(
         topBar = {
             SearchTopBar(
-                searchText = searchText,
+                state = searchState,
                 placeholder = key.ifBlank { "多个关键词请用空格隔开" },
                 focusRequester = focusRequester,
                 actions = barActions,
@@ -184,7 +188,7 @@ fun SearchScreen(
 /** 顶部搜索框：输入、清除、键盘搜索与取消返回。 */
 @Composable
 private fun SearchTopBar(
-    searchText: String,
+    state: TextFieldState,
     placeholder: String,
     focusRequester: FocusRequester,
     actions: SearchBarActions,
@@ -201,8 +205,7 @@ private fun SearchTopBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         ClearTextField(
-            value = searchText,
-            onValueChange = actions.onTextChange,
+            state = state,
             onClear = actions.onClear,
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
@@ -232,17 +235,16 @@ private fun SearchTopBar(
                 )
             },
             keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(
-                onSearch = {
-                    if (searchText.isNotBlank()) {
-                        actions.onSubmit(searchText)
-                    } else {
-                        actions.onExit()
-                    }
-                    focusManager.clearFocus()
-                    keyboardController?.hide()
+            onKeyboardAction = KeyboardActionHandler {
+                val text = state.text.toString()
+                if (text.isNotBlank()) {
+                    actions.onSubmit(text)
+                } else {
+                    actions.onExit()
                 }
-            ),
+                focusManager.clearFocus()
+                keyboardController?.hide()
+            },
             colors = TextFieldDefaults.colors(
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
@@ -284,6 +286,9 @@ private fun SearchSuggestionPanel(
     }
 }
 
+/** 换行的横向流式布局配置：左 / 上对齐、无间距，等价于原 FlowRow 的默认行为。提为常量避免每次重组新建。 */
+private val WrapRowConfig = FlexBoxConfig { wrap(FlexWrap.Wrap) }
+
 /** 热搜词区域。 */
 @Composable
 private fun HotKeySection(
@@ -295,7 +300,7 @@ private fun HotKeySection(
         modifier = Modifier.padding(15.dp),
         fontSize = 16.sp,
     )
-    FlowRow(modifier = Modifier.fillMaxWidth()) {
+    FlexBox(modifier = Modifier.fillMaxWidth(), config = WrapRowConfig) {
         hotKeys.forEach { hotKey ->
             Box(modifier = Modifier.padding(15.dp, 0.dp, 15.dp, 0.dp)) {
                 Button(

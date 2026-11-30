@@ -12,7 +12,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -43,7 +43,7 @@ private const val SPLASH_RAYS = 6
 internal fun FishRippleLayer(motion: FishMotion, metrics: FishMetrics, opacity: Float) {
     // 没有涟漪/水花时整层不挂载：全屏 Canvas 即便不重绘，也会参与每次显示列表重录
     val hasFx by remember(motion) {
-        derivedStateOf { motion.ripples.isNotEmpty() || motion.splash != null }
+        computedStateOf { motion.ripples.isNotEmpty() || motion.splash != null }
     }
     if (!hasFx) return
     Canvas(modifier = Modifier.fillMaxSize()) {

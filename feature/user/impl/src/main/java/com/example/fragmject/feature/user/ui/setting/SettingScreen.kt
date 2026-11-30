@@ -25,13 +25,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -270,16 +270,21 @@ private fun SettingSwitchRow(
  *
  * 不写死行高：滑块本身约 48dp，字号调大后也不该被裁（对照规则 28 的最小高度约定）。
  */
-// 旧重载被标记 deprecated，但其替代品（`SliderState` + `Slider(state = ...)`）在当前
-// Material3 版本里还不存在：`Slider` 没有 `state` 参数、`SliderState` 也没有 `valueRange`。
-// 依赖升级后再迁移；届时顺手把 `remember(bodyFontSp)` 换成 `LaunchedEffect` 同步。
-@Suppress("DEPRECATION")
 @Composable
 private fun SettingFontScaleRow(
     bodyFontSp: Float,
     onCommit: (Float) -> Unit,
 ) {
-    var current by remember(bodyFontSp) { mutableFloatStateOf(bodyFontSp) }
+    // Material3 1.5.0 起 Slider 走 stateful 重载：steps 与 valueRange（现名 trackRange）
+    // 都收进 SliderState。remember 以 bodyFontSp 为 key，外部落库值回流时重建本地 state；
+    // 拖动中 bodyFontSp 不变，不会与手指打架。
+    val state = remember(bodyFontSp) {
+        SliderState(
+            value = bodyFontSp,
+            steps = (FontScale.MAX_BODY_SP - FontScale.MIN_BODY_SP).toInt() - 1,
+            trackRange = FontScale.MIN_BODY_SP..FontScale.MAX_BODY_SP,
+        )
+    }
     Column(
         modifier = Modifier
             .background(MaterialTheme.colorScheme.surfaceContainer)
@@ -288,19 +293,16 @@ private fun SettingFontScaleRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             SettingRowLabel("字体大小")
             Text(
-                text = "${current.toInt()}sp",
+                text = "${state.value.toInt()}sp",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(end = 25.dp),
             )
         }
         Slider(
-            value = current,
-            onValueChange = { current = it },
-            onValueChangeFinished = { onCommit(current) },
-            valueRange = FontScale.MIN_BODY_SP..FontScale.MAX_BODY_SP,
-            // 13~20 共 8 档，1sp 步进：steps = 中间档位数 = 总档位 - 2
-            steps = (FontScale.MAX_BODY_SP - FontScale.MIN_BODY_SP).toInt() - 1,
+            state = state,
+            onValueChange = { state.value = it },
+            onValueChangeFinished = { onCommit(state.value) },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 25.dp),

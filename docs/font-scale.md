@@ -212,6 +212,6 @@ Roborazzi 的 compare 模式对字体渲染、JDK 版本、系统字体的细微
 | 现象 | 根因 | 现行防线 |
 |---|---|---|
 | 18sp 下日历农历被切半截 | `aspectRatio(1f)` + `clip(CircleShape)` 构成的**隐式**固定高度，静态 grep `height(dp)` 扫不到 | 日历排除应用倍率；新增 Roborazzi 截图覆盖 |
-| `Slider(state = …)` 编译失败：`No parameter with name 'state' found` | 旧重载被标记 deprecated，但替代品（`SliderState` 重载）在当前 Material3 版本里**还不存在** | `@Suppress("DEPRECATION")` + 注释写明迁移方式（`LaunchedEffect` 单向同步） |
-| 测试 APK 资源链接失败：`resource style/Theme.AppCompat.DayNight.NoActionBar not found` | `ui-test-manifest` 的 Activity 主题引用 AppCompat，模块没有该依赖 | `testImplementation(libs.appcompat)`，并按 `dependencies-policy.md §7` 登记到许可清单 |
+| `Slider(state = …)` 曾编译失败：`No parameter with name 'state' found` | 当时的 Material3 版本还没有 stateful 重载；BOM `2026.11.01` / Material3 1.5.0 起已提供 | 已迁到 `SliderState(value, steps, trackRange)` + `Slider(state = …, onValueChange = …)`：`valueRange` 现名 `trackRange`，`steps` 移入 state，全部 `@Suppress("DEPRECATION")` 已移除 |
+| 测试 APK 资源链接失败：`resource style/Theme.AppCompat.DayNight.NoActionBar not found` | **`feature/picture/impl/src/main/res/values/styles.xml` 自己定义了 `Theme.Wan`（parent 为 `Theme.AppCompat.DayNight.NoActionBar`），而该模块没有 AppCompat 依赖**；样式全仓库无人引用，是 View 时代遗留的死代码。库模块打包时不解析 parent，所以只有「需要把资源真正链接成 APK」的场景（androidTest、`isIncludeAndroidResources` 的单测）才会暴露。此前把原因归到 `ui-test-manifest` 是误判：1.13 的 `ui-test-manifest` 用的是 `@android:style/Theme.Material.Light.NoActionBar`，不引用 AppCompat | 已**删除**这份无引用的 `styles.xml`，并去掉 `picture` / `auth` 两个模块的 `testImplementation(libs.appcompat)` 绕过（`auth` 本就没有 AppCompat 引用，是照抄的）；`libs.appcompat` 随之无人使用，已从版本目录与许可清单移除。以后若再出现同类报错，先 `grep -rn AppCompat --include=*.xml` 找谁在引用，而不是加依赖 |
 | lint 报 `FileUtils.copy` 等 `NewApi` | 把方法抽成独立函数后，lint 无法跨方法推导 `SDK_INT` 分支 | 在方法上显式 `@RequiresApi(Q)`（与本次字号无关，但同属「拆分后守卫丢失」这一类） |

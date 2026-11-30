@@ -41,7 +41,7 @@
 - **JDK 21 及以上**：构建逻辑（`build-logic`）以 JVM 21 为目标编译，Gradle 需运行在 JDK 21 或更高版本上，低版本会在配置阶段报 `requires at least JVM runtime version 21`。Android Studio 请在 `Settings > Build Tools > Gradle` 中选择 `Android Studio default JDK`（内置 JBR 满足要求）；命令行请让 `JAVA_HOME` 指向 JDK 21+。项目未配置 toolchain 自动下载，也不强制某个精确版本。
 - **Android SDK**：`compileSdkVersion` 为 37 + `compileSdkMinorVersion=1`（即 android-37.1，Compose 1.13 起要求 ≥ 37.1），`targetSdkVersion` 为 37，`minSdkVersion` 为 26（见 `config.properties`），需在 SDK Manager 中安装 **Android 37.1** 平台。
 - **NDK 与 CMake**：`:security` 模块编译原生 so，需安装 NDK `28.2.13676358` 与 CMake `3.22.1`（见 `config.properties` 中的 `ndkVersion` / `cmakeVersion`）。
-- **构建工具链**：Gradle 9.8.1（由 Wrapper 自动下载，无需本地安装）、AGP 9.5.1、Kotlin 2.4.21，版本统一维护在 `gradle/libs.versions.toml`。
+- **构建工具链**：Gradle 9.8.1（由 Wrapper 自动下载，无需本地安装）、AGP 9.5.3、Kotlin 2.4.21，版本统一维护在 `gradle/libs.versions.toml`。
 - **签名配置**：仓库内的 `keystore.properties` / `keystore.key` 是**测试专用**密钥，入库为有意设计；正式发布请使用独立的私有签名。
 - **CI**：`.github/workflows/ci.yml` 在 PR 与主分支上依次执行：凭据扫描、模块依赖守卫与 Compose 稳定性校验、单元测试、覆盖率报告与门槛、`lintDebug`、`detekt`、`assembleDebug`。
 

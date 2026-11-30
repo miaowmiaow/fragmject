@@ -7,7 +7,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.example.fragmject.feature.picture.model.MediaItem
 
 /** 预览页单张图：手势缩放 + 按当前缩放/位移做变换。 */

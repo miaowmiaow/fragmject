@@ -51,6 +51,4 @@ dependencies {
     testImplementation(libs.roborazzi.junit.rule)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.compose.ui.test.manifest)
-    // ui-test-manifest 的 Activity 主题引用 AppCompat，缺它会导致测试 APK 资源链接失败
-    testImplementation(libs.appcompat)
 }

@@ -3,16 +3,20 @@ package com.example.fragmject.app
 import android.app.Application
 import android.content.Context
 import android.os.Build
-import coil.ComponentRegistry
-import coil.disk.DiskCache
-import coil.memory.MemoryCache
-import coil.request.CachePolicy
-import coil.ImageLoader
-import coil.ImageLoaderFactory
-import coil.decode.GifDecoder
-import coil.decode.ImageDecoderDecoder
-import coil.decode.SvgDecoder
-import coil.decode.VideoFrameDecoder
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.disk.directory
+import coil3.gif.AnimatedImageDecoder
+import coil3.gif.GifDecoder
+import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.CachePolicy
+import coil3.request.crossfade
+import coil3.serviceLoaderEnabled
+import coil3.svg.SvgDecoder
+import coil3.video.VideoFrameDecoder
 import com.example.security.SecurityCheck
 import com.example.security.SecurityConfig
 import com.example.security.SecurityGuard
@@ -27,7 +31,7 @@ import okhttp3.OkHttpClient
 import javax.inject.Inject
 
 @HiltAndroidApp
-class FragmjectApplication : Application(), ImageLoaderFactory {
+class FragmjectApplication : Application(), SingletonImageLoader.Factory {
 
     /**
      * 尽早启动安全防护。
@@ -93,13 +97,22 @@ class FragmjectApplication : Application(), ImageLoaderFactory {
     @ImageOkHttpClient
     lateinit var imageClient: OkHttpClient
 
-    override fun newImageLoader(): ImageLoader {
-        return ImageLoader.Builder(applicationContext)
+    /**
+     * 单例 [ImageLoader]（Coil 3：Application 实现 [SingletonImageLoader.Factory] 即被自动识别）。
+     *
+     * **刻意关闭 [serviceLoaderEnabled]**：Coil 3 默认会通过 ServiceLoader 自动注册 classpath 上所有
+     * 官方 fetcher / decoder，其中网络层会用一个「默认」`OkHttpClient`。本工程的图片请求必须走
+     * [ImageOkHttpClient]（统一的网络安全配置），所以网络层、GIF / SVG / 视频解码器都在
+     * `components` 里显式登记，不留自动注册的口子。新增 Coil 扩展模块时记得在这里手动 `add`。
+     */
+    override fun newImageLoader(context: PlatformContext): ImageLoader {
+        return ImageLoader.Builder(context)
+            .serviceLoaderEnabled(false)
             .crossfade(true)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .memoryCache {
-                MemoryCache.Builder(applicationContext)
-                    .maxSizePercent(0.10)
+                MemoryCache.Builder()
+                    .maxSizePercent(context, 0.10)
                     .build()
             }
             .diskCachePolicy(CachePolicy.ENABLED)
@@ -109,16 +122,16 @@ class FragmjectApplication : Application(), ImageLoaderFactory {
                     .maxSizeBytes(50L * 1024 * 1024)
                     .build()
             }
-            .okHttpClient(imageClient)
-            .components(fun ComponentRegistry.Builder.() {
+            .components {
+                add(OkHttpNetworkFetcherFactory(imageClient))
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    add(ImageDecoderDecoder.Factory())
+                    add(AnimatedImageDecoder.Factory())
                 } else {
                     add(GifDecoder.Factory())
                 }
                 add(SvgDecoder.Factory())
                 add(VideoFrameDecoder.Factory())
-            })
+            }
             .build()
     }
 

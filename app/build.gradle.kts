@@ -177,10 +177,13 @@ dependencies {
 
     implementation(libs.coil.compose)
     implementation(libs.coil.gif)
+    // Coil 3 的核心不再内置 HTTP 获取，必须单独引入网络层；ImageLoader 在 FragmjectApplication 里
+    // 用 OkHttpNetworkFetcherFactory(图片专用 OkHttpClient) 显式装配，并关闭了 ServiceLoader 自动注册
+    implementation(libs.coil.network.okhttp)
     implementation(libs.coil.svg)
     implementation(libs.coil.video)
-    // 显式声明：FragmjectApplication 使用 okhttp3.OkHttpClient 装配 Coil ImageLoader，
-    // 此前靠 coil 传递，coil 升级到不传递 okhttp 的版本会静默失败
+    // 显式声明：FragmjectApplication 直接使用 okhttp3.OkHttpClient 装配 Coil 的网络层，
+    // 不依赖 coil-network-okhttp 传递进来的版本（它编译在 okhttp 4.x 上，实际由本工程的 5.x 仲裁）
     implementation(libs.okhttp)
 
     implementation(libs.hilt.lifecycle.viewmodel.compose)

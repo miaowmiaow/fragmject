@@ -28,7 +28,7 @@ import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -48,7 +48,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.toIntRect
-import coil.compose.rememberAsyncImagePainter
+import coil3.compose.rememberAsyncImagePainter
 import com.example.fragmject.core.designsystem.AppTheme
 import com.example.fragmject.feature.demo.model.Photo
 import kotlinx.coroutines.delay
@@ -103,7 +103,7 @@ fun GridSelectScreen(
         )
     ) {
         items(data, key = { it.id }) { photo ->
-            val selected by remember { derivedStateOf { selectedIdMap.containsKey(photo.id) } }
+            val selected by remember { computedStateOf { selectedIdMap.containsKey(photo.id) } }
             ImageItem(photo, selected, Modifier)
         }
     }

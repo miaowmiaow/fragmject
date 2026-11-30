@@ -18,7 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import com.example.fragmject.core.designsystem.AppTheme
 import com.example.fragmject.core.ui.R
 import com.example.fragmject.core.ui.components.EllipsisText

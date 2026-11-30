@@ -27,16 +27,16 @@
 | Gson | 2.15.0 | Apache-2.0 |
 | OkHttp | 5.5.1 | Apache-2.0 |
 | Retrofit（retrofit + converter-gson） | 3.0.0 | Apache-2.0 |
-| Coil（compose / gif / svg / video） | 2.7.0 | Apache-2.0 |
+| Coil 3（coil-compose / coil-network-okhttp / coil-gif / coil-svg / coil-video） | 3.6.3 | Apache-2.0 |
 | Google ML Kit barcode-scanning（bundled） | 17.3.0 | **闭源**，Google ML Kit Terms of Service |
 
 ## 二、仅构建与测试（不进产物）
 
 | 组件 | 版本 | 许可证（SPDX） |
 |---|---|---|
-| Android Gradle Plugin（application / library / test） | 9.5.1 | Apache-2.0 |
+| Android Gradle Plugin（application / library / test） | 9.5.3 | Apache-2.0 |
 | Kotlin Gradle Plugin / Compose Compiler Plugin | 2.4.21 | Apache-2.0 |
-| KSP | 2.3.6 | Apache-2.0 |
+| KSP | 2.3.11 | Apache-2.0 |
 | Hilt Gradle Plugin | 2.60.1 | Apache-2.0 |
 | Room3 Gradle Plugin | 3.0.3 | Apache-2.0 |
 | androidx.baselineprofile Gradle Plugin | 1.5.0 | Apache-2.0 |
@@ -47,7 +47,6 @@
 | JUnit 4 | 4.13.2 | EPL-1.0 |
 | Robolectric | 4.18.1 | MIT |
 | Roborazzi（roborazzi / -compose / -junit-rule） | 1.79.0 | Apache-2.0 |
-| androidx.appcompat:appcompat | 1.7.0 | Apache-2.0 |
 | AndroidX Test（core / runner / ext-junit / uiautomator） | 1.7.0 / 1.7.0 / 1.3.0 / 2.4.1 | Apache-2.0 |
 | Compose ui-test（junit4 / manifest）与 ui-tooling | 随 Compose BOM | Apache-2.0 |
 | androidx.benchmark:benchmark-macro-junit4（仅基准测试 APK） | 1.5.0 | Apache-2.0 |

@@ -61,19 +61,14 @@ fun ShareArticleScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val articleNavigator = LocalNavigators.current.article
     val onNavigateUp = LocalOnNavigateUp.current
-    val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     // 输入文本由 UI 的 TextFieldState 持有，ViewModel 只做单向接收（它没有任何别处会改标题 / 链接）。
     // 状态建在 LoadingContent 之外：提交中内容被替换为加载态时，已输入的文本不会丢。
     val titleState = remember { TextFieldState(uiState.title) }
     val linkState = remember { TextFieldState(uiState.link) }
-    LaunchedEffect(titleState) {
-        snapshotFlow { titleState.text.toString() }.collect { viewModel.updateTitle(it) }
-    }
-    LaunchedEffect(linkState) {
-        snapshotFlow { linkState.text.toString() }.collect { viewModel.updateLink(it) }
-    }
+    SyncTextFieldState(titleState, viewModel::updateTitle)
+    SyncTextFieldState(linkState, viewModel::updateLink)
     LaunchedEffect(uiState.message) {
         if (uiState.message.isNotBlank() && !uiState.success) {
             snackbarHostState.showSnackbar(uiState.message)
@@ -110,36 +105,62 @@ fun ShareArticleScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) { data -> Snackbar(snackbarData = data) } },
     ) { innerPadding ->
-        LoadingContent(isLoading = uiState.isLoading) {
-            Box(modifier = Modifier.padding(innerPadding)) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 15.dp)
-                        .verticalScroll(scrollState),
-                ) {
-                    ShareInputField(
-                        label = "文章标题",
-                        placeholder = "请输入文章标题",
-                        state = titleState,
-                    )
-                    Spacer(Modifier.height(15.dp))
-                    ShareInputField(
-                        label = "文章链接",
-                        placeholder = "请输入文章链接",
-                        state = linkState,
-                    )
-                    Spacer(Modifier.height(15.dp))
-                    Text(
-                        text = "记得点击右上角按钮检查链接哦",
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        fontSize = 12.sp,
-                    )
-                    Spacer(Modifier.height(20.dp))
-                    ShareSubmitButton(isLoading = uiState.isLoading, onClick = submit)
-                    Spacer(Modifier.weight(1f))
-                    ShareArticleNotice()
-                }
+        ShareArticleContent(
+            innerPadding = innerPadding,
+            isLoading = uiState.isLoading,
+            titleState = titleState,
+            linkState = linkState,
+            onSubmit = submit,
+        )
+    }
+}
+
+/** 把 [state] 的文本变更单向推给 ViewModel。 */
+@Composable
+private fun SyncTextFieldState(state: TextFieldState, onTextChange: (String) -> Unit) {
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { onTextChange(it) }
+    }
+}
+
+/** 表单正文：两个输入框、链接校验提示、提交按钮与投稿说明。 */
+@Composable
+private fun ShareArticleContent(
+    innerPadding: PaddingValues,
+    isLoading: Boolean,
+    titleState: TextFieldState,
+    linkState: TextFieldState,
+    onSubmit: () -> Unit,
+) {
+    LoadingContent(isLoading = isLoading) {
+        Box(modifier = Modifier.padding(innerPadding)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 15.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                ShareInputField(
+                    label = "文章标题",
+                    placeholder = "请输入文章标题",
+                    state = titleState,
+                )
+                Spacer(Modifier.height(15.dp))
+                ShareInputField(
+                    label = "文章链接",
+                    placeholder = "请输入文章链接",
+                    state = linkState,
+                )
+                Spacer(Modifier.height(15.dp))
+                Text(
+                    text = "记得点击右上角按钮检查链接哦",
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    fontSize = 12.sp,
+                )
+                Spacer(Modifier.height(20.dp))
+                ShareSubmitButton(isLoading = isLoading, onClick = onSubmit)
+                Spacer(Modifier.weight(1f))
+                ShareArticleNotice()
             }
         }
     }

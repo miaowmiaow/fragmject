@@ -7,6 +7,8 @@
 - [依赖策略与例外管理](docs/dependencies-policy.md) —— 新增模块门槛、core→core 矩阵、例外登记
 - [架构决策记录（ADR）](docs/adr/0001-shared-protocol-model.md) —— 已定案且**不再重复论证**的议题：模型分层（`core:model` 为共享协议模型唯一落点）
 - [应用内字体缩放方案](docs/font-scale.md) —— 字号滑块从 `LocalDensity` 覆盖到布局兼容、截图基线的完整决策链
+- [技术改进待推进清单](docs/improvement-backlog.md) —— 依赖图自动化已落地（`graphDump` / `graphUpdate`）；测试模块命名约定（`X-test` / `-testing`）待触发条件满足
+- [模块依赖图](docs/graphs/dependencies.md) —— 由 `./gradlew graphUpdate` 生成、CI 校验新鲜度的模块依赖全景
 
 ## 前言
 刚开始学习 `Kotlin` 其实挺痛苦的，相关的书籍或视频偏向于知识点的讲解，没有完整的项目实操。   

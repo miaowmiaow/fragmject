@@ -26,6 +26,9 @@
         └──────────────────────────────────────────┘
 ```
 
+> 全量模块依赖图见 [graphs/dependencies.md](./graphs/dependencies.md)——由 `./gradlew graphUpdate` 生成，
+> CI 会校验其与代码是否一致；上面的分层图只表达方向，不含具体边。
+
 ### core 模块按职责分组（共 16 个）
 
 | 类别 | 模块 | 职责 | 可依赖的 core |

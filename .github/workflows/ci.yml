@@ -82,6 +82,16 @@ jobs:
           verifyComposeStabilityConfig
           --stacktrace
 
+      # 依赖图是生成物：docs/graphs/dependencies.md 必须与模块依赖一致。
+      # 放在守卫之后——边非法时先报方向错误，而不是先报「图过期」。
+      - name: Verify dependency graph is up to date
+        run: |
+          ./gradlew graphUpdate --stacktrace
+          if ! git diff --quiet -- docs/graphs/dependencies.md; then
+            echo "::error::docs/graphs/dependencies.md 已过期，请运行 ./gradlew graphUpdate 并提交"
+            exit 1
+          fi
+
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 

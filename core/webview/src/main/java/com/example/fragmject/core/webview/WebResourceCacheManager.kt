@@ -27,7 +27,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.net.InetAddress
 import java.net.URI
-import java.util.Properties
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -97,13 +96,9 @@ class WebResourceCacheManager @Inject constructor(
          */
         private const val HTML_MIN_REFRESH_INTERVAL_MS = 5L * 60 * 1000
 
-        /** HTML 缓存条目的旁注文件后缀：记录 Content-Type（含 charset）。 */
-        private const val META_SUFFIX = ".meta"
-
         /** HTML 下载中的临时文件后缀（静态资源的临时文件由 [WebResourceFetcher] 管理）。 */
         private const val HTML_TMP_SUFFIX = ".tmp"
 
-        private const val META_KEY_CONTENT_TYPE = "contentType"
         private const val DEFAULT_HTML_MIME = "text/html"
     }
 
@@ -176,7 +171,7 @@ class WebResourceCacheManager @Inject constructor(
             if (age >= HTML_HARD_EXPIRE_MS) {
                 // 硬过期：强制回源，避免后台刷新持续失败导致永久陈旧
                 file.delete()
-                metaFile(cachePath, fileName).delete()
+                WebHtmlCacheMeta.delete(cachePath, fileName)
                 debugLog("html MISS(expired) key=${fileName.take(8)}")
                 scheduleHtmlDownload(cachePath, fileName, url, request)
                 return null
@@ -201,7 +196,7 @@ class WebResourceCacheManager @Inject constructor(
      * 同时**不回放 `Set-Cookie`**：缓存页不应写 Cookie，否则可能复活上一会话的凭证。
      */
     private fun buildHtmlResponse(cachePath: String, fileName: String, file: File): WebResourceResponse {
-        val parsed = WebCachePolicy.parseContentType(readMetaContentType(cachePath, fileName))
+        val parsed = WebCachePolicy.parseContentType(WebHtmlCacheMeta.read(cachePath, fileName))
         val mimeType = parsed.mimeType.ifEmpty { DEFAULT_HTML_MIME }
         return WebResourceResponse(mimeType, parsed.charset, file.inputStream())
     }
@@ -296,8 +291,8 @@ class WebResourceCacheManager @Inject constructor(
                 // 旧版本把 HTML 缓存放在 externalCacheDir；改到 internal 后遗留目录不再被读取，
                 // 主动删除，避免升级后用户设备上一直留着一份明文网页缓存
                 appContext.externalCacheDir?.let { FileUtils.delete(File(it, CacheDirs.WEB_HTML)) }
-                evictByMtime(webCachePath, WEB_CACHE_MAX_FILES, WEB_CACHE_MAX_BYTES)
-                evictByMtime(htmlCachePath, HTML_CACHE_MAX_FILES, HTML_CACHE_MAX_BYTES)
+                WebCacheEviction.byMtime(webCachePath, WEB_CACHE_MAX_FILES, WEB_CACHE_MAX_BYTES)
+                WebCacheEviction.byMtime(htmlCachePath, HTML_CACHE_MAX_FILES, HTML_CACHE_MAX_BYTES)
             } catch (_: Exception) {
             }
         }
@@ -412,9 +407,9 @@ class WebResourceCacheManager @Inject constructor(
                 }
                 debugLog("html fill STORED key=${fileName.take(8)}")
                 target.setLastModified(System.currentTimeMillis())
-                writeMetaContentType(cachePath, fileName, downloaded.responseHeaders.headerValue("Content-Type"))
+                WebHtmlCacheMeta.write(cachePath, fileName, downloaded.responseHeaders.headerValue("Content-Type"))
                 // HTML 缓存无独立淘汰时机，下载成功后同步检查并淘汰超出上限的文件
-                evictByMtime(cachePath, HTML_CACHE_MAX_FILES, HTML_CACHE_MAX_BYTES)
+                WebCacheEviction.byMtime(cachePath, HTML_CACHE_MAX_FILES, HTML_CACHE_MAX_BYTES)
             } catch (e: Exception) {
                 Log.e(TAG, "Html download failed: ${LogSanitizer.url(url)}", e)
                 tmpFile.delete()
@@ -466,71 +461,4 @@ class WebResourceCacheManager @Inject constructor(
     private fun cacheKey(cachePath: String, fileName: String): String =
         cachePath + File.separator + fileName
 
-    private fun metaFile(cachePath: String, fileName: String): File =
-        File(cachePath, fileName + META_SUFFIX)
-
-    private fun writeMetaContentType(cachePath: String, fileName: String, contentType: String?) {
-        // 写入失败只影响 charset 回填，不影响缓存本身是否可用
-        runCatching {
-            val meta = Properties().apply { setProperty(META_KEY_CONTENT_TYPE, contentType.orEmpty()) }
-            metaFile(cachePath, fileName).outputStream().use { meta.store(it, null) }
-        }.onFailure { Log.w(TAG, "writeMeta failed: $fileName", it) }
-    }
-
-    private fun readMetaContentType(cachePath: String, fileName: String): String? = runCatching {
-        val meta = metaFile(cachePath, fileName)
-        if (!meta.isFile) {
-            null
-        } else {
-            Properties().apply { meta.inputStream().use { load(it) } }
-                .getProperty(META_KEY_CONTENT_TYPE)
-                ?.takeIf { it.isNotBlank() }
-        }
-    }.getOrNull()
-
-    /**
-     * 当目录下文件数超过 [maxFiles] 或总字节数超过 [maxBytes] 时，
-     * 按文件最后修改时间（mtime）升序淘汰最旧文件，直到同时满足两个上限。
-     *
-     * mtime 在每次缓存命中或下载完成时被 touch 为当前时间，因此越久未用的文件 mtime 越早，
-     * 天然等价于 LRU 语义。只在溢出时才执行文件系统遍历和排序，冷启动零开销。
-     *
-     * `.meta` 旁注不单独计数/计量：随所属数据文件一起删除，避免「数据没了、旁注还在」。
-     */
-    private fun evictByMtime(cachePath: String, maxFiles: Int, maxBytes: Long) {
-        try {
-            val files = File(cachePath).listFiles()
-                ?.filterNot { it.name.endsWith(META_SUFFIX) }
-                ?: return
-            evictionCandidates(files, maxFiles, maxBytes).forEach { file ->
-                file.delete()
-                metaFile(cachePath, file.name).delete()
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "evictByMtime failed", e)
-        }
-    }
-}
-
-/**
- * 计算需要淘汰的文件：按 mtime 升序，直到文件数与总字节数都满足上限。
- *
- * 纯函数（只读 `lastModified` / `length`），便于 JVM 单测；删除与 `.meta` 清理留在调用方。
- */
-internal fun evictionCandidates(files: List<File>, maxFiles: Int, maxBytes: Long): List<File> {
-    if (files.isEmpty()) return emptyList()
-    // 先一次性取出 mtime / size 再排序：选择器不能放在 sortedBy 里反复 stat
-    val entries = files.map { file -> Triple(file, file.lastModified(), file.length()) }
-    var totalBytes = entries.sumOf { it.third }
-    var excessFiles = (entries.size - maxFiles).coerceAtLeast(0)
-    if (excessFiles == 0 && totalBytes <= maxBytes) return emptyList()
-
-    val victims = ArrayList<File>()
-    for ((file, _, size) in entries.sortedBy { it.second }) {
-        if (excessFiles <= 0 && totalBytes <= maxBytes) break
-        totalBytes -= size
-        excessFiles--
-        victims += file
-    }
-    return victims
 }

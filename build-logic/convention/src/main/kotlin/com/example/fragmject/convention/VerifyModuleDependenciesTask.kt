@@ -36,6 +36,10 @@ abstract class VerifyModuleDependenciesTask : DefaultTask() {
     @get:Input
     abstract val declaredCoreArtifacts: MapProperty<String, List<String>>
 
+    /** 模块路径 -> 是否显式声明 `javax.inject`；缺失的模块不参与第二类隐式依赖校验。 */
+    @get:Input
+    abstract val declaredJavaxInject: MapProperty<String, Boolean>
+
     /** 模块目录（相对根目录，`/` 分隔） -> 模块路径，用于把源码文件归属到模块。 */
     @get:Input
     abstract val moduleSourceRoots: MapProperty<String, String>
@@ -97,18 +101,21 @@ abstract class VerifyModuleDependenciesTask : DefaultTask() {
      * 一旦 B 调整依赖（或改用 api/implementation），A 会在毫无征兆的情况下编译失败。
      * 本项目遵循「显式优于隐式」：凡在源码中使用的外部符号，其构件必须由本模块自己声明。
      *
-     * 当前只覆盖 `androidx.core.*`：它是唯一实际出现过该问题的分组，且子包与构件的
-     * 对应关系明确（绝大多数由 core-ktx / core 提供，splashscreen 是独立构件）。
-     * 扩展到其他分组时，只需往 [CORE_ARTIFACT_BY_PACKAGE] 补映射。
+     * 当前覆盖两类实际出现过的分组：
+     * - `androidx.core.*`：子包与构件对应关系明确（core-ktx / core / splashscreen）；
+     * - `javax.inject.*`：JSR-330 注解，组件必须自己声明，不能靠 Hilt 传递。
+     * 扩展到其他分组时，在 [CORE_ARTIFACT_BY_PACKAGE] 补映射，或按 javax.inject 的方式加规则。
      */
     private fun collectImplicitExternalDeps(): List<String> {
         val declaredByModule = declaredCoreArtifacts.get()
+        val declaredJavax = declaredJavaxInject.get()
         // 最长前缀优先：模块目录可能互相嵌套（如 core 与 core:ui）
         val dirPrefixes = moduleSourceRoots.get().entries
             .map { (dir, module) -> "$dir/" to module }
             .sortedByDescending { it.first.length }
 
         val usedPackages = mutableMapOf<String, MutableSet<String>>()
+        val javaxUsers = mutableSetOf<String>()
         val unattributed = mutableListOf<String>()
 
         // 必须用显式 Action 对象：FileTree.visit 另有 Closure 重载，lambda 会被解析到 Closure 上
@@ -128,6 +135,7 @@ abstract class VerifyModuleDependenciesTask : DefaultTask() {
                     details.file.useLines { lines ->
                         lines.forEach { line ->
                             parseCoreImportPackage(line)?.let(packages::add)
+                            if (isJavaxInjectImport(line)) javaxUsers.add(module)
                         }
                     }
                 }
@@ -150,6 +158,16 @@ abstract class VerifyModuleDependenciesTask : DefaultTask() {
                 violations.add(
                     "$module 源码使用 androidx.core.$pkg.*，但未显式声明 $required" +
                         "（禁止依赖传递路径：上游调整传递关系即编译失败）"
+                )
+            }
+        }
+        for (module in javaxUsers) {
+            // 未采集到声明的模块（如测试专用模块 :benchmark）不参与本校验
+            val declared = declaredJavax[module] ?: continue
+            if (!declared) {
+                violations.add(
+                    "$module 源码使用 javax.inject.*，但未显式声明 javax.inject" +
+                        "（禁止依赖 Hilt/其他模块的传递路径）"
                 )
             }
         }

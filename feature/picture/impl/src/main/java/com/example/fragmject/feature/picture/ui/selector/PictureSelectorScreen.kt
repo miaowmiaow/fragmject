@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fragmject.core.designsystem.AppColors
 import com.example.fragmject.feature.picture.state.PictureFlowState
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.picture.impl.R
 
 @Composable
 fun PictureSelectorScreen(
@@ -107,7 +109,7 @@ fun PictureSelectorScreen(
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .align(Alignment.BottomCenter)
             ) {
-                Text("预览", color = AppColors.editorOnBackground, fontSize = 14.sp)
+                Text(stringResource(R.string.picture_preview), color = AppColors.editorOnBackground, fontSize = 14.sp)
             }
         }
     }

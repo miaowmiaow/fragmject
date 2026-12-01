@@ -11,11 +11,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
 /**
- * 我的积分：加载失败降级为默认 Coin，不能让 UI 沿用上一次账号的积分。
+ * 我的积分：加载失败降级为默认 Coin，同时标记 `loadFailed`，
+ * 让 UI 显示 "--" 而不是把失败伪装成 0 积分。
  */
 class MyCoinViewModelTest {
 
@@ -30,15 +33,17 @@ class MyCoinViewModelTest {
 
         assertEquals("12", viewModel.coin.value.coinCount)
         assertEquals("9", viewModel.coin.value.userId)
+        assertFalse(viewModel.loadFailed.value)
     }
 
     @Test
-    fun `init - null coin falls back to defaults`() = runTest {
+    fun `init - null coin falls back to defaults and marks failure`() = runTest {
         val viewModel = MyCoinViewModel(FakeMyRepository(coin = null))
 
         assertEquals("0", viewModel.coin.value.coinCount)
         assertEquals("---", viewModel.coin.value.nickname)
         assertEquals("0", viewModel.coin.value.userId)
+        assertTrue(viewModel.loadFailed.value)
     }
 }
 

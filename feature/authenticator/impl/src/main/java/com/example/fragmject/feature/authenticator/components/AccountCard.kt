@@ -37,7 +37,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fragmject.feature.authenticator.model.OtpCodeItem
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * 账户卡片（参考 HugeRivers/Authenticator）：
@@ -48,6 +50,7 @@ import com.example.fragmject.feature.authenticator.model.OtpCodeItem
 @Composable
 fun AccountCard(
     item: OtpCodeItem,
+    nowMillis: StateFlow<Long>,
     onCopy: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -80,7 +83,7 @@ fun AccountCard(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AccountAvatar(item = item)
+            AccountAvatar(item = item, nowMillis = nowMillis)
             Spacer(Modifier.width(16.dp))
             AccountLabels(
                 issuer = item.account.displayIssuer,
@@ -94,11 +97,10 @@ fun AccountCard(
 
 /** 左侧品牌色头像 + TOTP 倒计时环。 */
 @Composable
-private fun AccountAvatar(item: OtpCodeItem) {
+private fun AccountAvatar(item: OtpCodeItem, nowMillis: StateFlow<Long>) {
     Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
         if (item.isTimeBased) {
-            val progress = (item.remainingMillis.toFloat() / item.periodMillis).coerceIn(0f, 1f)
-            CountdownRing(progress = progress, sizeDp = 48, strokeWidth = 4f)
+            TOTPCountdown(periodMillis = item.periodMillis, nowMillis = nowMillis)
         }
         Box(
             modifier = Modifier
@@ -117,6 +119,20 @@ private fun AccountAvatar(item: OtpCodeItem) {
             )
         }
     }
+}
+
+/**
+ * 倒计时环：只在这里订阅时间流。
+ *
+ * 时间变化只让本函数重组；账户列表、验证码文本与页面状态保持稳定，
+ * 避免原先「每 500ms 重建整个 List，整页重组」。
+ */
+@Composable
+private fun TOTPCountdown(periodMillis: Long, nowMillis: StateFlow<Long>) {
+    val now by nowMillis.collectAsStateWithLifecycle()
+    val remaining = (periodMillis - (now % periodMillis)).coerceIn(0L, periodMillis)
+    val progress = (remaining.toFloat() / periodMillis).coerceIn(0f, 1f)
+    CountdownRing(progress = progress, sizeDp = 48, strokeWidth = 4f)
 }
 
 /** 发行方 + 账户名。 */

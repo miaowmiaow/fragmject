@@ -13,6 +13,10 @@ class LogoutUseCase @Inject constructor(
     private val gateway: AuthGateway,
     private val session: AuthSessionCoordinator,
 ) {
-    /** 返回 true 表示本地清理已完成；清理失败且远端也失败时抛出异常。 */
-    suspend operator fun invoke(): Boolean = session.logout { gateway.logout() }
+    /**
+     * 返回 [LogoutResult.COMPLETE] 表示远端与本地都已完成；
+     * [LogoutResult.REMOTE_ONLY] 表示远端已退出但本地清理失败；
+     * 远端与本地都失败时抛出异常（取消信号原样传播）。
+     */
+    suspend operator fun invoke(): LogoutResult = session.logout { gateway.logout() }
 }

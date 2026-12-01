@@ -126,6 +126,8 @@ android {
 }
 
 dependencies {
+    // JSR-330 注解（@Inject/@Singleton）显式声明，禁止依赖传递
+    implementation(libs.javax.inject)
     // 无 :core:android-platform：该模块只被 core 内部消费，app 经领域端口间接使用，
     // 依赖守卫 APP_ALLOWED_DEPENDENCIES 已不再放行此边
     // data-repository / database：app 源码零 import，仅因其中 @Module/@InstallIn 需进入
@@ -167,7 +169,6 @@ dependencies {
 
     implementation(libs.androidx.activity)
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     // entry 级 ViewModelStore：ViewModel 随 NavEntry 出栈而清除（NavDisplay 的 entryDecorators）
@@ -186,8 +187,6 @@ dependencies {
     // 不依赖 coil-network-okhttp 传递进来的版本（它编译在 okhttp 4.x 上，实际由本工程的 5.x 仲裁）
     implementation(libs.okhttp)
 
-    implementation(libs.hilt.lifecycle.viewmodel.compose)
-
     // API 26–27 没有安装期 profile 编译，需 ProfileInstaller 在本机异步 dexopt；
     // API 28+ 由系统在安装时直接消费 APK 内的 baseline profile，此依赖不参与该路径。
     implementation(libs.androidx.profileinstaller)
@@ -198,5 +197,8 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.konsist)
+
+    // AppNavGraph.stableEntryContentKey 使用 KClass.objectInstance（kotlin-reflect），
+    // 不是未使用依赖：删除后编译warning、运行时 object NavKey 会缺反射实现
     implementation(kotlin("reflect"))
 }

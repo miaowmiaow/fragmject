@@ -1,7 +1,13 @@
 package com.example.fragmject.feature.authenticator.ui.add
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -39,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,10 +53,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.example.fragmject.core.ui.text.asString
+import com.example.fragmject.core.ui.text.resolve
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,6 +79,8 @@ import com.example.fragmject.feature.authenticator.utils.SecureWindowEffect
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.authenticator.impl.R
 
 /** 新增方式：扫码导入或手输密钥。 */
 private enum class AddMode(val title: String) { SCAN("扫码添加"), MANUAL("手动输入") }
@@ -90,32 +102,28 @@ private fun AuthenticatorAddScreenContent(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val onNavigateUp = LocalOnNavigateUp.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // 默认进扫码：绝大多数场景来自二维码，手输是兜底
     var mode by remember { mutableStateOf(AddMode.SCAN) }
     var scanState by remember { mutableStateOf<ScanState>(ScanState.Scanning) }
+    // 扫描器在首次识别后就会关闭分析器；递增该值会重建 AndroidView 并重新注册，才能再次扫码
+    var scanSession by remember { mutableIntStateOf(0) }
     var switchToManualAfterFeedback by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
-            when (event) {
-                AuthenticatorAddEvent.Saved -> onNavigateUp()
-                is AuthenticatorAddEvent.Imported -> {
-                    snackbarHostState.showSnackbar("已导入 ${event.count} 个账户")
-                    onNavigateUp()
-                }
-                is AuthenticatorAddEvent.Failed -> {
-                    // 失败时停留原页：表单页可重试保存，扫码页恢复取景以便重扫
-                    scanState = ScanState.Scanning
-                    snackbarHostState.showSnackbar(event.message)
-                }
+            handleAddEvent(event, snackbarHostState, context, onNavigateUp) {
+                // 失败时停留原页：表单页可重试保存，扫码页恢复取景以便重扫
+                scanState = ScanState.Scanning
+                scanSession++
             }
         }
     }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { AuthenticatorAppBar(title = "添加账户", onBackClick = onNavigateUp) },
+        topBar = { AuthenticatorAppBar(title = stringResource(R.string.authenticator_add_title), onBackClick = onNavigateUp) },
         snackbarHost = { SnackbarHost(snackbarHostState) { data -> Snackbar(snackbarData = data) } },
     ) { innerPadding ->
         Column(
@@ -152,7 +160,11 @@ private fun AuthenticatorAddScreenContent(
                             }
                         },
                         scanState = scanState,
-                        onErrorShown = { scanState = ScanState.Scanning },
+                        restartKey = scanSession,
+                        onErrorShown = {
+                            scanSession++
+                            scanState = ScanState.Scanning
+                        },
                         onBackToManual = { mode = AddMode.MANUAL },
                     )
                     AddMode.MANUAL -> ManualForm(uiState = uiState, viewModel = viewModel)
@@ -170,6 +182,50 @@ private fun AuthenticatorAddScreenContent(
     }
 }
 
+/** 从 Context 链中找到 Activity：Compose 的 LocalContext 可能是 ContextThemeWrapper。 */
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/** 打开本应用的系统设置页：权限被永久拒绝后的唯一恢复入口。 */
+private fun Context.openAppSettings() {
+    startActivity(
+        Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", packageName, null),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+    )
+}
+
+/**
+ * 处理新增页事件：保存/导入成功后退出，失败则恢复扫码并提示。
+ *
+ * 抽出来是为了让 [AuthenticatorAddScreenContent] 保持在 detekt 的 80 行阈值内。
+ */
+private suspend fun handleAddEvent(
+    event: AuthenticatorAddEvent,
+    snackbarHostState: SnackbarHostState,
+    context: Context,
+    onNavigateUp: () -> Unit,
+    onScanReset: () -> Unit,
+) {
+    when (event) {
+        AuthenticatorAddEvent.Saved -> onNavigateUp()
+        is AuthenticatorAddEvent.Imported -> {
+            snackbarHostState.showSnackbar(
+                context.getString(R.string.authenticator_imported_count, event.count),
+            )
+            onNavigateUp()
+        }
+        is AuthenticatorAddEvent.Failed -> {
+            onScanReset()
+            snackbarHostState.showSnackbar(event.message.resolve(context))
+        }
+    }
+}
+
 /**
  * 扫码区（交互对齐 HugeRivers/Authenticator）：
  * 遮罩取景框 + 扫描线 + 居中状态指示器 + 底部说明；权限未授予时显示引导卡片。
@@ -180,6 +236,7 @@ private fun AuthenticatorAddScreenContent(
 @Composable
 private fun ScannerSection(
     scanState: ScanState,
+    restartKey: Int,
     onResult: (String) -> Unit,
     onErrorShown: () -> Unit,
     onBackToManual: () -> Unit,
@@ -191,9 +248,21 @@ private fun ScannerSection(
                 PackageManager.PERMISSION_GRANTED,
         )
     }
+    var deniedPermanently by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { granted -> hasPermission = granted }
+    ) { granted ->
+        hasPermission = granted
+        if (!granted) {
+            val activity = context.findActivity()
+            // 拒绝后不再弹系统对话框 = 永久拒绝（含「不再询问」），需要引导去设置
+            deniedPermanently = activity != null &&
+                !ActivityCompat.shouldShowRequestPermissionRationale(
+                    activity,
+                    Manifest.permission.CAMERA,
+                )
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (!hasPermission) launcher.launch(Manifest.permission.CAMERA)
@@ -203,6 +272,11 @@ private fun ScannerSection(
         CameraPermissionCard(
             onRequest = { launcher.launch(Manifest.permission.CAMERA) },
             onBackToManual = onBackToManual,
+            onOpenSettings = if (deniedPermanently) {
+                { context.openAppSettings() }
+            } else {
+                null
+            },
         )
         return
     }
@@ -211,6 +285,7 @@ private fun ScannerSection(
         QrCodeScannerContainer(
             modifier = Modifier.fillMaxSize(),
             drawBoundingBox = false,
+            restartKey = restartKey,
             overlay = {
                 ScanFrameOverlay(state = scanState)
                 if (scanState is ScanState.Scanning) {
@@ -233,14 +308,14 @@ private fun ScannerSection(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "将二维码放入取景框，自动识别",
+                text = stringResource(R.string.authenticator_scan_hint),
                 fontSize = 15.sp,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "支持 otpauth:// 与 Google 验证器导出的批量码",
+                text = stringResource(R.string.authenticator_scan_support),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                 textAlign = TextAlign.Center,
@@ -271,7 +346,7 @@ private fun ManualForm(
             value = uiState.issuer,
             onValueChange = viewModel::updateIssuer,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("发行方（可选）") },
+            label = { Text(stringResource(R.string.authenticator_issuer_label)) },
             singleLine = true,
         )
         Spacer(Modifier.height(12.dp))
@@ -279,9 +354,9 @@ private fun ManualForm(
             value = uiState.accountName,
             onValueChange = viewModel::updateAccountName,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("账户名") },
+            label = { Text(stringResource(R.string.authenticator_account_name_label)) },
             isError = uiState.nameError != null,
-            supportingText = { uiState.nameError?.let { Text(it) } },
+            supportingText = { uiState.nameError?.let { Text(it.asString()) } },
             singleLine = true,
         )
         Spacer(Modifier.height(12.dp))
@@ -289,10 +364,13 @@ private fun ManualForm(
             value = uiState.secret,
             onValueChange = viewModel::updateSecret,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("密钥（Base32）") },
+            label = { Text(stringResource(R.string.authenticator_secret_label)) },
             isError = uiState.secretError != null,
             supportingText = {
-                Text(uiState.secretError ?: "通常由服务方提供，仅含 A-Z 与 2-7")
+                Text(
+                    uiState.secretError?.asString()
+                        ?: stringResource(R.string.authenticator_secret_hint),
+                )
             },
             singleLine = true,
         )
@@ -310,13 +388,13 @@ private fun ManualForm(
                 value = uiState.periodText,
                 onValueChange = viewModel::updatePeriod,
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("周期（秒，默认 30）") },
+                label = { Text(stringResource(R.string.authenticator_period_label)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
             )
         } else {
             Text(
-                text = "HOTP 账户：基于计数器，UI 不提供推进",
+                text = stringResource(R.string.authenticator_hotp_hint),
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 12.dp),
             )
@@ -356,7 +434,7 @@ private fun AlgorithmSelector(
     selected: OtpAlgorithm,
     onSelect: (OtpAlgorithm) -> Unit,
 ) {
-    Text(text = "算法", fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
+    Text(text = stringResource(R.string.authenticator_algorithm), fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
     Row {
         OtpAlgorithm.entries.forEach { algorithm ->
             OptionButton(
@@ -376,11 +454,11 @@ private fun DigitsSelector(
     digits: Int,
     onSelect: (Int) -> Unit,
 ) {
-    Text(text = "位数", fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
+    Text(text = stringResource(R.string.authenticator_digits), fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
     Row {
         listOf(6, 8).forEach { option ->
             OptionButton(
-                text = "$option 位",
+                text = stringResource(R.string.authenticator_digits_option, option),
                 selected = digits == option,
                 onClick = { onSelect(option) },
                 modifier = Modifier.weight(1f),
@@ -403,17 +481,17 @@ private fun ManualFormSubmitButton(
         shape = RoundedCornerShape(12.dp),
         contentPadding = PaddingValues(vertical = 14.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.primaryContainer,
         ),
     ) {
         if (saving) {
             CircularProgressIndicator(
                 color = MaterialTheme.colorScheme.primaryContainer,
-                trackColor = MaterialTheme.colorScheme.secondary
+                trackColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
             )
         } else {
-            Text(text = "添加账户", fontSize = 15.sp)
+            Text(text = stringResource(R.string.authenticator_add_button), fontSize = 15.sp)
         }
     }
 }

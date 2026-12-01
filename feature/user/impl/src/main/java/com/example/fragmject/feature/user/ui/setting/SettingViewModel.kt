@@ -7,11 +7,13 @@ import com.example.fragmject.core.ui.utils.updateSuccessFrom
 import com.example.fragmject.core.domain.repository.FontScaleRepository
 import com.example.fragmject.core.domain.repository.ThemeRepository
 import com.example.fragmject.core.domain.repository.UserRepository
+import com.example.fragmject.core.ui.text.UiText
+import com.example.fragmject.feature.user.impl.R
 import com.example.fragmject.core.domain.system.SystemStorage
 import com.example.fragmject.core.domain.text.FontScale
+import com.example.fragmject.core.domain.usecase.LogoutResult
 import com.example.fragmject.core.domain.usecase.LogoutUseCase
 import com.example.fragmject.core.model.User
-import com.example.fragmject.core.webview.WebCacheSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -21,7 +23,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.IOException
 import javax.inject.Inject
 
 sealed interface SettingUiState {
@@ -35,8 +36,12 @@ sealed interface SettingUiState {
 
 sealed interface SettingEvent {
     data object LogoutSucceeded : SettingEvent
+
+    /** 远端已退出但本地清理失败：留在当前页提示，不按「完全成功」导航。 */
+    data object LogoutPartiallySucceeded : SettingEvent
+
     data object LogoutFailed : SettingEvent
-    data class CacheClearFailed(val message: String) : SettingEvent
+    data class CacheClearFailed(val message: UiText) : SettingEvent
 }
 
 // Screen accessors
@@ -52,7 +57,6 @@ class SettingViewModel @Inject constructor(
     private val themeRepo: ThemeRepository,
     private val fontScaleRepo: FontScaleRepository,
     private val systemStorage: SystemStorage,
-    private val webCacheSettings: WebCacheSettings,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<SettingUiState>(SettingUiState.Success())
@@ -67,13 +71,6 @@ class SettingViewModel @Inject constructor(
     /** 是否正在清理缓存：用于禁用入口，避免重复触发清理。 */
     val isClearing: StateFlow<Boolean> get() = systemStorage.isClearing
 
-    /**
-     * 「用登录态缓存第三方图片」开关。
-     *
-     * 缓存策略归 `core:webview` 所有，这里只做透传：关闭后由缓存实现清掉已有的带凭据条目，
-     * 匿名条目不受影响（命中率只损失「需要登录才能拿到」的那部分）。
-     */
-    val credentialedCacheEnabled: StateFlow<Boolean> get() = webCacheSettings.credentialedCachingEnabled
 
     init {
         viewModelScope.launch {
@@ -103,9 +100,6 @@ class SettingViewModel @Inject constructor(
         viewModelScope.launch { fontScaleRepo.setBodyFontSp(sp) }
     }
 
-    fun setCredentialedCacheEnabled(enabled: Boolean) {
-        webCacheSettings.setCredentialedCachingEnabled(enabled)
-    }
 
     /** 刷新缓存大小显示：读写经由 [SystemStorage]，UI 不接触缓存目录。 */
     fun refreshCacheSize() {
@@ -117,7 +111,12 @@ class SettingViewModel @Inject constructor(
         viewModelScope.launch {
             val result = systemStorage.clearCache()
             if (!result.success) {
-                _events.send(SettingEvent.CacheClearFailed(result.message.ifBlank { "清除缓存失败，请重试" }))
+                val message = if (result.message.isBlank()) {
+                    UiText.Res(R.string.user_cache_clear_failed)
+                } else {
+                    UiText.Raw(result.message)
+                }
+                _events.send(SettingEvent.CacheClearFailed(message))
             }
         }
     }
@@ -126,17 +125,30 @@ class SettingViewModel @Inject constructor(
         _uiState.update { SettingUiState.Loading }
         viewModelScope.launch {
             try {
-                val success = logoutUseCase()
-                _uiState.updateSuccessFrom({ SettingUiState.Success() }) { it }
-                _events.send(if (success) SettingEvent.LogoutSucceeded else SettingEvent.LogoutFailed)
+                when (logoutUseCase()) {
+                    LogoutResult.COMPLETE -> {
+                        restoreSuccessState()
+                        _events.send(SettingEvent.LogoutSucceeded)
+                    }
+                    LogoutResult.REMOTE_ONLY -> {
+                        restoreSuccessState()
+                        _events.send(SettingEvent.LogoutPartiallySucceeded)
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: IOException) {
+            } catch (e: Exception) {
+                // 不只 catch IOException：本地清理可能抛 SQLiteException / IllegalStateException，
+                // 漏掉会让页面永久停在 Loading，甚至让异常冒泡到 viewModelScope 导致崩溃。
                 Log.e(TAG, "logout failed", e)
-                _uiState.updateSuccessFrom({ SettingUiState.Success() }) { it }
+                restoreSuccessState()
                 _events.send(SettingEvent.LogoutFailed)
             }
         }
+    }
+
+    private fun restoreSuccessState() {
+        _uiState.updateSuccessFrom({ SettingUiState.Success() }) { it }
     }
 
     private companion object {

@@ -7,11 +7,14 @@ import com.example.fragmject.core.model.Article
 import com.example.fragmject.core.model.Coin
 import com.example.fragmject.core.model.MyCoin
 import com.example.fragmject.core.testing.MainDispatcherRule
+import com.example.fragmject.core.ui.text.UiText
+import com.example.fragmject.feature.collection.impl.R
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -34,7 +37,10 @@ class ShareArticleViewModelTest {
 
         viewModel.submit()
 
-        assertEquals("文章标题不能为空", viewModel.uiState.value.message)
+        assertEquals(
+            UiText.Res(R.string.collection_share_title_required),
+            viewModel.uiState.value.message,
+        )
         assertTrue(repo.sharedTitles.isEmpty())
     }
 
@@ -46,7 +52,10 @@ class ShareArticleViewModelTest {
 
         viewModel.submit()
 
-        assertEquals("文章链接不能为空", viewModel.uiState.value.message)
+        assertEquals(
+            UiText.Res(R.string.collection_share_link_required),
+            viewModel.uiState.value.message,
+        )
         assertTrue(repo.sharedTitles.isEmpty())
     }
 
@@ -62,7 +71,7 @@ class ShareArticleViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(state.success)
         assertFalse(state.isLoading)
-        assertEquals("已提交", state.message)
+        assertEquals(UiText.Raw("已提交"), state.message)
         assertEquals("标题" to "https://a.com", repo.sharedTitles.single())
     }
 
@@ -75,7 +84,10 @@ class ShareArticleViewModelTest {
 
         viewModel.submit()
 
-        assertEquals("分享成功", viewModel.uiState.value.message)
+        assertEquals(
+            UiText.Res(R.string.collection_share_success),
+            viewModel.uiState.value.message,
+        )
     }
 
     @Test
@@ -90,7 +102,23 @@ class ShareArticleViewModelTest {
         val state = viewModel.uiState.value
         assertFalse(state.success)
         assertFalse(state.isLoading)
-        assertEquals("链接不合法", state.message)
+        assertEquals(UiText.Raw("链接不合法"), state.message)
+    }
+
+    @Test
+    fun `submit failure without message - falls back to default text`() = runTest {
+        val repo = FakeMyRepository(result = SimpleResult(success = false, message = ""))
+        val viewModel = ShareArticleViewModel(repo)
+        viewModel.updateTitle("标题")
+        viewModel.updateLink("https://a.com")
+
+        viewModel.submit()
+
+        assertFalse(viewModel.uiState.value.success)
+        assertEquals(
+            UiText.Res(R.string.collection_share_failed_default),
+            viewModel.uiState.value.message,
+        )
     }
 
     @Test
@@ -104,7 +132,7 @@ class ShareArticleViewModelTest {
         viewModel.resetMessage()
 
         val state = viewModel.uiState.value
-        assertEquals("", state.message)
+        assertNull(state.message)
         assertEquals("标题", state.title)
         assertEquals("https://a.com", state.link)
     }

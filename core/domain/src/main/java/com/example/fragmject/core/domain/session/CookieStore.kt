@@ -40,6 +40,16 @@ interface CookieStore {
     /** 在后台线程写入 Cookie，返回前确认平台已完成写入。 */
     fun setCookie(url: String, value: String)
 
+    /**
+     * 批量写入同一 URL 的多个 Cookie。
+     *
+     * 默认逐条调用 [setCookie]，保持测试替身与旧实现兼容；平台实现应覆盖为一次提交，
+     * 避免 N 个 `Set-Cookie` 串行等待 N 次主线程回调。
+     */
+    fun setCookies(url: String, values: List<String>) {
+        values.forEach { setCookie(url, it) }
+    }
+
     /** 在后台线程将此前写入的 Cookie 持久化，失败时抛出异常。 */
     fun flush()
 

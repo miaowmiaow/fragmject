@@ -4,10 +4,13 @@ import com.example.fragmject.core.domain.auth.AuthGateway
 import com.example.fragmject.core.domain.result.AuthExchange
 import com.example.fragmject.core.domain.usecase.AuthSessionCoordinator
 import com.example.fragmject.core.domain.usecase.RegisterUseCase
+import com.example.fragmject.core.model.User
 import com.example.fragmject.core.testing.FakeAuthGateway
 import com.example.fragmject.core.testing.FakeCookieStore
 import com.example.fragmject.core.testing.FakeUserRepository
 import com.example.fragmject.core.testing.MainDispatcherRule
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -63,6 +66,28 @@ class RegisterViewModelTest {
         viewModel.register("user", "pass", "pass")
 
         assertEquals(RegisterUiState.Error("用户名已存在"), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `duplicate register while loading - only one request`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val gateway = FakeAuthGateway().apply {
+            registerHandler = {
+                gate.await()
+                AuthExchange.Success(User(id = 2, username = "bob"), "注册成功")
+            }
+        }
+        val viewModel = RegisterViewModel(registerUseCase(gateway))
+
+        viewModel.register("user", "pass", "pass")
+        assertEquals(RegisterUiState.Loading, viewModel.uiState.value)
+
+        viewModel.register("user", "pass", "pass")
+        assertEquals(1, gateway.registerCallCount)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(RegisterUiState.Success("注册成功"), viewModel.uiState.value)
     }
 
     @Test

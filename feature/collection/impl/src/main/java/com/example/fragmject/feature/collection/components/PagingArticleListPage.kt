@@ -14,17 +14,15 @@ import com.example.fragmject.core.domain.CollectState
 import com.example.fragmject.core.model.Article
 import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
+import com.example.fragmject.core.ui.components.ArticlePagingList
 import com.example.fragmject.core.ui.components.ContentStateBox
-import com.example.fragmject.core.ui.components.FeedCard
-import com.example.fragmject.core.ui.components.PagingSwipeRefreshBox
 import com.example.fragmject.core.ui.components.TitleBar
 import com.example.fragmject.core.ui.components.contentPhase
 import com.example.fragmject.core.ui.components.rememberCollectInteraction
-import com.example.fragmject.core.ui.mapper.rememberArticleFeedData
 
 /**
  * 公共「文章列表页」Paging 版：统一 MyShareScreen 等页面重复的
- * 「标题栏 + PagingSwipeRefreshBox + FeedCard」骨架。
+ * 「标题栏 + ContentStateBox + ArticlePagingList」骨架。
  */
 @Composable
 fun PagingArticleListPage(
@@ -54,24 +52,19 @@ fun PagingArticleListPage(
             minShowMillis = NAV_TRANSITION_DURATION_MS,
             onRetry = { pagingItems.retry() },
         ) {
-            PagingSwipeRefreshBox(
+            ArticlePagingList(
                 pagingItems = pagingItems,
+                collectInteraction = collectInteraction,
+                onArticleClick = articleNavigator::openArticle,
+                onUserClick = userNavigator::openUserProfile,
+                onFooterClick = homeNavigator::openSystemTree,
+                onCoverClick = { url -> pictureNavigator.openPicturePreview(listOf(url)) },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
                 contentPadding = PaddingValues(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                key = { it.id },
-            ) { item ->
-                FeedCard(
-                    data = rememberArticleFeedData(item, collectInteraction.overrides),
-                    onItemClick = { articleNavigator.openArticle(it) },
-                    onUserClick = { userNavigator.openUserProfile(it) },
-                    onFooterClick = { homeNavigator.openSystemTree(it) },
-                    onToggleClick = collectInteraction.onToggleClick,
-                    onCoverClick = { url -> pictureNavigator.openPicturePreview(listOf(url)) },
-                )
-            }
+            )
         }
     }
 }

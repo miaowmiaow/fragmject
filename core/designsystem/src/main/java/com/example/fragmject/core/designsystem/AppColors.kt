@@ -44,6 +44,12 @@ object AppColors {
     // 遮罩 / 占位文字 / 选中描边等透明度变体，统一用这两个令牌就地 copy(alpha)。
     val editorBackground = Color(0xFF000000)
     val editorOnBackground = Color(0xFFFFFFFF)
+
+    /** 视频/图片覆盖层上的白色控件（如网页加载进度条），不随主题变化。 */
+    val mediaOverlayContent = Color(0xFFFFFFFF)
+
+    /** 半透明黑遮罩（30% 黑）：加载中/保存中盖住底层内容。 */
+    val scrim = Color(0x4D000000)
 }
 
 val AppDarkColorScheme = darkColorScheme(
@@ -61,17 +67,19 @@ val AppDarkColorScheme = darkColorScheme(
     tertiaryContainer = Color(0xFF444444),
     onTertiaryContainer = Color(0xFF508CEE),
     background = Color(0xFF222222),
-    onBackground = Color(0xFF333333),
+    // on* 是前景色，必须与对应底色有对比度：原先 #333 on #222 只有约 1.3:1
+    onBackground = Color(0xFFE0E0E0),
     surface = Color(0xFF444444),
     onSurface = Color(0xFFFF8B80),
     surfaceVariant = Color(0xFF444444),
-    onSurfaceVariant = Color(0xFF333333),
+    onSurfaceVariant = Color(0xFFCCCCCC),
     outline = Color(0xFF888888),
     outlineVariant = Color(0xFF888888),
     error = Color(0xFFFF0000),
-    onError = Color(0xFFFF0000),
-    errorContainer = Color(0xFFFF0000),
-    onErrorContainer = Color(0xFFFF0000),
+    onError = Color(0xFFFFFFFF),
+    // 容器用稍暗的红：白字对比度从 4.0:1 提到约 5.9:1（12sp 警告文案也能达标）
+    errorContainer = Color(0xFFCC0000),
+    onErrorContainer = Color(0xFFFFFFFF),
     surfaceContainer = Color(0xFF444444),
     surfaceContainerHigh = Color(0xFF3D3D3D),
     surfaceContainerLow = Color(0xFF444444),
@@ -99,9 +107,9 @@ val AppLightColorScheme = lightColorScheme(
     outline = Color(0xFFF0F0F0),
     outlineVariant = Color(0xFFF0F0F0),
     error = Color(0xFFFF0000),
-    onError = Color(0xFFFF0000),
-    errorContainer = Color(0xFFFF0000),
-    onErrorContainer = Color(0xFFFF0000),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFCC0000),
+    onErrorContainer = Color(0xFFFFFFFF),
     surfaceContainer = Color(0xFFFFFFFF),
     surfaceContainerHigh = Color(0xFFC5C5C5),
     surfaceContainerLow = Color(0xFFFFFFFF),

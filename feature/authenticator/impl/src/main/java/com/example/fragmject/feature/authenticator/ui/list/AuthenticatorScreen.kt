@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import kotlinx.coroutines.flow.StateFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
@@ -64,6 +66,8 @@ import com.example.fragmject.feature.authenticator.model.OtpCodeItem
 import com.example.fragmject.feature.authenticator.utils.SecureWindowEffect
 import com.example.fragmject.feature.authenticator.utils.SensitiveClipboard
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.authenticator.impl.R
 
 /** 弹窗动作集合：删除确认、详情里的复制/上移/下移与关闭。 */
 @Stable
@@ -126,10 +130,10 @@ private fun AuthenticatorScreenContent(
         // 因此放入 topBar 槽位，内容的 innerPadding 不再包含状态栏，避免双重留白
         topBar = {
             AuthenticatorAppBar(
-                title = "身份验证器",
+                title = stringResource(R.string.authenticator_title),
                 onBackClick = onNavigateUp,
                 actions = {
-                    AppBarTextAction(text = "导出", onClick = onTransferClick)
+                    AppBarTextAction(text = stringResource(R.string.authenticator_export), onClick = onTransferClick)
                 },
             )
         },
@@ -151,22 +155,66 @@ private fun AuthenticatorScreenContent(
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                 )
             }
-            if (!uiState.isLoading && items.isEmpty()) {
-                EmptyState(
-                    title = "还没有账户",
-                    description = "点击右下角 + 扫码或手输密钥添加",
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                AuthenticatorAccountList(
-                    modifier = Modifier.weight(1f),
-                    items = items,
-                    onCopy = { item -> copyToClipboard(item.code, "已复制验证码") },
-                    onLongClick = { detailItem = it },
-                    onDeleteRequest = { pendingDeleteId = it },
-                )
-            }
+            AuthenticatorListSection(
+                uiState = uiState,
+                items = items,
+                nowMillis = viewModel.displayNowMillis,
+                onCopyCode = { code -> copyToClipboard(code, "已复制验证码") },
+                onLongClick = { detailItem = it },
+                onDeleteRequest = { pendingDeleteId = it },
+                onRetry = viewModel::retry,
+                modifier = Modifier.weight(1f),
+            )
         }
+    }
+}
+
+/**
+ * 列表主体：加载中 / 空态 / 账户列表三选一。
+ *
+ * 抽出来是为了让 [AuthenticatorScreenContent] 保持在 detekt 的 80 行阈值内。
+ */
+@Composable
+private fun AuthenticatorListSection(
+    uiState: AuthenticatorUiState,
+    items: List<OtpCodeItem>,
+    nowMillis: StateFlow<Long>,
+    onCopyCode: (String) -> Unit,
+    onLongClick: (OtpCodeItem) -> Unit,
+    onDeleteRequest: (Long) -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    when {
+        // 首帧 stateIn 还是 Loading：此前会落到空列表分支，闪一下「还没有账户」
+        uiState.isLoading -> Box(
+            modifier = modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator()
+        }
+        uiState is AuthenticatorUiState.Failure -> Column(
+            modifier = modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(stringResource(R.string.authenticator_load_failed), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.authenticator_retry)) }
+        }
+        items.isEmpty() -> EmptyState(
+            title = stringResource(R.string.authenticator_empty_title),
+            description = stringResource(R.string.authenticator_empty_description),
+            modifier = modifier,
+        )
+        else -> AuthenticatorAccountList(
+            modifier = modifier,
+            items = items,
+            nowMillis = nowMillis,
+            onCopy = { item -> onCopyCode(item.code) },
+            onLongClick = onLongClick,
+            onDeleteRequest = onDeleteRequest,
+        )
     }
 }
 
@@ -174,6 +222,7 @@ private fun AuthenticatorScreenContent(
 @Composable
 private fun AuthenticatorAccountList(
     items: List<OtpCodeItem>,
+    nowMillis: StateFlow<Long>,
     onCopy: (OtpCodeItem) -> Unit,
     onLongClick: (OtpCodeItem) -> Unit,
     onDeleteRequest: (Long) -> Unit,
@@ -205,7 +254,7 @@ private fun AuthenticatorAccountList(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
-                            contentDescription = "删除",
+                            contentDescription = stringResource(R.string.authenticator_delete),
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(end = 24.dp),
                         )
@@ -214,6 +263,7 @@ private fun AuthenticatorAccountList(
             ) {
                 AccountCard(
                     item = item,
+                    nowMillis = nowMillis,
                     onCopy = { onCopy(item) },
                     onLongClick = { onLongClick(item) },
                 )
@@ -263,19 +313,23 @@ private fun DeleteConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("删除账户") },
+        title = { Text(stringResource(R.string.authenticator_delete_title)) },
         text = {
             SecureWindowEffect()
-            Text("确定删除「$issuer」吗？删除后需要重新扫码或手输密钥才能恢复。")
+            Text(stringResource(R.string.authenticator_delete_confirm, issuer))
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text("删除", color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Bold)
+                Text(
+                    text = stringResource(R.string.authenticator_delete),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         },
-        containerColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        titleContentColor = MaterialTheme.colorScheme.onPrimary,
-        textContentColor = MaterialTheme.colorScheme.onPrimary,
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
@@ -309,25 +363,25 @@ private fun AccountDetailDialog(
                     TextButton(
                         onClick = onMoveUp,
                         enabled = canMoveUp,
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSecondaryContainer),
-                    ) { Text("上移") }
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                    ) { Text(stringResource(R.string.authenticator_move_up)) }
                     TextButton(
                         onClick = onMoveDown,
                         enabled = canMoveDown,
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSecondaryContainer),
-                    ) { Text("下移") }
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+                    ) { Text(stringResource(R.string.authenticator_move_down)) }
                 }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = onDismiss,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSecondaryContainer),
-            ) { Text("关闭") }
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+            ) { Text(stringResource(R.string.authenticator_close)) }
         },
-        containerColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        titleContentColor = MaterialTheme.colorScheme.onPrimary,
-        textContentColor = MaterialTheme.colorScheme.onPrimary,
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
@@ -349,14 +403,14 @@ private fun DetailRow(
                 text = value,
                 fontSize = 14.sp,
                 fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = { onCopy(value) }) {
                 Icon(
                     imageVector = Icons.Default.ContentCopy,
-                    contentDescription = "复制$label",
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    contentDescription = stringResource(R.string.authenticator_copy_code, label),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -370,9 +424,8 @@ private fun TimeDriftWarning(
     driftMillis: Long,
     modifier: Modifier = Modifier,
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    // 项目暗色方案的 error / errorContainer / onErrorContainer 都是纯红，
-    // 直接套用会变成「红底红字」，因此文字与图标显式用白色
+    val context = LocalContext.current
+    // 错误容器是纯红，onError 已定义为白色：统一用 onError 保证「红底白字」
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
@@ -385,21 +438,21 @@ private fun TimeDriftWarning(
             Icon(
                 imageVector = Icons.Default.Warning,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                tint = MaterialTheme.colorScheme.onError,
                 modifier = Modifier.size(22.dp),
                 )
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "设备时间可能不准",
+                    text = stringResource(R.string.authenticator_drift_title),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = MaterialTheme.colorScheme.onError,
                 )
                 Text(
-                    text = "与标准时间相差约 ${kotlin.math.abs(driftMillis) / 1000} 秒，可能导致验证码错误",
+                    text = stringResource(R.string.authenticator_drift_message, kotlin.math.abs(driftMillis) / 1000),
                     fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                    color = MaterialTheme.colorScheme.onError.copy(alpha = 0.85f),
                 )
             }
             Button(
@@ -410,13 +463,13 @@ private fun TimeDriftWarning(
                     )
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor = MaterialTheme.colorScheme.onError,
                     contentColor = MaterialTheme.colorScheme.error,
                 ),
                 shape = RoundedCornerShape(8.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             ) {
-                Text("去校准", fontSize = 12.sp)
+                Text(stringResource(R.string.authenticator_drift_action), fontSize = 12.sp)
             }
         }
     }

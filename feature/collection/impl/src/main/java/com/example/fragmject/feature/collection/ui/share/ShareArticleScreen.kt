@@ -36,7 +36,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import com.example.fragmject.core.ui.text.resolve
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
@@ -52,6 +54,7 @@ import com.example.fragmject.core.ui.components.LoadingContent
 import com.example.fragmject.core.ui.components.TitleBar
 import com.example.fragmject.feature.collection.impl.R
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
 
 @Composable
 fun ShareArticleScreen(
@@ -63,6 +66,7 @@ fun ShareArticleScreen(
     val onNavigateUp = LocalOnNavigateUp.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
     // 输入文本由 UI 的 TextFieldState 持有，ViewModel 只做单向接收（它没有任何别处会改标题 / 链接）。
     // 状态建在 LoadingContent 之外：提交中内容被替换为加载态时，已输入的文本不会丢。
     val titleState = remember { TextFieldState(uiState.title) }
@@ -70,8 +74,9 @@ fun ShareArticleScreen(
     SyncTextFieldState(titleState, viewModel::updateTitle)
     SyncTextFieldState(linkState, viewModel::updateLink)
     LaunchedEffect(uiState.message) {
-        if (uiState.message.isNotBlank() && !uiState.success) {
-            snackbarHostState.showSnackbar(uiState.message)
+        val message = uiState.message ?: return@LaunchedEffect
+        if (!uiState.success) {
+            snackbarHostState.showSnackbar(message.resolve(context))
             viewModel.resetMessage()
         }
     }
@@ -98,7 +103,7 @@ fun ShareArticleScreen(
     Scaffold(
         topBar = {
             TitleBar(
-                title = "分享文章",
+                title = stringResource(R.string.collection_share_title),
                 onNavigateUp = onNavigateUp,
                 actions = { ShareOpenLinkAction(onClick = openLink) },
             )
@@ -141,19 +146,19 @@ private fun ShareArticleContent(
                     .verticalScroll(rememberScrollState()),
             ) {
                 ShareInputField(
-                    label = "文章标题",
-                    placeholder = "请输入文章标题",
+                    label = stringResource(R.string.collection_share_label_title),
+                    placeholder = stringResource(R.string.collection_share_hint_title),
                     state = titleState,
                 )
                 Spacer(Modifier.height(15.dp))
                 ShareInputField(
-                    label = "文章链接",
-                    placeholder = "请输入文章链接",
+                    label = stringResource(R.string.collection_share_label_link),
+                    placeholder = stringResource(R.string.collection_share_hint_link),
                     state = linkState,
                 )
                 Spacer(Modifier.height(15.dp))
                 Text(
-                    text = "记得点击右上角按钮检查链接哦",
+                    text = stringResource(R.string.collection_share_check_hint),
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     fontSize = 12.sp,
                 )
@@ -233,7 +238,11 @@ private fun ColumnScope.ShareSubmitButton(isLoading: Boolean, onClick: () -> Uni
         contentPadding = PaddingValues(0.dp, 15.dp, 0.dp, 15.dp)
     ) {
         Text(
-            text = if (isLoading) "分享中…" else "分享",
+            text = if (isLoading) {
+                stringResource(R.string.collection_share_submitting)
+            } else {
+                stringResource(R.string.collection_share_submit)
+            },
             fontSize = 16.sp
         )
     }
@@ -243,23 +252,23 @@ private fun ColumnScope.ShareSubmitButton(isLoading: Boolean, onClick: () -> Uni
 @Composable
 private fun ShareArticleNotice() {
     Text(
-        text = "1. 只要是任何好文都可以分享哈，并不一定要是原创！投递的文章会进入广场 tab;",
+        text = stringResource(R.string.collection_share_rule_1),
         fontSize = 12.sp,
     )
     Text(
-        text = "2. CSDN，掘金，简书等官方博客站点会直接通过，不需要审核;",
+        text = stringResource(R.string.collection_share_rule_2),
         fontSize = 12.sp,
     )
     Text(
-        text = "3. 其他个人站点会进入审核阶段，不要投递任何无效链接，否则可能会对你的账号产生一定影响;",
+        text = stringResource(R.string.collection_share_rule_3),
         fontSize = 12.sp,
     )
     Text(
-        text = "4. 如果你发现错误，可以提交日志，让我们一起使网站变得更好。",
+        text = stringResource(R.string.collection_share_rule_4),
         fontSize = 12.sp,
     )
     Text(
-        text = "5. 由于本站为个人开发与维护，会尽力保证24小时内审核，当然有可能哪天太累，会延期，请保持佛系...",
+        text = stringResource(R.string.collection_share_rule_5),
         fontSize = 12.sp,
     )
 }

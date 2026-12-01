@@ -37,6 +37,8 @@ import com.example.fragmject.core.designsystem.AppColors
 import com.example.fragmject.core.image.editor.components.PictureClipCanvas
 import com.example.fragmject.core.image.editor.components.rememberPictureClipState
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.picture.impl.R
 
 @Composable
 fun PictureClipContent(
@@ -123,20 +125,20 @@ private fun BoxScope.ClipTopBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onDismiss) {
-                Text("取消", color = AppColors.editorOnBackground, fontSize = 16.sp)
+                Text(stringResource(R.string.picture_cancel), color = AppColors.editorOnBackground, fontSize = 16.sp)
             }
             Row {
                 IconButton(onClick = onRotate, enabled = !isBusy) {
                     Icon(
                         Icons.AutoMirrored.Filled.RotateRight,
-                        contentDescription = "旋转",
+                        contentDescription = stringResource(R.string.picture_rotate),
                         tint = AppColors.editorOnBackground
                     )
                 }
                 IconButton(onClick = onReset, enabled = !isBusy) {
                     Icon(
                         Icons.Filled.Refresh,
-                        contentDescription = "重置",
+                        contentDescription = stringResource(R.string.picture_reset),
                         tint = AppColors.editorOnBackground
                     )
                 }
@@ -145,7 +147,7 @@ private fun BoxScope.ClipTopBar(
                 onClick = onConfirm,
                 enabled = !isBusy
             ) {
-                Text("确定", color = AppColors.editorOnBackground, fontSize = 16.sp)
+                Text(stringResource(R.string.picture_confirm), color = AppColors.editorOnBackground, fontSize = 16.sp)
             }
         }
     }

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="user_setting_title">设置</string>
+    <string name="user_setting_dialog_title">提示</string>
+    <string name="user_setting_clear_cache_confirm">确定要清除缓存吗？</string>
+    <string name="user_dark_mode">深色模式</string>
+    <string name="user_credentialed_cache">用登录态缓存图片</string>
+    <string name="user_pet_entry">漂浮宠物</string>
+    <string name="user_privacy_policy">隐私政策</string>
+    <string name="user_feedback">问题反馈</string>
+    <string name="user_clear_cache">清除缓存</string>
+    <string name="user_clearing">清理中…</string>
+    <string name="user_about">关于玩Android</string>
+    <string name="user_font_size">字体大小</string>
+    <string name="user_font_preview">%1$dsp</string>
+    <string name="user_font_note">日历等密集表格跟随系统字体，不随此处变化</string>
+    <string name="user_logout">退出登录</string>
+    <string name="user_pet_show">显示宠物</string>
+    <string name="user_pet_opacity">透明度</string>
+    <string name="user_pet_size">大小</string>
+    <string name="user_pet_speed">游动速度</string>
+    <string name="user_pet_note">调整后松手即刻生效，屏幕上那只就是实时预览。宠物浮在所有页面之上，只观察触摸、不拦截点击与滚动；关闭后连帧循环一起停止。</string>
+    <string name="user_history_title">浏览历史</string>
+    <string name="user_history_tab">历史</string>
+    <string name="user_bookmark_tab">书签</string>
+    <string name="user_history_load_failed">历史加载失败</string>
+    <string name="user_retry">重试</string>
+    <string name="user_copy_link">复制链接</string>
+    <string name="user_delete">删除</string>
+    <string name="user_my_coin">我的积分</string>
+    <string name="user_coin_badge">积分:%1$s</string>
+    <string name="user_rank_title">积分排行榜</string>
+    <string name="user_logout_partial">已退出登录，但本地数据清理失败，请重试或重启应用</string>
+    <string name="user_logout_failed">登出失败，请重试</string>
+    <string name="user_cache_clear_failed">清除缓存失败，请重试</string>
+    <string name="user_open_links_new_page">链接在新页面打开</string>
+    <string name="user_web_setting_entry">网页设置</string>
+    <string name="user_web_setting_title">网页设置</string>
+    <string name="user_private_page_cache">缓存需要登录的页面</string>
+    <string name="user_private_page_cache_dialog_title">缓存需要登录的页面？</string>
+    <string name="user_private_page_cache_dialog_text">开启后，需要登录才能查看的网页会以明文保存在应用内部缓存，重启后可更快打开。设备被 root、取证或备份时可能被读取；页面内容也可能短暂过期。仅建议在个人设备上开启；关闭后不再新增，已缓存内容可用“清除缓存”移除。</string>
+    <string name="user_private_page_cache_note">仅建议在个人设备开启。登录页会以明文写入应用内部缓存；登出或清除缓存会移除。</string>
+</resources>

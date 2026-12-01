@@ -16,8 +16,9 @@ package com.example.fragmject.core.domain.session
  * 带身份请求并把响应重新写回磁盘。因此 [AuthSessionCoordinator] 的清理顺序是
  * 先撤 Cookie、再清缓存。
  *
- * 实现归属：唯一实现是 `core:webview` 的 `WebSessionCacheCleaner`
- * （经 `core:webview/di/WebViewModule` 以 `@Binds` 绑定）。
+ * 实现归属：WebView 部分由 `core:webview` 的 `WebSessionCacheCleaner` 承担；
+ * OkHttp 磁盘缓存与 Coil 内存/磁盘缓存没有共同的下层模块，由 `:app` 的
+ * `AppSessionCacheCleaner` 组合后经 `@Binds` 绑定到本端口。
  * 清理失败不得抛出取消信号以外的异常类型差异——实现应尽力清理并把失败原样抛出，
  * 由编排方决定优先级。
  */

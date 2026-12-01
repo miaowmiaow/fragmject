@@ -36,6 +36,9 @@ class LoginViewModel @Inject constructor(
     }
 
     fun login(username: String, password: String) {
+        // Loading 期间忽略重复提交：遮罩已在 UI 层拦截，这里再防一层
+        // （快速双击、无障碍重复触发、自动化脚本都可能绕过视觉遮罩）。
+        if (_uiState.value is LoginUiState.Loading) return
         _uiState.update { LoginUiState.Loading }
         viewModelScope.launch {
             when (val result = loginUseCase(username, password)) {

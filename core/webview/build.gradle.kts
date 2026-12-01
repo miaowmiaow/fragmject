@@ -5,6 +5,8 @@ plugins {
 }
 
 dependencies {
+    // JSR-330 注解（@Inject/@Singleton）显式声明，禁止依赖传递
+    implementation(libs.javax.inject)
     implementation(project(":core:android-platform"))
     // 资源缓存复用领域下载端口（DownloadRepository），由 data 层基于 OkHttp 实现
     implementation(project(":core:domain"))

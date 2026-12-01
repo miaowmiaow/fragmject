@@ -11,7 +11,7 @@ import com.example.fragmject.core.testing.FakeAuthGateway
 import com.example.fragmject.core.testing.FakeCookieStore
 import com.example.fragmject.core.testing.FakeUserRepository
 import com.example.fragmject.core.testing.MainDispatcherRule
-import com.example.fragmject.core.webview.WebCacheSettings
+import com.example.fragmject.core.ui.text.UiText
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
@@ -29,10 +29,11 @@ import org.junit.Test
 /**
  * [SettingViewModel] 测试：登出与清缓存的事件出口。
  *
- * 登出编排上移到 domain 后，ViewModel 只需区分两种结果：
- * - 用例返回 true（含「远端失败但本地已清理」）→ [SettingEvent.LogoutSucceeded]；
+ * 登出编排上移到 domain 后，ViewModel 需区分三种结果：
+ * - `COMPLETE`（含「远端失败但本地已清理」）→ [SettingEvent.LogoutSucceeded]；
+ * - `REMOTE_ONLY`（远端成功、本地清理失败）→ [SettingEvent.LogoutPartiallySucceeded]，不导航；
  * - 用例抛异常（远端与本地清理都失败）→ [SettingEvent.LogoutFailed]。
- * 两条都**必须退出 Loading 态**，否则设置页会永久转圈。
+ * 三条都**必须退出 Loading 态**，否则设置页会永久转圈。
  */
 class SettingViewModelTest {
 
@@ -73,26 +74,41 @@ class SettingViewModelTest {
     }
 
     @Test
+    fun `logout local cleanup failure - emits partial success and leaves loading`() = runTest {
+        val cookies = FakeCookieStore().apply { clearFailure = IOException("local cleanup failed") }
+        val viewModel = createViewModel(cookies = cookies)
+
+        viewModel.logout()
+
+        assertEquals(SettingEvent.LogoutPartiallySucceeded, viewModel.events.first())
+        assertFalse("部分成功也必须退出 Loading", viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `logout non-IO exception - emits LogoutFailed and leaves loading`() = runTest {
+        // 本地清理可能抛 SQLiteException / IllegalStateException；只 catch IOException
+        // 会让页面永久停在 Loading，甚至把异常冒泡到 viewModelScope。
+        val gateway = FakeAuthGateway().apply { logoutFailure = IllegalStateException("remote failed") }
+        val cookies = FakeCookieStore().apply { clearFailure = IllegalStateException("local failed") }
+        val viewModel = createViewModel(gateway = gateway, cookies = cookies)
+
+        viewModel.logout()
+
+        assertEquals(SettingEvent.LogoutFailed, viewModel.events.first())
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
     fun `clear cache failure - emits CacheClearFailed with storage message`() = runTest {
         val storage = FakeSystemStorage(clearResult = SimpleResult(success = false, message = "缓存目录不可写"))
         val viewModel = createViewModel(storage = storage)
 
         viewModel.clearCache()
 
-        assertEquals(SettingEvent.CacheClearFailed("缓存目录不可写"), viewModel.events.first())
-    }
-
-    @Test
-    fun `credentialed cache switch is forwarded to cache settings`() = runTest {
-        val cacheSettings = FakeWebCacheSettings()
-        val viewModel = createViewModel(cacheSettings = cacheSettings)
-
-        assertTrue("默认开启：缓存以体验为先", viewModel.credentialedCacheEnabled.value)
-
-        viewModel.setCredentialedCacheEnabled(false)
-
-        assertFalse(viewModel.credentialedCacheEnabled.value)
-        assertEquals(listOf(false), cacheSettings.writes)
+        assertEquals(
+            SettingEvent.CacheClearFailed(UiText.Raw("缓存目录不可写")),
+            viewModel.events.first(),
+        )
     }
 
     @Test
@@ -113,7 +129,6 @@ class SettingViewModelTest {
         gateway: FakeAuthGateway = FakeAuthGateway(),
         cookies: FakeCookieStore = FakeCookieStore(),
         storage: SystemStorage = FakeSystemStorage(),
-        cacheSettings: WebCacheSettings = FakeWebCacheSettings(),
         fontScale: FontScaleRepository = FakeFontScaleRepository(),
     ): SettingViewModel = SettingViewModel(
         userRepo = FakeUserRepository(),
@@ -121,25 +136,7 @@ class SettingViewModelTest {
         themeRepo = FakeThemeRepository(),
         fontScaleRepo = fontScale,
         systemStorage = storage,
-        webCacheSettings = cacheSettings,
     )
-}
-
-/** 缓存开关替身：只关心「写入了什么」，提示态与设置页无关。 */
-private class FakeWebCacheSettings : WebCacheSettings {
-    private val enabled = MutableStateFlow(true)
-    override val credentialedCachingEnabled: StateFlow<Boolean> = enabled
-    override val credentialedNotice: StateFlow<Boolean> = MutableStateFlow(false)
-    val writes = mutableListOf<Boolean>()
-
-    override fun setCredentialedCachingEnabled(enabled: Boolean) {
-        writes += enabled
-        this.enabled.value = enabled
-    }
-
-    override fun consumeCredentialedNotice() = Unit
-
-    override fun notifyCredentialedCacheUsed() = Unit
 }
 
 private class FakeThemeRepository : ThemeRepository {

@@ -187,6 +187,14 @@ class GuardRulesTest {
     }
 
     @Test
+    fun `javax inject import 识别`() {
+        assertTrue(isJavaxInjectImport("import javax.inject.Inject"))
+        assertTrue(isJavaxInjectImport("    import javax.inject.Singleton"))
+        assertFalse(isJavaxInjectImport("import javax.injectx.Inject"))
+        assertFalse(isJavaxInjectImport("val x = 1"))
+    }
+
+    @Test
     fun `普通子包所需构件为 core-ktx 或 core`() {
         assertEquals(setOf("core-ktx", "core"), requiredCoreArtifacts("net"))
     }

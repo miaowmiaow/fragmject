@@ -1,5 +1,7 @@
 package com.example.fragmject.core.data.repository.di
 
+import com.example.fragmject.core.data.contract.remote.CacheFillDataSource
+import com.example.fragmject.core.data.contract.remote.DownloadRemoteDataSource
 import com.example.fragmject.core.data.repository.AuthGatewayImpl
 import com.example.fragmject.core.data.repository.AuthStateImpl
 import com.example.fragmject.core.data.repository.AlbumRepositoryImpl
@@ -30,6 +32,7 @@ import com.example.fragmject.core.domain.auth.AuthGateway
 import com.example.fragmject.core.domain.ThemeState
 import com.example.fragmject.core.domain.system.SystemStorage
 import com.example.fragmject.core.domain.repository.AlbumRepository
+import com.example.fragmject.core.domain.repository.CacheFillDownload
 import com.example.fragmject.core.domain.repository.CoinRankRepository
 import com.example.fragmject.core.domain.repository.DownloadRepository
 import com.example.fragmject.core.domain.repository.HomeRepository
@@ -50,6 +53,7 @@ import com.example.fragmject.core.domain.repository.UserRepository
 import com.example.fragmject.core.domain.text.FontScaleState
 import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
@@ -163,4 +167,20 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindSystemStorage(impl: SystemStorageImpl): SystemStorage
+
+    companion object {
+
+        /**
+         * 缓存填充专用下载端口。
+         *
+         * 与通用 [DownloadRepository] 的区别只在底层数据源：这里使用不挂 CookieJar 的
+         * [CacheFillDataSource]，避免匿名缓存条目被 OkHttp 自动补上会话 Cookie。
+         */
+        @Provides
+        @Singleton
+        @CacheFillDownload
+        fun provideCacheFillDownloadRepository(
+            @CacheFillDataSource downloader: DownloadRemoteDataSource,
+        ): DownloadRepository = DownloadRepositoryImpl(downloader)
+    }
 }

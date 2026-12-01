@@ -2,11 +2,13 @@ package com.example.fragmject.core.network.di
 
 import android.content.Context
 import com.example.fragmject.core.data.contract.remote.ArticleRemoteDataSource
+import com.example.fragmject.core.data.contract.remote.CacheFillDataSource
 import com.example.fragmject.core.data.contract.remote.CommonRemoteDataSource
 import com.example.fragmject.core.data.contract.remote.DownloadRemoteDataSource
 import com.example.fragmject.core.data.contract.remote.MyRemoteDataSource
 import com.example.fragmject.core.data.contract.remote.ProjectRemoteDataSource
 import com.example.fragmject.core.data.contract.remote.UserRemoteDataSource
+import com.example.fragmject.core.domain.session.SessionHosts
 import com.example.fragmject.core.network.BuildConfig
 import com.example.fragmject.core.network.OkHttpFileDownloader
 import com.example.fragmject.core.network.http.AssetsFallbackInterceptor
@@ -47,6 +49,14 @@ annotation class ImageOkHttpClient
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
 
+    /**
+     * 业务站点域名从 API baseUrl 派生：换域名只改 `baseUrl`，
+     * 不再在 core:domain / core:webview 里写死 wanandroid.com。
+     */
+    @Provides
+    @Singleton
+    fun provideSessionHosts(): SessionHosts = SessionHosts.fromBaseUrl(BuildConfig.BASE_URL)
+
     @Provides
     @Singleton
     fun provideAssetsFallbackInterceptor(
@@ -66,6 +76,18 @@ object NetworkModule {
     @Singleton
     @DownloadOkHttpClient
     fun provideDownloadClient(clients: OkHttpClients): OkHttpClient = clients.noCache()
+
+    /**
+     * 缓存填充专用下载器：client 不挂 CookieJar。
+     *
+     * WebView 的「匿名」缓存条目必须与身份无关；共享 client 会自动补 Cookie，
+     * 因此这里单独构建一条链路。带凭据的填充由调用方显式传 `Cookie` 头。
+     */
+    @Provides
+    @Singleton
+    @CacheFillDataSource
+    fun provideCacheFillDownloader(clients: OkHttpClients): DownloadRemoteDataSource =
+        OkHttpFileDownloader(clients.cacheFill())
 
     @Provides
     @Singleton

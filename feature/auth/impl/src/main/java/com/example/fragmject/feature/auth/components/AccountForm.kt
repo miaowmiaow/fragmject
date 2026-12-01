@@ -24,12 +24,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.paint
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.fragmject.core.designsystem.AppColors
 import com.example.fragmject.core.ui.components.BackIcon
 import com.example.fragmject.feature.auth.impl.R
 
@@ -70,7 +72,11 @@ fun AccountForm(
             Spacer(Modifier.weight(1f))
             fields()
             Spacer(Modifier.height(30.dp))
-            AccountFormSubmitRow(buttonText = texts.buttonText, onSubmit = onSubmit)
+            AccountFormSubmitRow(
+                buttonText = texts.buttonText,
+                enabled = !texts.isLoading,
+                onSubmit = onSubmit,
+            )
             Spacer(Modifier.height(30.dp))
             AccountFormBottomLink(text = texts.bottomLinkText, onClick = onBottomLinkClick)
             Spacer(Modifier.height(30.dp))
@@ -101,7 +107,7 @@ private fun AccountFormHeader(title: String, subtitle: String) {
 
 /** 左侧按钮文案 + 右侧圆形提交按钮。 */
 @Composable
-private fun AccountFormSubmitRow(buttonText: String, onSubmit: () -> Unit) {
+private fun AccountFormSubmitRow(buttonText: String, enabled: Boolean, onSubmit: () -> Unit) {
     Row(
         modifier = Modifier.padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -114,6 +120,7 @@ private fun AccountFormSubmitRow(buttonText: String, onSubmit: () -> Unit) {
         Spacer(Modifier.weight(1f))
         Button(
             onClick = onSubmit,
+            enabled = enabled,
             shape = RoundedCornerShape(50),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.secondary,
@@ -151,7 +158,15 @@ private fun AccountFormLoadingOverlay() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.3f)),
+            .background(AppColors.scrim)
+            // 只加背景不会成为触摸命中目标，点击会穿透到下面的按钮；显式消费所有指针事件。
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                    }
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         CircularProgressIndicator(

@@ -54,6 +54,8 @@ fun EmptyState(
             text = description,
             fontSize = 14.sp,
             textAlign = TextAlign.Center,
+            // 不依赖 Scaffold 继承的 onBackground：暗色下它曾是 #333 on #222
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

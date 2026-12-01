@@ -68,9 +68,33 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v5 → v6：删除 `User.dark_theme`。
+         *
+         * 不能用 `ALTER TABLE ... DROP COLUMN`：该语法要求 SQLite 3.35+，而 API 34 才普遍具备，
+         * 项目 minSdk 是 26；在 API 26–33 上迁移会抛异常，`build()` 没有 destructive fallback，
+         * 结果是数据库打不开、应用无法启动。改为各版本一致的「建新表 → 复制 → 删旧表 → 改名」。
+         */
         private val MIGRATION_5_6 = object : Migration(5, 6) {
             override suspend fun migrate(connection: SQLiteConnection) {
-                executeSql(connection, "ALTER TABLE `User` DROP COLUMN `dark_theme`")
+                executeSql(
+                    connection,
+                    """
+                    CREATE TABLE IF NOT EXISTS `User_new` (
+                        `id` INTEGER NOT NULL,
+                        `username` TEXT,
+                        `nickname` TEXT,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
+                )
+                executeSql(
+                    connection,
+                    "INSERT INTO `User_new` (`id`, `username`, `nickname`) " +
+                        "SELECT `id`, `username`, `nickname` FROM `User`",
+                )
+                executeSql(connection, "DROP TABLE `User`")
+                executeSql(connection, "ALTER TABLE `User_new` RENAME TO `User`")
             }
         }
 

@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.example.fragmject.core.designsystem.AppColors
 import com.example.fragmject.feature.picture.model.MediaItem
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.picture.impl.R
 
 /**
  * 四列相册网格：首格是相机入口，其余是媒体缩略图与选中序号。
@@ -81,7 +83,7 @@ private fun CameraEntry(onClick: () -> Unit) {
     ) {
         Icon(
             Icons.Filled.CameraAlt,
-            contentDescription = "拍照",
+            contentDescription = stringResource(R.string.picture_take_photo),
             tint = AppColors.editorOnBackground,
             modifier = Modifier.size(36.dp)
         )

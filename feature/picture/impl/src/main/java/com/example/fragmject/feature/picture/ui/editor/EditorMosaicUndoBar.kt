@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.fragmject.core.designsystem.AppColors
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.picture.impl.R
 
 /** 马赛克撤销栏。 */
 @Composable
@@ -25,7 +27,7 @@ internal fun EditorMosaicUndoBar(onUndo: () -> Unit) {
         IconButton(onClick = onUndo) {
             Icon(
                 Icons.AutoMirrored.Filled.Undo,
-                contentDescription = "撤销马赛克",
+                contentDescription = stringResource(R.string.picture_undo_mosaic),
                 tint = AppColors.editorOnBackground
             )
         }

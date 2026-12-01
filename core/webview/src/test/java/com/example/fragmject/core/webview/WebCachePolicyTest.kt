@@ -95,11 +95,26 @@ class WebCachePolicyTest {
     // ---------- 源站缓存指令 ----------
 
     @Test
-    fun `no-store and private responses are never stored`() {
+    fun `no-store and private responses are rejected by default`() {
         assertFalse(WebCachePolicy.allowsStorage("no-store", null))
         assertFalse(WebCachePolicy.allowsStorage("private", null))
         assertFalse(WebCachePolicy.allowsStorage("max-age=0, private, must-revalidate", null))
         assertFalse(WebCachePolicy.allowsStorage("No-Store, max-age=60", null))
+    }
+
+    @Test
+    fun `private html is storable only when the user opts in`() {
+        assertTrue(WebCachePolicy.allowsStorage("private", null, allowPrivate = true))
+        assertTrue(
+            WebCachePolicy.allowsStorage(
+                "max-age=0, private, must-revalidate",
+                "Accept-Encoding",
+                allowPrivate = true,
+            ),
+        )
+        // 用户开关不能绕过 no-store / 不可复现的 Vary
+        assertFalse(WebCachePolicy.allowsStorage("no-store, private", null, allowPrivate = true))
+        assertFalse(WebCachePolicy.allowsStorage("private", "Cookie", allowPrivate = true))
     }
 
     @Test

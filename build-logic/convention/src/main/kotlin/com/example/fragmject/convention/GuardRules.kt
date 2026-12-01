@@ -313,6 +313,13 @@ internal val CORE_DEFAULT_ARTIFACTS = setOf("core-ktx", "core")
 internal fun parseCoreImportPackage(line: String): String? =
     CORE_IMPORT_REGEX.find(line.trim())?.groupValues?.get(1)
 
+/** JSR-330 注解的 import 前缀；用于第二类隐式依赖校验。 */
+internal const val JAVAX_INJECT_IMPORT_PREFIX = "import javax.inject."
+
+/** 源码行是否为 `javax.inject.*` 的 import（允许缩进）。 */
+internal fun isJavaxInjectImport(line: String): Boolean =
+    line.trim().startsWith(JAVAX_INJECT_IMPORT_PREFIX)
+
 /** 某子包需要的构件集合：命中 [CORE_ARTIFACT_BY_PACKAGE] 则用之，否则回落到 [CORE_DEFAULT_ARTIFACTS]。 */
 internal fun requiredCoreArtifacts(pkg: String): Set<String> =
     CORE_ARTIFACT_BY_PACKAGE[pkg] ?: CORE_DEFAULT_ARTIFACTS

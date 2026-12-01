@@ -13,6 +13,8 @@ android {
 }
 
 dependencies {
+    // JSR-330 注解（@Inject/@Singleton）显式声明，禁止依赖传递
+    implementation(libs.javax.inject)
     // Picture API (NavKeys)
     // 组合根 :app 显式声明 :feature:picture:api（见 dependencies-policy.md §6.5）。
     // 此处用 implementation 而非 api()：否则 api 层会经 impl 传递进入 app，

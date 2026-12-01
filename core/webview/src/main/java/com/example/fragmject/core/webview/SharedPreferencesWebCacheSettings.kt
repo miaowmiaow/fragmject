@@ -30,6 +30,12 @@ class SharedPreferencesWebCacheSettings @Inject constructor(
 
     override val credentialedCachingEnabled: StateFlow<Boolean> = _credentialedCachingEnabled.asStateFlow()
 
+    private val _privatePageCachingEnabled =
+        MutableStateFlow(prefs.getBoolean(KEY_PRIVATE_PAGE_CACHING, DEFAULT_PRIVATE_PAGE_CACHING))
+
+    override val privatePageCachingEnabled: StateFlow<Boolean> =
+        _privatePageCachingEnabled.asStateFlow()
+
     private val _credentialedNotice = MutableStateFlow(false)
 
     override val credentialedNotice: StateFlow<Boolean> = _credentialedNotice.asStateFlow()
@@ -37,6 +43,11 @@ class SharedPreferencesWebCacheSettings @Inject constructor(
     override fun setCredentialedCachingEnabled(enabled: Boolean) {
         prefs.edit { putBoolean(KEY_CREDENTIALED_CACHING, enabled) }
         _credentialedCachingEnabled.value = enabled
+    }
+
+    override fun setPrivatePageCachingEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_PRIVATE_PAGE_CACHING, enabled) }
+        _privatePageCachingEnabled.value = enabled
     }
 
     override fun consumeCredentialedNotice() {
@@ -51,5 +62,7 @@ class SharedPreferencesWebCacheSettings @Inject constructor(
         const val PREFS_NAME = "web_cache_settings"
         const val KEY_CREDENTIALED_CACHING = "credentialed_caching_enabled"
         const val DEFAULT_CREDENTIALED_CACHING = true
+        const val KEY_PRIVATE_PAGE_CACHING = "private_page_caching_enabled"
+        const val DEFAULT_PRIVATE_PAGE_CACHING = false
     }
 }

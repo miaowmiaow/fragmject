@@ -1,5 +1,6 @@
 package com.example.fragmject.core.network.http
 
+import android.util.Log
 import com.example.fragmject.core.domain.session.CookieStore
 import okhttp3.Cookie
 import okhttp3.HttpUrl
@@ -30,20 +31,22 @@ class CookieJar @Inject constructor(
     // Http 请求结束，Response 中有 Cookie 时候回调
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         if (cookies.isEmpty()) return
-        var writeFailure: Exception? = null
         try {
-            for (cookie in cookies) {
-                store.setCookie(url.toString(), cookie.toString())
+            // 一次批量提交：N 个 Set-Cookie 不再串行等待 N 次主线程回调。
+            // 写入失败会原样向上抛：认证编排据此回滚，避免「服务端已登录、本地没有会话」的半登录态。
+            store.setCookies(url.toString(), cookies.map { it.toString() })
+        } finally {
+            // 持久化失败不抛：Cookie 已在内存中生效，下一次 flush 会再尝试；
+            // 抛出去会让一次成功的登录请求变成 IOException，诱导用户重复登录。
+            try {
+                store.flush()
+            } catch (e: Exception) {
+                Log.e(TAG, "cookie flush failed", e)
             }
-        } catch (e: Exception) {
-            writeFailure = e
         }
-        try {
-            store.flush()
-        } catch (e: Exception) {
-            // flush 失败并入首个失败：既保留写入异常，也不丢持久化异常
-            if (writeFailure == null) writeFailure = e else writeFailure.addSuppressed(e)
-        }
-        writeFailure?.let { throw it }
+    }
+
+    private companion object {
+        const val TAG = "CookieJar"
     }
 }

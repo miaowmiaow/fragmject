@@ -53,6 +53,8 @@ import com.example.fragmject.feature.picture.utils.ColorUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.picture.impl.R
 
 @Composable
 fun PictureTextSheet(
@@ -136,7 +138,7 @@ private fun TextSheetTopBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         TextButton(onClick = onDismiss, enabled = !isBuilding) {
-            Text("返回", color = AppColors.editorOnBackground, fontSize = 16.sp)
+            Text(stringResource(R.string.picture_back), color = AppColors.editorOnBackground, fontSize = 16.sp)
         }
         TextButton(
             onClick = onConfirm,

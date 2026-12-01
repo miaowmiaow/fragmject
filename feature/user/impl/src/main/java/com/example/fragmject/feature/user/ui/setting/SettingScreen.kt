@@ -53,7 +53,11 @@ import com.example.fragmject.core.ui.components.NightSwitchButton
 import com.example.fragmject.core.ui.components.StandardDialog
 import com.example.fragmject.core.designsystem.AppColors
 import com.example.fragmject.core.domain.text.FontScale
+import androidx.compose.ui.platform.LocalContext
 import com.example.fragmject.core.ui.components.TitleBar
+import com.example.fragmject.core.ui.text.resolve
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.user.impl.R as UserR
 
 /**
  * 设置行内开关的统一几何：两种开关（自绘的 [NightSwitchButton] 与系统 `Switch`）都按
@@ -75,23 +79,31 @@ fun SettingScreen(
     val onNavigateUp = LocalOnNavigateUp.current
     val cacheSize by viewModel.cacheSizeText.collectAsStateWithLifecycle()
     val isClearing by viewModel.isClearing.collectAsStateWithLifecycle()
-    val credentialedCacheEnabled by viewModel.credentialedCacheEnabled.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    // 组合期解析，避免事件回调里通过 LocalContext 读资源（配置变化时可能拿到旧值）
+    val logoutPartialText = stringResource(UserR.string.user_logout_partial)
+    val logoutFailedText = stringResource(UserR.string.user_logout_failed)
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
                 // 登出成功：经首页语义动作清栈回首页（HomeNavigator.openMain 的实际使用点）
                 SettingEvent.LogoutSucceeded -> homeNavigator.openMain()
-                SettingEvent.LogoutFailed -> snackbarHostState.showSnackbar("登出失败，请重试")
-                is SettingEvent.CacheClearFailed -> snackbarHostState.showSnackbar(event.message)
+                // 远端已退出但本地没清干净：不按成功导航，提示用户重试或重启
+                SettingEvent.LogoutPartiallySucceeded ->
+                    snackbarHostState.showSnackbar(logoutPartialText)
+                SettingEvent.LogoutFailed ->
+                    snackbarHostState.showSnackbar(logoutFailedText)
+                is SettingEvent.CacheClearFailed ->
+                    snackbarHostState.showSnackbar(event.message.resolve(context))
             }
         }
     }
     var showDialog by remember { mutableStateOf(false) }
     StandardDialog(
         show = showDialog,
-        title = "提示",
-        text = "确定要清除缓存吗？",
+        title = stringResource(UserR.string.user_setting_dialog_title),
+        text = stringResource(UserR.string.user_setting_clear_cache_confirm),
         onConfirm = {
             viewModel.clearCache()
             showDialog = false
@@ -101,7 +113,7 @@ fun SettingScreen(
     Scaffold(
         topBar = {
             TitleBar(
-                title = "设置",
+                title = stringResource(UserR.string.user_setting_title),
                 onNavigateUp = onNavigateUp,
             )
         },
@@ -113,11 +125,10 @@ fun SettingScreen(
                     uiState = uiState,
                     cacheSize = cacheSize,
                     isClearing = isClearing,
-                    credentialedCacheEnabled = credentialedCacheEnabled,
                     actions = SettingActions(
                         onDarkThemeChange = viewModel::updateDarkTheme,
                         onBodyFontSpChange = viewModel::updateBodyFontSp,
-                        onCredentialedCacheChange = viewModel::setCredentialedCacheEnabled,
+                        onWebSettingClick = userNavigator::openWebSetting,
                         onPetSettingClick = userNavigator::openPetSetting,
                         onClearCacheClick = { showDialog = true },
                         onArticleClick = articleNavigator::openArticle,
@@ -130,10 +141,11 @@ fun SettingScreen(
 }
 
 /** 设置项的行内动作集合：收敛成 1 个参数，避免私有 composable 的参数列表超限。 */
+@Suppress("LongParameterList")
 private class SettingActions(
     val onDarkThemeChange: (Boolean) -> Unit,
     val onBodyFontSpChange: (Float) -> Unit,
-    val onCredentialedCacheChange: (Boolean) -> Unit,
+    val onWebSettingClick: () -> Unit,
     val onPetSettingClick: () -> Unit,
     val onClearCacheClick: () -> Unit,
     val onArticleClick: (String) -> Unit,
@@ -147,7 +159,6 @@ private fun SettingItems(
     uiState: SettingUiState,
     cacheSize: String,
     isClearing: Boolean,
-    credentialedCacheEnabled: Boolean,
     actions: SettingActions,
 ) {
     Column(
@@ -158,7 +169,7 @@ private fun SettingItems(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         SettingSwitchRow(
-            label = "深色模式",
+            label = stringResource(UserR.string.user_dark_mode),
             checked = uiState.darkTheme,
             onCheckedChange = actions.onDarkThemeChange,
         )
@@ -169,22 +180,20 @@ private fun SettingItems(
             onCommit = actions.onBodyFontSpChange,
         )
         HorizontalDivider()
-        // 登录态缓存：默认开启（体验优先）。关闭后只缓存匿名内容，并清掉已落盘的带凭据条目，
-        // 代价仅为「需要登录才能取到的图片」不再进缓存，展示走原生请求不受影响。
-        SettingStandardSwitchRow(
-            label = "用登录态缓存图片",
-            checked = credentialedCacheEnabled,
-            onCheckedChange = actions.onCredentialedCacheChange,
+        // WebView 相关配置收敛到独立页，避免主设置页继续膨胀
+        ArrowRightItem(
+            title = stringResource(UserR.string.user_web_setting_entry),
+            onClick = actions.onWebSettingClick,
         )
         HorizontalDivider()
         // 宠物配置单独一页：三个滑杆 + 实时预览，塞进设置页会让这一屏过长
-        ArrowRightItem(title = "漂浮宠物", onClick = actions.onPetSettingClick)
+        ArrowRightItem(title = stringResource(UserR.string.user_pet_entry), onClick = actions.onPetSettingClick)
         HorizontalDivider()
-        ArrowRightItem("隐私政策") {
+        ArrowRightItem(stringResource(UserR.string.user_privacy_policy)) {
             actions.onArticleClick("file:///android_asset/html/privacy_policy.html")
         }
         HorizontalDivider()
-        ArrowRightItem("问题反馈") {
+        ArrowRightItem(stringResource(UserR.string.user_feedback)) {
             actions.onArticleClick("https://github.com/miaowmiaow/fragmject/issues")
         }
         HorizontalDivider()
@@ -194,45 +203,13 @@ private fun SettingItems(
             onClick = actions.onClearCacheClick,
         )
         HorizontalDivider()
-        ArrowRightItem("关于玩Android") {
+        ArrowRightItem(stringResource(UserR.string.user_about)) {
             actions.onArticleClick("https://wanandroid.com")
         }
         Spacer(Modifier.height(20.dp))
         if (uiState.user != null) {
             SettingLogoutButton(onClick = actions.onLogoutClick)
         }
-    }
-}
-
-/**
- * 设置项：左标题 + 右侧**系统** [Switch]。
- *
- * 与深色模式用的 [NightSwitchButton] 区分：后者是带太阳/月亮自绘动画的主题专用控件，
- * 只在「切主题」这一项需要；其余设置项用标准 `Switch`，状态语义、无障碍朗读与
- * Material3 主题适配都由系统组件承担，不需要为每一项重复实现动画。
- */
-@Composable
-private fun SettingStandardSwitchRow(
-    label: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .fillMaxWidth()
-            .height(45.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        SettingRowLabel(label)
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            // 与 NightSwitchButton 共用同一套尺寸/右边距，保证两行开关视觉对齐
-            modifier = Modifier
-                .padding(end = SettingSwitchEndPadding)
-                .size(width = SettingSwitchWidth, height = SettingSwitchHeight),
-        )
     }
 }
 
@@ -291,9 +268,9 @@ private fun SettingFontScaleRow(
             .fillMaxWidth(),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            SettingRowLabel("字体大小")
+            SettingRowLabel(stringResource(UserR.string.user_font_size))
             Text(
-                text = "${state.value.toInt()}sp",
+                text = stringResource(UserR.string.user_font_preview, state.value.toInt()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(end = 25.dp),
@@ -310,7 +287,7 @@ private fun SettingFontScaleRow(
         // 日历是密集表格（方形单元格 + 圆形裁剪），叠加应用内倍率会被裁；
         // 它只跟随系统字体。写在界面上，避免用户以为设置失灵。
         Text(
-            text = "日历等密集表格跟随系统字体，不随此处变化",
+            text = stringResource(UserR.string.user_font_note),
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
@@ -335,9 +312,9 @@ private fun SettingCacheRow(
             .height(45.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SettingRowLabel("清除缓存")
+        SettingRowLabel(stringResource(UserR.string.user_clear_cache))
         Text(
-            text = if (isClearing) "清理中…" else cacheSize,
+            text = if (isClearing) stringResource(UserR.string.user_clearing) else cacheSize,
             fontSize = 13.sp,
         )
         Image(
@@ -375,7 +352,7 @@ private fun SettingLogoutButton(onClick: () -> Unit) {
         contentPadding = PaddingValues(0.dp, 15.dp, 0.dp, 15.dp)
     ) {
         Text(
-            text = "退出登录",
+            text = stringResource(UserR.string.user_logout),
             fontSize = 12.sp
         )
     }

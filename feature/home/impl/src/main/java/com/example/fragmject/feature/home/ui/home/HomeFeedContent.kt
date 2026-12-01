@@ -22,6 +22,8 @@ import com.example.fragmject.core.ui.components.ContentStateBox
 import com.example.fragmject.core.ui.components.FeedCard
 import com.example.fragmject.core.ui.components.PagingSwipeRefreshBox
 import com.example.fragmject.core.ui.mapper.rememberArticleFeedData
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.home.impl.R
 
 /**
  * 首页信息流的内容层入参：数据 + 收藏态 + 列表滚动状态。
@@ -105,7 +107,7 @@ private fun LazyListScope.homeFeedHeader(
         // 这里只补「列表正常、头部静默失败」这一情形
         item(key = "header_error") {
             TextButton(onClick = actions.onRefreshHeader) {
-                Text("头部内容加载失败，点击重试")
+                Text(stringResource(R.string.home_header_load_failed_retry))
             }
         }
     }

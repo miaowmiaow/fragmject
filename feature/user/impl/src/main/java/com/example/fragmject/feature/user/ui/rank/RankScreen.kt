@@ -41,6 +41,7 @@ import com.example.fragmject.core.ui.components.PagingSwipeRefreshBox
 import com.example.fragmject.core.designsystem.AppColors
 import com.example.fragmject.core.designsystem.NAV_TRANSITION_DURATION_MS
 import com.example.fragmject.core.ui.components.TitleBar
+import androidx.compose.ui.res.stringResource
 
 @Composable
 fun RankScreen(
@@ -53,7 +54,7 @@ fun RankScreen(
     Scaffold(
         topBar = {
             TitleBar(
-                title = "积分排行榜",
+                title = stringResource(R.string.user_rank_title),
                 onNavigateUp = onNavigateUp,
                 actions = {
                     IconButton(

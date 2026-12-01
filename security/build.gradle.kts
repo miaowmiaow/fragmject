@@ -109,6 +109,26 @@ android {
         }
     }
 
+    buildTypes {
+        debug {
+            // 调试变体不自动启动 native 守护：debug 常用与发布不同的签名，且需要可调试。
+            // so 仍会被 SecurityInitProvider 加载，但 JNI_OnLoad 只做 JNI 注册。
+            externalNativeBuild {
+                cmake {
+                    arguments += "-DSEC_AUTO_GUARD=OFF"
+                }
+            }
+        }
+        release {
+            // 生产变体在 so 加载时即启动签名守护：删掉 Java 侧 install 调用不再能关掉 native 链。
+            externalNativeBuild {
+                cmake {
+                    arguments += "-DSEC_AUTO_GUARD=ON"
+                }
+            }
+        }
+    }
+
     compileOptions {
         sourceCompatibility = FRAGMJECT_JAVA_VERSION
         targetCompatibility = FRAGMJECT_JAVA_VERSION

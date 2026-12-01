@@ -12,5 +12,7 @@ dependencies {
     // 不引入含 Android Dispatchers.Main 的 -android 版本。
     // 用 api：本地数据源与远程数据源的公开签名暴露 Flow，消费方需随之可见。
     api(libs.kotlinx.coroutines.core)
+    // CacheFillDataSource 等适配器侧限定符使用 JSR-330 @Qualifier。
+    implementation(libs.javax.inject)
     testImplementation(libs.junit)
 }

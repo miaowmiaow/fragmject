@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="collection_my_collect_title">我的收藏</string>
+    <string name="collection_my_share_title">我的分享</string>
+    <string name="collection_share_title">分享文章</string>
+    <string name="collection_share_label_title">文章标题</string>
+    <string name="collection_share_hint_title">请输入文章标题</string>
+    <string name="collection_share_label_link">文章链接</string>
+    <string name="collection_share_hint_link">请输入文章链接</string>
+    <string name="collection_share_check_hint">记得点击右上角按钮检查链接哦</string>
+    <string name="collection_share_submit">分享</string>
+    <string name="collection_share_submitting">分享中…</string>
+    <string name="collection_share_rule_1">1. 只要是任何好文都可以分享哈，并不一定要是原创！投递的文章会进入广场 tab;</string>
+    <string name="collection_share_rule_2">2. CSDN，掘金，简书等官方博客站点会直接通过，不需要审核;</string>
+    <string name="collection_share_rule_3">3. 其他个人站点会进入审核阶段，不要投递任何无效链接，否则可能会对你的账号产生一定影响;</string>
+    <string name="collection_share_rule_4">4. 如果你发现错误，可以提交日志，让我们一起使网站变得更好。</string>
+    <string name="collection_share_rule_5">5. 由于本站为个人开发与维护，会尽力保证24小时内审核，当然有可能哪天太累，会延期，请保持佛系...</string>
+    <string name="collection_share_title_required">文章标题不能为空</string>
+    <string name="collection_share_link_required">文章链接不能为空</string>
+    <string name="collection_share_success">分享成功</string>
+    <string name="collection_share_failed_default">分享失败，请重试</string>
+</resources>

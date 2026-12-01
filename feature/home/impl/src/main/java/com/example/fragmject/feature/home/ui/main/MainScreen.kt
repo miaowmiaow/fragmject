@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -48,8 +46,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -64,6 +60,7 @@ import com.example.fragmject.core.model.HotKey
 import com.example.fragmject.core.ui.components.BottomNavItem
 import com.example.fragmject.feature.home.impl.R
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
 
 // =====================================================================
 // 公共：渲染 Tab 内容
@@ -162,14 +159,13 @@ fun MainScreen(
     val homeListState = rememberLazyListState()
 
     var navIndex by rememberSaveable { mutableIntStateOf(0) }
-    val navItems = remember {
-        listOf(
-            BottomNavItem("首页", R.mipmap.ic_bottom_bar_home),
-            BottomNavItem("导航", R.mipmap.ic_bottom_bar_navigation),
-            BottomNavItem("项目", R.mipmap.ic_bottom_bar_project),
-            BottomNavItem("我的", R.mipmap.ic_bottom_bar_user),
-        )
-    }
+    // 只有 4 项，直接在组合作用域构造；不要包 remember（其 lambda 内不能调用 stringResource）
+    val navItems = listOf(
+        BottomNavItem(stringResource(R.string.home_tab_home), R.mipmap.ic_bottom_bar_home),
+        BottomNavItem(stringResource(R.string.home_tab_navigation), R.mipmap.ic_bottom_bar_navigation),
+        BottomNavItem(stringResource(R.string.home_tab_project), R.mipmap.ic_bottom_bar_project),
+        BottomNavItem(stringResource(R.string.home_tab_me), R.mipmap.ic_bottom_bar_user),
+    )
 
     val onNavClick: (Int) -> Unit = { index ->
         if ((index == 0) && (navIndex == 0) && homeListState.canScrollBackward) {
@@ -338,27 +334,12 @@ private fun ExpandedMainScreen(
 
 @Composable
 private fun NavIcon(item: BottomNavItem) {
-    BadgedBox(
-        badge = {
-            if ("我的" == item.label) {
-                Badge {
-                    val badgeNumber = "1"
-                    Text(
-                        badgeNumber,
-                        modifier = Modifier.semantics {
-                            contentDescription = "$badgeNumber new notifications"
-                        },
-                    )
-                }
-            }
-        },
-    ) {
-        Icon(
-            painter = painterResource(id = item.resId),
-            contentDescription = null,
-            modifier = Modifier.size(25.dp),
-        )
-    }
+    // 原「我的」永久红点 1 是演示残留，没有真实未读数来源；直接移除，避免误导用户
+    Icon(
+        painter = painterResource(id = item.resId),
+        contentDescription = null,
+        modifier = Modifier.size(25.dp),
+    )
 }
 
 // =====================================================================
@@ -375,10 +356,10 @@ fun MainScreenPreview() {
 @Composable
 fun BottomNavigationPreview() {
     val navItems = listOf(
-        BottomNavItem("首页", R.mipmap.ic_bottom_bar_home),
-        BottomNavItem("导航", R.mipmap.ic_bottom_bar_navigation),
-        BottomNavItem("项目", R.mipmap.ic_bottom_bar_project),
-        BottomNavItem("我的", R.mipmap.ic_bottom_bar_user),
+        BottomNavItem(stringResource(R.string.home_tab_home), R.mipmap.ic_bottom_bar_home),
+        BottomNavItem(stringResource(R.string.home_tab_navigation), R.mipmap.ic_bottom_bar_navigation),
+        BottomNavItem(stringResource(R.string.home_tab_project), R.mipmap.ic_bottom_bar_project),
+        BottomNavItem(stringResource(R.string.home_tab_me), R.mipmap.ic_bottom_bar_user),
     )
     AppTheme {
         NavigationBar(modifier = Modifier.shadow(5.dp)) {

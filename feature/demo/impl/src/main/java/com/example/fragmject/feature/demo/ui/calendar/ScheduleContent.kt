@@ -146,15 +146,17 @@ private fun ScheduleList(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         userScrollEnabled = userScrollEnabled()
     ) {
+        // 项目约定：Compose 列表 key 用 index。日程/节日文本可能重复，
+        // 用业务字符串做 key 会触发 "Key was already used" 崩溃。
         itemsIndexed(
             items = spec.schedule,
-            key = { _, item -> item }
+            key = { index, _ -> index }
         ) { _, item ->
             ScheduleRow(text = item, date = date, onClick = { onRemoveSchedule(item) })
         }
         itemsIndexed(
             items = festivals,
-            key = { _, item -> item }
+            key = { index, _ -> index }
         ) { _, item ->
             ScheduleRow(text = item, date = date)
         }

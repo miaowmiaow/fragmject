@@ -5,7 +5,9 @@ import com.example.fragmject.core.domain.result.AuthExchange
 import com.example.fragmject.core.domain.result.AuthResult
 import com.example.fragmject.core.domain.session.CookieStore
 import com.example.fragmject.core.domain.session.SessionCacheCleaner
+import com.example.fragmject.core.domain.session.SessionHosts
 import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -22,15 +24,18 @@ import kotlinx.coroutines.withContext
  *   [AuthGateway] 只做 transport，编排可以被纯 JVM 单测直接覆盖（[AuthSessionCoordinatorTest]）。
  *
  * 并发模型：登录/注册/登出共用一把 [Mutex]，避免两次认证交错写 Cookie 与用户表。
+ * 必须是 [Singleton]：每个用例各自注入新实例时，Mutex 不共享，锁等于没有。
  *
  * 本地清理包含三段：撤销 Cookie → 清用户 → 清会话残留缓存（[SessionCacheCleaner]）。
  * 顺序固定：缓存必须在 Cookie 撤销之后清，否则清理窗口内仍可能发起带 Cookie 的请求，
  * 把带身份的响应重新写回磁盘缓存。
  */
+@Singleton
 class AuthSessionCoordinator @Inject constructor(
     private val cookies: CookieStore,
     private val users: UserRepository,
     private val sessionCaches: SessionCacheCleaner = SessionCacheCleaner.NoOp,
+    private val sessionHosts: SessionHosts = SessionHosts.DEFAULT,
 ) {
 
     private val mutex = Mutex()
@@ -71,7 +76,7 @@ class AuthSessionCoordinator @Inject constructor(
     }
 
     /** 登出编排：远端 best effort，本地必须清理；异常优先级见方法内注释。 */
-    suspend fun logout(remoteLogout: suspend () -> Unit): Boolean = mutex.withLock {
+    suspend fun logout(remoteLogout: suspend () -> Unit): LogoutResult = mutex.withLock {
         var remoteFailure: Exception? = null
         try {
             remoteLogout()
@@ -92,10 +97,10 @@ class AuthSessionCoordinator @Inject constructor(
             remoteFailure.addSuppressed(cleanupFailure)
             throw cleanupFailure
         }
-        // 远端登出已生效：本地清理失败不能把「成功」翻转成异常，否则 UI 会提示
-        // 登出失败并诱导用户重复点击（远端会话此时已不存在）。残留数据由下次启动的
-        // 会话校验兜底。domain 不依赖 android.util.Log，故这里只吞掉不记录。
-        true
+        // 远端登出已生效：本地清理失败不能翻转成异常（会诱导用户重复点击，而远端会话
+        // 此时已不存在），但也不能谎报完全成功。返回 REMOTE_ONLY 让 UI 提示「已退出，
+        // 本地数据待清理」，残留由下次启动的会话校验兜底。
+        if (cleanupFailure != null) LogoutResult.REMOTE_ONLY else LogoutResult.COMPLETE
     }
 
     /** 认证成功后持久化用户；写库失败与取消都要清掉本地会话，避免半登录状态。 */
@@ -117,7 +122,7 @@ class AuthSessionCoordinator @Inject constructor(
 
     // 仅比较已知业务根 Cookie；CookieManager 不暴露完整属性，不能安全恢复旧 Cookie。
     private fun readSessionCookies(): List<String?> =
-        SESSION_URLS.map { url ->
+        sessionHosts.cookieUrls.map { url ->
             cookies.getCookie(url)?.split(';')?.map(String::trim)?.sorted()?.joinToString(";")
         }
 
@@ -155,8 +160,4 @@ class AuthSessionCoordinator @Inject constructor(
     /** 首个失败作为主因保留，后续失败挂 suppressed，避免丢失任一异常。 */
     private fun Exception?.record(failure: Exception): Exception =
         this?.apply { addSuppressed(failure) } ?: failure
-
-    private companion object {
-        val SESSION_URLS = listOf("https://wanandroid.com/", "https://www.wanandroid.com/")
-    }
 }

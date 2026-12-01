@@ -33,6 +33,8 @@ private class WebViewUiCallbacks(
     val onTitle: (String?) -> Unit,
     val onCustomView: (View?) -> Unit,
     val shouldOverrideUrl: (String) -> Unit,
+    val interceptUserNavigation: Boolean,
+    val onUrlChanged: (String) -> Unit,
     val scriptsProvider: () -> List<String>,
     val onLongPressImage: ((String?) -> Unit)?,
 )
@@ -54,6 +56,8 @@ fun WebViewContainer(
     onTitle: (String?) -> Unit = {},
     onCustomView: (View?) -> Unit = {},
     shouldOverrideUrl: (String) -> Unit = {},
+    interceptUserNavigation: Boolean = true,
+    onUrlChanged: (String) -> Unit = {},
     scriptsProvider: () -> List<String> = { emptyList() },
     onLongPressImage: ((String?) -> Unit)? = null,
 ) {
@@ -74,8 +78,24 @@ fun WebViewContainer(
         url = url,
         control = control,
         permissionHost = permissionHost,
-        ui = remember(onTitle, onCustomView, shouldOverrideUrl, scriptsProvider, onLongPressImage) {
-            WebViewUiCallbacks(onTitle, onCustomView, shouldOverrideUrl, scriptsProvider, onLongPressImage)
+        ui = remember(
+            onTitle,
+            onCustomView,
+            shouldOverrideUrl,
+            interceptUserNavigation,
+            onUrlChanged,
+            scriptsProvider,
+            onLongPressImage,
+        ) {
+            WebViewUiCallbacks(
+                onTitle,
+                onCustomView,
+                shouldOverrideUrl,
+                interceptUserNavigation,
+                onUrlChanged,
+                scriptsProvider,
+                onLongPressImage,
+            )
         },
         onError = { webViewError = it },
     )
@@ -89,7 +109,8 @@ fun WebViewContainer(
                         it.evaluateJavascript(script) { value ->
                             resultCallback?.invoke(value ?: "")
                         }
-                    }
+                    },
+                    goBack = { if (it.canGoBack()) it.goBack() },
                 )
             }
         }
@@ -143,6 +164,9 @@ private fun rememberWebViewCallbacks(
     // 页面在用户作答前取消了请求：丢弃待处理状态，不再应答（已失效的请求不能 grant/deny）
     callbacks.onPermissionRequestCanceled = permissionHost::cancel
     callbacks.shouldOverrideUrl = ui.shouldOverrideUrl
+    callbacks.interceptUserNavigation = ui.interceptUserNavigation
+    callbacks.onUrlChanged = ui.onUrlChanged
+    callbacks.onCanGoBackChanged = { canGoBack -> control.canGoBack = canGoBack }
     callbacks.scriptsProvider = ui.scriptsProvider
     callbacks.onLongPressImage = ui.onLongPressImage
     callbacks.onReceivedError = { errorCode, description, _ ->

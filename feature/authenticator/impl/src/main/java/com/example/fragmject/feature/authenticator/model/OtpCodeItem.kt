@@ -20,8 +20,6 @@ import com.example.fragmject.core.domain.otp.OtpType
 data class OtpCodeItem(
     val account: OtpAccount,
     val code: String,
-    /** 当前时间片剩余毫秒；HOTP 无时间片，恒为 0。 */
-    val remainingMillis: Long,
     val periodMillis: Long,
 ) {
     /** 是否按时间滚动（决定要不要显示倒计时环）。 */

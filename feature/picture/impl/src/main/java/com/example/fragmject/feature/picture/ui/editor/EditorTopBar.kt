@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.fragmject.core.designsystem.AppColors
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.picture.impl.R
 
 /** 编辑器顶栏：返回 + 保存。 */
 @Composable
@@ -48,7 +50,7 @@ internal fun EditorTopBar(
             IconButton(onClick = onDismiss) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "返回",
+                    contentDescription = stringResource(R.string.picture_back),
                     tint = AppColors.editorOnBackground
                 )
             }
@@ -56,7 +58,7 @@ internal fun EditorTopBar(
                 onClick = onSave,
                 enabled = !isSaving
             ) {
-                Text("完成", color = AppColors.editorOnBackground, fontSize = 16.sp)
+                Text(stringResource(R.string.picture_done), color = AppColors.editorOnBackground, fontSize = 16.sp)
             }
         }
     }

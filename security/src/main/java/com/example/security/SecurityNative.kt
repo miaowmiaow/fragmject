@@ -81,6 +81,8 @@ internal interface NativeChecks {
      */
     fun verifyApkSignature(): Int
 
+    /** 期望签名摘要是否真的编译进 so（诊断用；不读取 Java 的 SecurityConfig）。 */
+    fun hasExpectedSignaturePin(): Boolean
 
     fun killSelf()
 }
@@ -193,6 +195,7 @@ internal class SecurityNative(
 
     external override fun verifyApkSignature(): Int
 
+    external override fun hasExpectedSignaturePin(): Boolean
 
     external override fun killSelf()
 

@@ -19,6 +19,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +52,32 @@ import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+/**
+ * 网页标题为空/空白时回退到 URL。
+ *
+ * WebView 的 `onReceivedTitle` 可能给 null；旧实现直接 `toString()`，会把 "null"
+ * 显示在顶栏并写入浏览历史。
+ */
+internal fun webDisplayTitle(title: String?, url: String): String =
+    title?.trim()?.takeIf { it.isNotEmpty() } ?: url
+
+/** 原地跳转时优先消费 WebView 内部历史；新开页模式保持原有导航返回。 */
+@Composable
+private fun rememberWebBackAction(
+    openInNewPage: Boolean,
+    canGoBack: Boolean,
+    control: WebViewControl,
+    onNavigateUp: () -> Unit,
+): () -> Unit {
+    val action = remember(openInNewPage, canGoBack, control, onNavigateUp) {
+        { if (!openInNewPage && canGoBack) control.goBack() else onNavigateUp() }
+    }
+    if (!openInNewPage) {
+        BackHandler { action() }
+    }
+    return action
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WebScreen(
@@ -77,18 +104,18 @@ fun WebScreen(
     val mediaController = rememberWebMediaController()
     var injectState by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf<String?>("") }
+    // 原地跳转时 URL 会变化；初始化按入参，后续由 WebView 回调更新
+    var currentUrl by remember(url) { mutableStateOf(url) }
+    // WebView 的 onReceivedTitle 可能给 null；直接 toString() 会把 "null" 写进标题与浏览历史
+    val displayTitle = webDisplayTitle(title, currentUrl)
     val bookmark by webViewModel.bookmark.collectAsStateWithLifecycle()
+    val openInNewPage by webViewModel.openInNewPage.collectAsStateWithLifecycle()
     LaunchedEffect(url) { webViewModel.init(url) }
+    val onWebBack = rememberWebBackAction(openInNewPage, control.canGoBack, control, onNavigateUp)
     WebSystemBarsEffect(customView = customView)
-
     val snackbarHostState = rememberCredentialedCacheNotice()
-
     // 全屏视频：进入全屏时独占渲染，不再渲染 Scaffold/Sheet/进度条等下层内容
-    val fullScreenView = customView
-    if (fullScreenView != null) {
-        AndroidView(factory = { fullScreenView }, modifier = Modifier.fillMaxSize())
-        return
-    }
+    if (fullScreenVideo(customView)) return
 
     // 面板上每个动作执行后都收回半屏
     val collapseSheet: () -> Unit = { scope.launch { bottomSheetState.partialExpand() } }
@@ -98,7 +125,7 @@ fun WebScreen(
             .navigationBarsPadding(),
         snackbarHost = { SnackbarHost(snackbarHostState) { data -> Snackbar(snackbarData = data) } },
         topBar = {
-            WebTopBar(title.toString(), sheetValue, bottomSheetState, scope, onNavigateUp)
+            WebTopBar(displayTitle, sheetValue, bottomSheetState, scope, onWebBack)
         },
     ) { innerPadding ->
         Box(
@@ -110,7 +137,7 @@ fun WebScreen(
                 actions = WebSheetActions(
                     onReload = { control.reload(); collapseSheet() },
                     onOpenHistory = { userNavigator.openBrowseHistory(); collapseSheet() },
-                    onToggleBookmark = { webViewModel.toggleBookmark(title.toString(), url); collapseSheet() },
+                    onToggleBookmark = { webViewModel.toggleBookmark(displayTitle, currentUrl); collapseSheet() },
                     onToggleInject = { injectState = !injectState; control.reload(); collapseSheet() },
                 ),
             ) { padding ->
@@ -122,17 +149,30 @@ fun WebScreen(
                     ),
                     injectState = injectState,
                     padding = padding,
-                    onReceivedTitle = {
-                        title = it
-                        webViewModel.recordBrowseVisit(it.toString(), url)
+                    onReceivedTitle = { received ->
+                        title = received
+                        webViewModel.recordBrowseVisit(webDisplayTitle(received, currentUrl), currentUrl)
                     },
                     onCustomView = { customView = it },
                     shouldOverrideUrl = { articleNavigator.openArticle(it) },
+                    interceptUserNavigation = openInNewPage,
+                    onUrlChanged = { newUrl ->
+                        currentUrl = newUrl
+                        webViewModel.init(newUrl)
+                    },
                     onSaveImage = webViewModel::saveImage,
                 )
             }
         }
     }
+}
+
+/** 全屏视频独占渲染；返回 true 表示本次组合已被全屏内容接管。 */
+@Composable
+private fun fullScreenVideo(customView: View?): Boolean {
+    if (customView == null) return false
+    AndroidView(factory = { customView }, modifier = Modifier.fillMaxSize())
+    return true
 }
 
 /** 半屏面板的动作回调集合。 */
@@ -173,6 +213,8 @@ private fun WebActionSheetHost(
 }
 
 /** 面板内容：进度条 + 网页容器 + 媒体对话框。 */
+// 私有组合辅助：参数是页面各回调的直接展开，拆成对象反而增加追踪成本
+@Suppress("LongParameterList")
 @Composable
 private fun ArticleWebBody(
     page: WebPageResources,
@@ -181,6 +223,8 @@ private fun ArticleWebBody(
     onReceivedTitle: (String?) -> Unit,
     onCustomView: (View?) -> Unit,
     shouldOverrideUrl: (String) -> Unit,
+    interceptUserNavigation: Boolean,
+    onUrlChanged: (String) -> Unit,
     onSaveImage: (extra: String?, onResult: (Boolean) -> Unit) -> Unit,
 ) {
     WebProgressBar(progress = page.control.progress)
@@ -194,6 +238,8 @@ private fun ArticleWebBody(
         onReceivedTitle = onReceivedTitle,
         onCustomView = onCustomView,
         shouldOverrideUrl = shouldOverrideUrl,
+        interceptUserNavigation = interceptUserNavigation,
+        onUrlChanged = onUrlChanged,
         onLongPressImage = page.mediaController::onLongPressImage,
     )
     WebMediaDialogs(

@@ -3,6 +3,7 @@ package com.example.fragmject.core.webview
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -25,6 +26,11 @@ class WebViewControl(private val scope: CoroutineScope) {
     private val reloadEvents: MutableSharedFlow<Unit> = MutableSharedFlow(extraBufferCapacity = 1)
     private val evalEvents: MutableSharedFlow<EvalEvent> =
         MutableSharedFlow(extraBufferCapacity = 8)
+    private val backEvents: MutableSharedFlow<Unit> = MutableSharedFlow(extraBufferCapacity = 1)
+
+    /** 当前 WebView 是否还能在内部返回栈后退（原地跳转模式使用）。 */
+    var canGoBack: Boolean by mutableStateOf(false)
+        internal set
 
     private data class EvalEvent(
         val script: String,
@@ -38,6 +44,7 @@ class WebViewControl(private val scope: CoroutineScope) {
     internal suspend fun handleControlEvents(
         reload: () -> Unit = {},
         evaluateJavascript: (script: String, resultCallback: ((String) -> Unit)?) -> Unit = { _, _ -> },
+        goBack: () -> Unit = {},
     ) = withContext(Dispatchers.Main) {
         launch {
             reloadEvents.debounce(350.milliseconds).collect { reload() }
@@ -47,6 +54,9 @@ class WebViewControl(private val scope: CoroutineScope) {
                 evaluateJavascript(event.script, event.resultCallback)
             }
         }
+        launch {
+            backEvents.collect { goBack() }
+        }
     }
 
     fun reload() {
@@ -55,6 +65,11 @@ class WebViewControl(private val scope: CoroutineScope) {
 
     fun evaluateJavascript(script: String, resultCallback: ((String) -> Unit)? = null) {
         scope.launch { evalEvents.emit(EvalEvent(script, resultCallback)) }
+    }
+
+    /** 原地跳转模式下让 WebView 后退一页；无历史时由调用方回退到导航返回。 */
+    fun goBack() {
+        scope.launch { backEvents.emit(Unit) }
     }
 }
 

@@ -23,12 +23,10 @@ import com.example.fragmject.core.ui.components.TitleBar
 import com.example.fragmject.core.designsystem.AppTheme
 import com.example.fragmject.core.designsystem.NAV_TRANSITION_DURATION_MS
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
+import com.example.fragmject.core.ui.components.ArticlePagingList
 import com.example.fragmject.core.ui.components.ContentStateBox
 import com.example.fragmject.core.ui.components.contentPhase
-import com.example.fragmject.core.ui.components.PagingSwipeRefreshBox
-import com.example.fragmject.core.ui.components.FeedCard
 import com.example.fragmject.core.ui.components.rememberCollectInteraction
-import com.example.fragmject.core.ui.mapper.rememberArticleFeedData
 import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.model.Tree
 
@@ -81,23 +79,18 @@ fun SystemScreen(
                     minShowMillis = NAV_TRANSITION_DURATION_MS,
                     onRetry = { pagingItems.retry() },
                 ) {
-                    PagingSwipeRefreshBox(
+                    ArticlePagingList(
                         pagingItems = pagingItems,
+                        collectInteraction = collectInteraction,
+                        onArticleClick = onArticleClick,
+                        onUserClick = onAuthorClick,
+                        onFooterClick = onChapterClick,
+                        onCoverClick = onCoverClick,
                         modifier = Modifier.fillMaxSize(),
                         listState = listState,
                         contentPadding = PaddingValues(10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                        key = { it.id },
-                    ) { item ->
-                        FeedCard(
-                            data = rememberArticleFeedData(item, collectInteraction.overrides),
-                            onItemClick = onArticleClick,
-                            onUserClick = onAuthorClick,
-                            onFooterClick = onChapterClick,
-                            onToggleClick = collectInteraction.onToggleClick,
-                            onCoverClick = onCoverClick,
-                        )
-                    }
+                    )
                 }
             }
         }

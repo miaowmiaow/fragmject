@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.sp
 import com.example.fragmject.feature.authenticator.model.ScanState
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.authenticator.impl.R
 
 /** 识别成功 / 失败的居中指示器（失败 1.5 秒后自动消失）。 */
 @Composable
@@ -49,10 +51,12 @@ fun ScanStatusIndicator(
             text = state.message,
         )
         is ScanState.Success -> ScanBubbleStyle(
-            background = MaterialTheme.colorScheme.secondary,
-            contentColor = MaterialTheme.colorScheme.onSecondary,
+            // 成功态不再用 secondary / onSecondary（暗色下 #999 on #FF8B80 约 1.3:1）；
+            // primaryContainer 在明暗两套方案下都有足够对比度。
+            background = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             icon = Icons.Default.CheckCircle,
-            text = "识别成功",
+            text = stringResource(R.string.authenticator_scan_success),
         )
         ScanState.Detected, ScanState.Scanning -> null
     }
@@ -68,7 +72,7 @@ fun ScanStatusIndicator(
                 trackColor = MaterialTheme.colorScheme.secondary
             )
             Spacer(Modifier.height(12.dp))
-            Text("正在处理…", color = MaterialTheme.colorScheme.onBackground, fontSize = 14.sp)
+            Text(stringResource(R.string.authenticator_scan_processing), color = MaterialTheme.colorScheme.onBackground, fontSize = 14.sp)
         }
     }
 }

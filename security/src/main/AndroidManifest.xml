@@ -1,7 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  库不声明任何组件：所有能力由宿主通过 SecurityGuard.install() 主动接入。
-  刻意不提供 ContentProvider / androidx.startup 初始化器——
-  安全组件不应在宿主不知情的情况下自动启动。
+  安全库自举入口。
+
+  早期决定「不声明任何组件」，代价是 apktool 删掉 SecurityGuard.install 那一行，
+  native 守护就整体不存在。现在声明一个只加载 so 的 Provider：
+  - release：native 编译 SEC_AUTO_GUARD=ON，so 加载即启动签名守护；
+  - debug：SEC_AUTO_GUARD=OFF，只注册 JNI，保持可调试。
+
+  宿主若不需要自举，可在 manifest 中用 tools:node="remove" 移除本 Provider，
+  但必须自行保证 SecurityGuard.install 一定被调用。
 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <provider
+            android:name="com.example.security.SecurityInitProvider"
+            android:authorities="${applicationId}.security-init"
+            android:exported="false"
+            android:initOrder="100" />
+    </application>
+
+</manifest>

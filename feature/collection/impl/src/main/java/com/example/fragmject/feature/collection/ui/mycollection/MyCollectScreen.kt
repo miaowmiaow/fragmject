@@ -6,6 +6,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.example.fragmject.core.designsystem.AppTheme
 import com.example.fragmject.feature.collection.components.PagingArticleListPage
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.collection.impl.R
 
 @Composable
 fun MyCollectScreen(
@@ -13,7 +15,7 @@ fun MyCollectScreen(
 ) {
     val pagingItems = viewModel.pagingFlow.collectAsLazyPagingItems()
     PagingArticleListPage(
-        title = "我的收藏",
+        title = stringResource(R.string.collection_my_collect_title),
         pagingItems = pagingItems,
         collectState = viewModel.collectState,
     )

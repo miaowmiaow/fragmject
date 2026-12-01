@@ -20,17 +20,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.example.fragmject.core.designsystem.AppTheme
+import com.example.fragmject.core.ui.components.ArticlePagingList
 import com.example.fragmject.core.ui.components.ContentStateBox
 import com.example.fragmject.core.ui.components.contentPhase
-import com.example.fragmject.core.ui.components.PagingSwipeRefreshBox
 import com.example.fragmject.core.ui.components.refreshablePhaseOf
 import com.example.fragmject.core.ui.components.SkeletonRows
 import com.example.fragmject.core.ui.components.TabBar
 import com.example.fragmject.core.ui.utils.dataOrEmpty
 import kotlinx.coroutines.launch
-import com.example.fragmject.core.ui.components.FeedCard
 import com.example.fragmject.core.ui.components.rememberCollectInteraction
-import com.example.fragmject.core.ui.mapper.rememberArticleFeedData
 import com.example.fragmject.core.navigation.contract.LocalNavigators
 
 @Composable
@@ -84,22 +82,18 @@ fun ProjectScreen(
                 onRetry = onRetry,
             ) {
                 if (pagingItems != null) {
-                    PagingSwipeRefreshBox(
+                    ArticlePagingList(
                         pagingItems = pagingItems,
+                        collectInteraction = collectInteraction,
+                        onArticleClick = onArticleClick,
+                        onUserClick = onAuthorClick,
+                        onFooterClick = onChapterClick,
+                        onCoverClick = onCoverClick,
                         modifier = Modifier.fillMaxSize(),
                         listState = listState,
                         contentPadding = PaddingValues(10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) { item ->
-                        FeedCard(
-                            data = rememberArticleFeedData(item, collectInteraction.overrides),
-                            onItemClick = onArticleClick,
-                            onUserClick = onAuthorClick,
-                            onFooterClick = onChapterClick,
-                            onToggleClick = collectInteraction.onToggleClick,
-                            onCoverClick = onCoverClick,
-                        )
-                    }
+                    )
                 }
             }
         }

@@ -17,6 +17,9 @@ interface UserNavigator {
     /** 打开漂浮宠物配置页。 */
     fun openPetSetting()
 
+    /** 打开 WebView 相关配置页。 */
+    fun openWebSetting()
+
     /** 打开我的积分/金币。 */
     fun openMyCoin()
 

@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.fragmject.core.designsystem.AppColors
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.picture.impl.R
 
 /** 预览页顶栏：返回、页码、以及选图流程才出现的「完成」。 */
 @Composable
@@ -49,7 +51,7 @@ internal fun PreviewTopBar(
             IconButton(onClick = onDismiss) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "返回",
+                    contentDescription = stringResource(R.string.picture_back),
                     tint = AppColors.editorOnBackground
                 )
             }
@@ -61,7 +63,7 @@ internal fun PreviewTopBar(
             // 「完成」是选图流程的确认动作；纯看图靠返回箭头关闭，不再显示
             if (showConfirm) {
                 TextButton(onClick = onConfirm) {
-                    Text("完成", color = AppColors.editorOnBackground, fontSize = 16.sp)
+                    Text(stringResource(R.string.picture_done), color = AppColors.editorOnBackground, fontSize = 16.sp)
                 }
             }
         }

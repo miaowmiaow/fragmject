@@ -22,6 +22,7 @@ class CookieJarTest {
     private class FakeCookieStore : CookieStore {
         val written = LinkedHashMap<String, String>()
         var flushed = 0
+        var batchCalls = 0
         var failOnName: String? = null
         var writeFailure = IOException("write failed")
         var flushFailure: Exception? = null
@@ -34,6 +35,11 @@ class CookieJarTest {
             // 模拟 CookieManager.setCookie 的累加语义：同一 url 多次写入应累加而非覆盖
             written[url] = written[url]?.let { "$it; $value" } ?: value
             stored[url] = value
+        }
+
+        override fun setCookies(url: String, values: List<String>) {
+            batchCalls++
+            values.forEach { setCookie(url, it) }
         }
 
         override fun flush() {
@@ -82,6 +88,8 @@ class CookieJarTest {
         jar.saveFromResponse(url, cookies)
 
         assertEquals(1, store.flushed)
+        // 一次批量提交：N 个 Set-Cookie 不再逐条等待主线程回调
+        assertEquals(1, store.batchCalls)
         assertTrue(store.written.values.any { it.contains("a=1") })
         assertTrue(store.written.values.any { it.contains("b=2") })
     }
@@ -115,10 +123,9 @@ class CookieJarTest {
 
     @Test
     fun `flush failure after write failure preserves original exception`() {
-        val persistenceFailure = IOException("flush failed")
         val store = FakeCookieStore().apply {
             failOnName = "a"
-            flushFailure = persistenceFailure
+            flushFailure = IOException("flush failed")
         }
         val cookie = okhttp3.Cookie.Builder().name("a").value("1").domain(url.host).build()
         try {
@@ -126,23 +133,23 @@ class CookieJarTest {
             fail("Write failure expected")
         } catch (e: IOException) {
             assertSame(store.writeFailure, e)
-            assertSame(persistenceFailure, e.suppressed.single())
+            // flush 失败只记录日志，不再挂到写异常上
+            assertTrue(e.suppressed.isEmpty())
         }
         assertEquals(1, store.flushed)
     }
 
     @Test
-    fun `flush failure is propagated after successful cookie write`() {
-        val failure = IOException("flush failed")
-        val store = FakeCookieStore().apply { flushFailure = failure }
+    fun `flush failure does not fail the response`() {
+        val store = FakeCookieStore().apply { flushFailure = IOException("flush failed") }
         val cookie = okhttp3.Cookie.Builder().name("a").value("1").domain(url.host).build()
-        try {
-            CookieJar(store).saveFromResponse(url, listOf(cookie))
-            fail("Persistence failure expected")
-        } catch (e: IOException) {
-            assertSame(failure, e)
-        }
+
+        // 不抛：Cookie 已在内存中生效，持久化失败留给下一次 flush；
+        // 抛出去会让一次成功的登录请求变成 IOException。
+        CookieJar(store).saveFromResponse(url, listOf(cookie))
+
         assertEquals(1, store.flushed)
+        assertTrue(store.written.values.any { it.contains("a=1") })
     }
 
     @Test

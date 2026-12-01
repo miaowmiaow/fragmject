@@ -28,6 +28,15 @@ add_library(appsecurity SHARED
 # 由 :security/build.gradle.kts 经 -DSEC_EXPECTED_SIG_SHA256=... 传入，编译进 so，不进入 dex。
 # 为空时 native 签名校验返回「无法判定」，由 JVM 侧回退处理。
 set(SEC_EXPECTED_SIG_SHA256 "" CACHE STRING "Expected APK signing cert SHA-256 list")
+
+# 是否在 so 加载时自动启动签名守护。
+#
+# release 由 Gradle 显式传 ON，debug 显式传 OFF（见 security/build.gradle.kts）。
+# 默认 ON：新增变体忘记配置时宁可多一层守护，也不要静默失去 native 侧保护。
+option(SEC_AUTO_GUARD "Start the signature guard when the library is loaded" ON)
+if(SEC_AUTO_GUARD)
+    target_compile_definitions(appsecurity PRIVATE SEC_AUTO_GUARD=1)
+endif()
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/expected_sig.h"
      "#pragma once\n#define SEC_EXPECTED_SIG_SHA256 \"${SEC_EXPECTED_SIG_SHA256}\"\n")
 target_include_directories(appsecurity PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")

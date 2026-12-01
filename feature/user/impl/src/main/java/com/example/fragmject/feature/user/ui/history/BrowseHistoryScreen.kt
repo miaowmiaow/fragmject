@@ -24,9 +24,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,11 +48,14 @@ import com.example.fragmject.core.designsystem.AppTheme
 import com.example.fragmject.core.model.History
 import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
+import com.example.fragmject.core.ui.components.EmptyContent
 import com.example.fragmject.core.ui.components.SwipeBox
 import com.example.fragmject.core.ui.components.TabBar
 import com.example.fragmject.core.ui.components.TitleBar
 import com.example.fragmject.core.ui.components.rememberSwipeBoxControl
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.user.impl.R
 
 @Composable
 fun BrowseHistoryScreen(
@@ -60,12 +65,15 @@ fun BrowseHistoryScreen(
     val onNavigateUp = LocalOnNavigateUp.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val tabs = listOf("历史", "书签")
+    val tabs = listOf(
+        stringResource(R.string.user_history_tab),
+        stringResource(R.string.user_bookmark_tab),
+    )
     val pagerState = rememberPagerState { tabs.size }
     Scaffold(
         topBar = {
             TitleBar(
-                title = "浏览历史",
+                title = stringResource(R.string.user_history_title),
                 onNavigateUp = onNavigateUp,
             )
         },
@@ -84,18 +92,34 @@ fun BrowseHistoryScreen(
                     }
                 },
             )
-            HorizontalPager(state = pagerState) { page ->
-                HistoryList(
-                    items = if (page == 0) uiState.historyResult else uiState.bookmarkResult,
-                    onOpen = { item ->
-                        // 仅书签页（page == 1）点击时记录一次浏览：历史页条目本身已是浏览记录
-                        if (page == 1) {
-                            viewModel.recordBrowseVisit(item.value, item.url)
-                        }
-                        articleNavigator.openArticle(item.url)
-                    },
-                    onDelete = viewModel::deleteHistory,
-                )
+            when {
+                uiState.isLoading -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+                uiState.hasError -> Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(stringResource(R.string.user_history_load_failed), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = viewModel::retry) { Text(stringResource(R.string.user_retry)) }
+                }
+                else -> HorizontalPager(state = pagerState) { page ->
+                    HistoryList(
+                        items = if (page == 0) uiState.historyResult else uiState.bookmarkResult,
+                        onOpen = { item ->
+                            // 仅书签页（page == 1）点击时记录一次浏览：历史页条目本身已是浏览记录
+                            if (page == 1) {
+                                viewModel.recordBrowseVisit(item.value, item.url)
+                            }
+                            articleNavigator.openArticle(item.url)
+                        },
+                        onDelete = viewModel::deleteHistory,
+                    )
+                }
             }
         }
     }
@@ -108,6 +132,10 @@ private fun HistoryList(
     onOpen: (History) -> Unit,
     onDelete: (History) -> Unit,
 ) {
+    if (items.isEmpty()) {
+        EmptyContent(Modifier.fillMaxSize())
+        return
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(1.dp),
@@ -144,7 +172,7 @@ private fun HistoryRow(
                 .wrapContentHeight(),
             actionWidth = 70.dp,
             endAction = listOf {
-                HistorySwipeAction(color = AppColors.blue, label = "复制链接") {
+                HistorySwipeAction(color = AppColors.blue, label = stringResource(R.string.user_copy_link)) {
                     control.center()
                     copyToClipboard(context, item.url)
                 }
@@ -152,7 +180,7 @@ private fun HistoryRow(
             endFillAction = {
                 HistorySwipeAction(
                     color = AppColors.red,
-                    label = "删除",
+                    label = stringResource(R.string.user_delete),
                     fillAlignment = Alignment.CenterStart,
                 ) {
                     control.center()

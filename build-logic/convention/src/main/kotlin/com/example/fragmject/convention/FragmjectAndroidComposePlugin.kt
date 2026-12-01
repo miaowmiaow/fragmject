@@ -32,7 +32,9 @@ class FragmjectAndroidComposePlugin : Plugin<Project> {
                 add("implementation", libs.findLibrary("androidx-compose-material-icon-extended").get())
                 add("implementation", libs.findLibrary("androidx-compose-material3").get())
                 add("implementation", libs.findLibrary("androidx-compose-material3-window-size").get())
-                add("implementation", libs.findLibrary("androidx-compose-ui-tooling").get())
+                // ui-tooling 只在 debug 预览需要（含 PreviewActivity），不能进 release classpath；
+                // @Preview 注解本身来自 ui-tooling-preview，仍保持 implementation。
+                add("debugImplementation", libs.findLibrary("androidx-compose-ui-tooling").get())
                 add("implementation", libs.findLibrary("androidx-compose-ui-tooling-preview").get())
                 add("implementation", libs.findLibrary("androidx-lifecycle-runtime-compose").get())
             }

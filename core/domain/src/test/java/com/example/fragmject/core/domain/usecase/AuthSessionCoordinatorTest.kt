@@ -177,7 +177,7 @@ class AuthSessionCoordinatorTest {
         val cookies = FakeCookieStore()
         val coordinator = AuthSessionCoordinator(cookies, users)
 
-        assertTrue(coordinator.logout { })
+        assertEquals(LogoutResult.COMPLETE, coordinator.logout { })
 
         assertNull(users.current())
         assertNull(cookies.session)
@@ -189,7 +189,7 @@ class AuthSessionCoordinatorTest {
         val cookies = FakeCookieStore()
         val coordinator = AuthSessionCoordinator(cookies, users)
 
-        assertTrue(coordinator.logout { throw IOException("offline") })
+        assertEquals(LogoutResult.COMPLETE, coordinator.logout { throw IOException("offline") })
 
         assertNull(users.current())
         assertNull(cookies.session)
@@ -239,8 +239,9 @@ class AuthSessionCoordinatorTest {
         val cookies = FakeCookieStore().apply { clearFailure = IOException("cookie cleanup failed") }
         val coordinator = AuthSessionCoordinator(cookies, users)
 
-        // 远端已登出：本地清理失败不得把成功翻转成异常，否则会诱导用户重复点击
-        assertTrue(coordinator.logout { })
+        // 远端已登出：本地清理失败不得翻转成异常，否则会诱导用户重复点击；
+        // 但也不能谎报完全成功，结果必须是 REMOTE_ONLY。
+        assertEquals(LogoutResult.REMOTE_ONLY, coordinator.logout { })
         assertNull("Cookie 清理失败不影响用户表清理", users.current())
         assertEquals(1, cookies.clearCalls)
     }
@@ -253,7 +254,7 @@ class AuthSessionCoordinatorTest {
         val caches = FakeSessionCacheCleaner(onClear = { sessionAtCacheClear = cookies.session })
         val coordinator = AuthSessionCoordinator(cookies, users, caches)
 
-        assertTrue(coordinator.logout { })
+        assertEquals(LogoutResult.COMPLETE, coordinator.logout { })
 
         assertEquals(1, caches.clearCalls)
         // 顺序不变式：缓存清理必须发生在 Cookie 撤销之后，
@@ -268,8 +269,8 @@ class AuthSessionCoordinatorTest {
         val caches = FakeSessionCacheCleaner().apply { failure = IOException("cache cleanup failed") }
         val coordinator = AuthSessionCoordinator(cookies, users, caches)
 
-        // 与 Cookie 清理失败同一口径：远端已登出时不翻转成异常
-        assertTrue(coordinator.logout { })
+        // 与 Cookie 清理失败同一口径：远端已登出时不翻转成异常，但返回 REMOTE_ONLY
+        assertEquals(LogoutResult.REMOTE_ONLY, coordinator.logout { })
         assertEquals(1, caches.clearCalls)
         assertNull(users.current())
     }

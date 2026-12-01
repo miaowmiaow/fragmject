@@ -19,6 +19,10 @@ object SettingNavKey : DetailPaneNavKey
 @Serializable
 object PetSettingNavKey : DetailPaneNavKey
 
+/** WebView 相关配置页（入口在系统设置内）。 */
+@Serializable
+object WebSettingNavKey : DetailPaneNavKey
+
 @Serializable
 object MyCoinNavKey : RequiresAuth, DetailPaneNavKey
 

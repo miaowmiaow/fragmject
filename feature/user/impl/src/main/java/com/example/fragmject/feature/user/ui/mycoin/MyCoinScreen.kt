@@ -1,6 +1,7 @@
 package com.example.fragmject.feature.user.ui.mycoin
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import com.example.fragmject.core.ui.components.contentPhase
 import com.example.fragmject.core.ui.components.rememberCollapsingHeaderState
 import com.example.fragmject.feature.user.impl.R
 import kotlin.math.roundToInt
+import androidx.compose.ui.res.stringResource
 
 @Composable
 fun MyCoinScreen(
@@ -55,6 +57,7 @@ fun MyCoinScreen(
     val onNavigateUp = LocalOnNavigateUp.current
     val collapsingHeaderState = rememberCollapsingHeaderState()
     val coin by viewModel.coin.collectAsStateWithLifecycle()
+    val loadFailed by viewModel.loadFailed.collectAsStateWithLifecycle()
     val pagingItems = viewModel.pagingFlow.collectAsLazyPagingItems()
     Scaffold(
         modifier = Modifier.nestedScroll(collapsingHeaderState.nestedScrollConnection),
@@ -63,6 +66,18 @@ fun MyCoinScreen(
                 state = collapsingHeaderState,
                 onNavigateUp = onNavigateUp,
                 actions = {
+                    if (loadFailed) {
+                        Text(
+                            text = stringResource(R.string.user_retry),
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 12.dp, end = 44.dp)
+                                .clickable(onClick = viewModel::retry)
+                                .padding(8.dp),
+                        )
+                    }
                     MyCoinRankAction(
                         state = collapsingHeaderState,
                         onClick = userNavigator::openRank,
@@ -70,7 +85,8 @@ fun MyCoinScreen(
                 },
             ) {
                 MyCoinCollapsingTitle(
-                    coinCount = coin.coinCount,
+                    // 拉取失败显示 "--"，不能与真实 0 积分混淆
+                    coinCount = if (loadFailed) "--" else coin.coinCount,
                     state = collapsingHeaderState,
                 )
             }
@@ -118,7 +134,7 @@ private fun BoxScope.MyCoinCollapsingTitle(
     Layout(
         content = {
             Text(
-                text = "我的积分",
+                text = stringResource(R.string.user_my_coin),
                 maxLines = 1,
                 fontSize = 16.sp,
                 color = textColor,

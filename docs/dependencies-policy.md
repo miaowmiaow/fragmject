@@ -234,10 +234,11 @@ core:domain → domain:content   （文章 / 收藏 / 搜索 / 积分）
 ### 6.9 `core:android-platform` 的定位
 
 它是**零依赖的叶子模块**，承载「多方共用的 Android 平台原语」。消费方**只限 core 内部**
-（`data-repository` / `network` / `webview`）；`app` 与 `feature` 一律经
-`core:domain` 端口间接使用，不得直接依赖（守卫白名单未声明即失败）。
+（`database` / `data-repository` / `image-editor` / `network` / `webview`）；`app` 与 `feature`
+一律经 `core:domain` 端口间接使用，不得直接依赖（守卫白名单未声明即失败）。
 
-职责用**包**划分，不按技术类别再拆模块（否则违反 §6.2 门槛）：
+职责用**包**划分，不按技术类别再拆模块（否则违反 §6.2 门槛）。下表「典型消费方」为示例，
+实际以各模块 `build.gradle.kts` 的依赖声明为准：
 
 | 包 | 内容 | 典型消费方 |
 |---|---|---|

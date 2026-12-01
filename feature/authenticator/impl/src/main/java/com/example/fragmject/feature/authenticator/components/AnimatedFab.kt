@@ -24,6 +24,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.authenticator.impl.R
 
 /** 添加账户 FAB：按下缩小并旋转 + 号（参考 HugeRivers/Authenticator）。 */
 @Composable
@@ -55,8 +57,9 @@ fun AnimatedFab(
     ) {
         Icon(
             imageVector = Icons.Default.Add,
-            contentDescription = "添加账户",
-            tint = MaterialTheme.colorScheme.secondaryContainer,
+            contentDescription = stringResource(R.string.authenticator_add_account),
+            // 橙色底配 primaryContainer(#272A36)，明暗两套方案下都约 5:1
+            tint = MaterialTheme.colorScheme.primaryContainer,
             modifier = Modifier.rotate(rotation),
         )
     }

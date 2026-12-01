@@ -15,17 +15,19 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.fragmject.core.designsystem.AppColors
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.picture.impl.R
 
 /**
  * 选择页顶栏：返回 / 相册切换 / 确定。
@@ -52,7 +54,7 @@ internal fun SelectorTopBar(
         ) {
             Icon(
                 Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "返回",
+                contentDescription = stringResource(R.string.picture_back),
                 tint = AppColors.editorOnBackground
             )
         }
@@ -106,7 +108,11 @@ internal fun SelectorTopBar(
         ) {
             Text(
                 if (state.selectedCount == 0) "确定" else "确定(${state.selectedCount})",
-                color = if (state.selectedCount > 0) AppColors.blue else Color.Gray,
+                color = if (state.selectedCount > 0) {
+                    AppColors.blue
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 fontSize = 16.sp
             )
         }

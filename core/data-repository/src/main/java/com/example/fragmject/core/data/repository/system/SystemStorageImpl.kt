@@ -5,7 +5,9 @@ import android.util.Log
 import com.example.fragmject.core.android.platform.cache.CacheDirs
 import com.example.fragmject.core.android.platform.cache.CacheUtils
 import com.example.fragmject.core.domain.result.SimpleResult
+import com.example.fragmject.core.domain.system.HttpImageCacheCleaner
 import com.example.fragmject.core.domain.system.SystemStorage
+import com.example.fragmject.core.domain.system.WebCacheCleaner
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -22,12 +24,16 @@ import javax.inject.Singleton
  *
  * 缓存目录与清理范围等业务规则收敛在此，UI 不再直接接触 CacheUtils：
  * - 下载成品（应用专属外部文件目录）不在缓存目录内，天然不参与清理；
- * - [CacheDirs.PROTECTED] 中的常驻缓存由进程内单例长期持有，清理时必须排除，
- *   否则会破坏 Coil DiskCache / OkHttp 磁盘缓存的索引与锁。
+ * - [CacheDirs.PROTECTED] 中的常驻缓存由进程内单例长期持有，不能直接删目录，
+ *   由 [HttpImageCacheCleaner] 走 `evictAll` / `clear` 清空条目；
+ * - WebView 自定义缓存由 [WebCacheCleaner] 处理：先取消在途下载再删
+ *   `web_cache` / `web_html_cache`，通用目录清理不再重复删除这两个目录。
  */
 @Singleton
 class SystemStorageImpl @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val webCacheCleaner: WebCacheCleaner,
+    private val httpImageCacheCleaner: HttpImageCacheCleaner,
 ) : SystemStorage {
 
     private val _cacheSizeText = MutableStateFlow("0KB")
@@ -54,7 +60,17 @@ class SystemStorageImpl @Inject constructor(
         return try {
             withContext(Dispatchers.IO) {
                 try {
-                    CacheUtils.clearAllCache(context, CacheDirs.PROTECTED)
+                    // 先取消 WebView 在途下载并删除资源/HTML 缓存，再清其余目录；
+                    // 顺序反了的话，在途下载可能在删除后又把 web_cache 写回来。
+                    webCacheCleaner.clearWebCaches()
+                    // Coil/OkHttp 由单例持有，不能删目录，只能走 API 清空条目；
+                    // 目录仍保留在 PROTECTED，避免破坏其 journal/lock。
+                    httpImageCacheCleaner.clearCaches()
+                    // web 目录由上面的专用清理器负责，这里跳过，避免刚重建的空目录又被整体删除。
+                    CacheUtils.clearAllCache(
+                        context,
+                        CacheDirs.PROTECTED + CacheDirs.WEB + CacheDirs.WEB_HTML,
+                    )
                     _cacheSizeText.value = CacheUtils.getTotalSize(context)
                     SimpleResult(success = true)
                 } catch (e: CancellationException) {

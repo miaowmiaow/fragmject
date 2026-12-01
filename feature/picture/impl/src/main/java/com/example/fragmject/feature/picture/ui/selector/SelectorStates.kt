@@ -14,15 +14,17 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.fragmject.core.designsystem.AppColors
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.picture.impl.R
 
 /** 相册查询失败：给出重试入口。 */
 @Composable
@@ -42,10 +44,10 @@ internal fun SelectorErrorState(onRetry: () -> Unit) {
             fontWeight = FontWeight.Medium
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Text("请检查权限后重试", color = Color.Gray, fontSize = 14.sp)
+        Text(stringResource(R.string.picture_permission_denied_retry), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         Spacer(modifier = Modifier.height(24.dp))
         Button(onClick = onRetry) {
-            Text("重试")
+            Text(stringResource(R.string.picture_retry))
         }
     }
 }
@@ -67,7 +69,7 @@ internal fun SelectorPermissionState(
         IconButton(onClick = onDismiss) {
             Icon(
                 Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "返回",
+                contentDescription = stringResource(R.string.picture_back),
                 tint = AppColors.editorOnBackground
             )
         }
@@ -80,12 +82,12 @@ internal fun SelectorPermissionState(
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             "请授予存储权限以浏览照片",
-            color = Color.Gray,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 14.sp
         )
         Spacer(modifier = Modifier.height(24.dp))
         Button(onClick = onRequestPermission) {
-            Text("授予权限")
+            Text(stringResource(R.string.picture_grant_permission))
         }
     }
 }

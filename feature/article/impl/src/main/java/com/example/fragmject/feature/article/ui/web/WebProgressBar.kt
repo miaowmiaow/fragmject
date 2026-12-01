@@ -17,10 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import com.example.fragmject.core.designsystem.AppColors
 
 /**
  * 网页加载进度条：弱化轨道 + 主体进度 + 头部渐变光晕 + 高亮点。
@@ -91,7 +91,7 @@ fun WebProgressBar(
                 )
                 // 头部高亮点：让"前进感"更明显
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.9f),
+                    color = AppColors.mediaOverlayContent.copy(alpha = 0.9f),
                     radius = cap * 0.55f,
                     center = Offset(progressWidth - cap, trackHeight / 2f),
                     style = Stroke(width = 0f)

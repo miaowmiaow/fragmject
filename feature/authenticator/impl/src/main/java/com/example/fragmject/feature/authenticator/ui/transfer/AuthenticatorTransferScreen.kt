@@ -17,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -35,6 +36,8 @@ import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
 import com.example.fragmject.feature.authenticator.components.AnimatedTabBar
 import com.example.fragmject.feature.authenticator.components.AuthenticatorAppBar
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.authenticator.impl.R
 
 /**
  * 选择账户页（导出流程第一步）：勾选要导出的账户 + 选导出方式，然后跳展示页。
@@ -59,13 +62,23 @@ private fun AuthenticatorTransferScreenContent(
     val navigators = LocalNavigators.current
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { AuthenticatorAppBar(title = "选择要导出的账户", onBackClick = onNavigateUp) },
+        topBar = { AuthenticatorAppBar(title = stringResource(R.string.authenticator_export_select_title), onBackClick = onNavigateUp) },
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
+            if (!uiState.initialized) {
+                // 账户流首帧到达前显示加载态，避免先闪一下「没有账户」
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+                return@Scaffold
+            }
             if (uiState.accounts.isEmpty()) {
                 TransferEmptyHint()
                 return@Scaffold
@@ -108,7 +121,7 @@ private fun TransferEmptyHint() {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "还没有可导出的账户",
+            text = stringResource(R.string.authenticator_transfer_empty),
             fontSize = 14.sp,
         )
     }
@@ -130,13 +143,13 @@ private fun TransferSelectionHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            text = "已选 $selectedCount / $totalCount 个账户",
+            text = stringResource(R.string.authenticator_transfer_selected, selectedCount, totalCount),
             fontSize = 13.sp,
         )
         Text(
             text = if (allSelected) "取消全选" else "全选",
             fontSize = 13.sp,
-            color = MaterialTheme.colorScheme.onSecondaryContainer,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .clickable(onClick = onToggleAll)
                 .padding(5.dp),
@@ -198,7 +211,8 @@ private fun ColumnScope.TransferAccountList(
                     colors = CheckboxDefaults.colors(
                         checkedColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         uncheckedColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        checkmarkColor = MaterialTheme.colorScheme.onPrimary,
+                        // 勾选态是橙色底：primaryContainer（#272A36）在明暗两套方案下都约 5:1
+                        checkmarkColor = MaterialTheme.colorScheme.primaryContainer,
                     ),
                 )
                 Column(modifier = Modifier.weight(1f)) {
@@ -229,14 +243,15 @@ private fun TransferSubmitButton(
             .heightIn(min = 48.dp),
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
+            // primaryContainer 在明暗两套方案里都是 #272A36，放在橙色 primary 上约 5:1
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.primaryContainer,
         ),
     ) {
         Text(
             text = if (selectedCount == 0) "请先勾选账户" else "生成 $selectedCount 个账户的二维码",
             fontSize = 15.sp,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = MaterialTheme.colorScheme.primaryContainer,
         )
     }
 }

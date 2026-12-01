@@ -85,21 +85,6 @@ object SecurityGuard {
     }
 
     /**
-     * 卸载防护：停止轮询、释放检测线程，并清空单例。
-     *
-     * 使用场景：宿主在测试里需要「干净重启」、或做多用户切换时的显式清理。
-     * 注意：已注册的 Activity 生命周期回调无法反注册（Platform 限制），
-     * 但引擎已被清空，回调变为空操作；重复 [install] 会重新注册，不影响正确性。
-     */
-    @JvmStatic
-    fun uninstall() {
-        synchronized(lock) {
-            engine?.stop()
-            engine = null
-        }
-    }
-
-    /**
      * 是否已命中阻断（供 UI 查询并展示提示）。
      *
      * 该标记只用于 UI 展示，不是安全决策的唯一依据：

@@ -85,14 +85,10 @@ jobs:
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 
-      # AGP 9 已移除内置覆盖率任务，覆盖率由 build-logic 里的 JaCoCo 配置提供，
-      # 报告落在各模块 build/reports/jacoco/unitTestCoverageReport/。
-      - name: Unit test coverage report
-        run: ./gradlew unitTestCoverageReport --stacktrace
-
-      # 门槛按"逻辑层"口径：Compose UI 与生成类已在 classDirectories 中排除。
-      # feature 逻辑层 50%、core:data-repository 65%、core:domain 82%、core:network 28%
-      # （2026-10-27 按实测水平重校，含 core:network 首次纳入；定标规则见 build.gradle.kts）。
+      # AGP 9 已移除内置覆盖率任务，覆盖率由 build-logic 里的 JaCoCo 配置提供。
+      # verifyUnitTestCoverage 自带各模块 unitTestCoverageReport 依赖，一条命令完成生成 + 校验。
+      # 口径：feature 每模块下限 + 汇总 70、data-repository 74、domain 82、network 29、
+      # database 1、webview 11（2026-12-01 实测重校；定标规则见 build.gradle.kts）。
       - name: Unit test coverage gates
         run: ./gradlew verifyUnitTestCoverage --stacktrace
 
@@ -108,6 +104,18 @@ jobs:
       # 单测不覆盖资源合并、R8、NDK 编译与签名，打包链路必须单独验证。
       - name: Assemble debug APK
         run: ./gradlew assembleDebug --stacktrace
+
+      # PR 只验证 debug，会让 R8 / proguard / release-only 编译问题留到周更发布才暴露。
+      - name: Assemble release APK (R8 / proguard / NDK)
+        run: ./gradlew :app:assembleRelease --stacktrace
+
+      # R8 mapping 完整性：ML Kit 注册类与 SecurityNative 方法名不得被重命名。
+      - name: Verify release keep rules
+        run: bash scripts/check-release-keep.sh
+
+      # :security 是对外交付库：破坏性 API 变更必须显式更新基线。
+      - name: Security public API baseline
+        run: ./gradlew :security:apiCheck --stacktrace
 
       # 字号/布局的视觉基线：Roborazzi 在 JVM 上按 1.0x / 1.28x / 1.43x 渲染关键组件，
       # 图落在各模块 build/screenshots/。成功时也上传，review 时直接看图判断有没有截断。

@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.fragmject.core.designsystem.AppColors
 import com.example.fragmject.feature.picture.utils.ColorUtils
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.picture.impl.R
 
 /** 涂鸦颜色选择栏：撤销 + 一组可选颜色。 */
 @Composable
@@ -41,7 +43,7 @@ internal fun EditorColorBar(onUndo: () -> Unit, onSelectColor: (Int) -> Unit) {
         IconButton(onClick = onUndo) {
             Icon(
                 Icons.AutoMirrored.Filled.Undo,
-                contentDescription = "撤销",
+                contentDescription = stringResource(R.string.picture_undo),
                 tint = AppColors.editorOnBackground
             )
         }

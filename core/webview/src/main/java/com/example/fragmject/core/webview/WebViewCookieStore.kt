@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
 import com.example.fragmject.core.domain.session.CookieStore
+import com.example.fragmject.core.domain.session.SessionHosts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -34,7 +35,9 @@ import javax.inject.Singleton
  * 会话 Cookie 向 wanandroid.com 发请求。详见 [WebViewPoolManager.create] 处注释。
  */
 @Singleton
-class WebViewCookieStore @Inject constructor() : CookieStore {
+class WebViewCookieStore @Inject constructor(
+    private val sessionHosts: SessionHosts,
+) : CookieStore {
 
     private val cookieManager: CookieManager by lazy {
         CookieManager.getInstance().apply { setAcceptCookie(true) }
@@ -46,11 +49,14 @@ class WebViewCookieStore @Inject constructor() : CookieStore {
 
     override fun getCookie(url: String): String? = cookieManager.getCookie(url)
 
-    override fun setCookie(url: String, value: String) {
+    override fun setCookie(url: String, value: String) = setCookies(url, listOf(value))
+
+    override fun setCookies(url: String, values: List<String>) {
         requireBackgroundThread()
+        if (values.isEmpty()) return
         synchronized(writeLock) {
-            rememberPaths(url, value)
-            writeCookie(url, value)
+            values.forEach { rememberPaths(url, it) }
+            writeCookies(url, values)?.let { throw it }
         }
     }
 
@@ -73,7 +79,7 @@ class WebViewCookieStore @Inject constructor() : CookieStore {
 
     private fun collectSessionCookieNames(paths: List<String>): Set<String> {
         val names = linkedSetOf<String>()
-        for (host in SESSION_HOSTS) {
+        for (host in sessionHosts.hosts) {
             for (path in paths) {
                 cookieManager.getCookie("https://$host$path")
                     ?.split(';')
@@ -85,7 +91,7 @@ class WebViewCookieStore @Inject constructor() : CookieStore {
 
     private fun expireSessionCookies(paths: List<String>, names: Set<String>): Exception? {
         var failure: Exception? = null
-        for (host in SESSION_HOSTS) {
+        for (host in sessionHosts.hosts) {
             for (path in paths) {
                 for (name in names) {
                     failure = expireCookieForDomains(host, path, name, failure)
@@ -128,7 +134,7 @@ class WebViewCookieStore @Inject constructor() : CookieStore {
     }
 
     private fun verifySessionCleared(paths: List<String>) {
-        for (host in SESSION_HOSTS) {
+        for (host in sessionHosts.hosts) {
             for (path in paths) {
                 if (!cookieManager.getCookie("https://$host$path").isNullOrBlank()) {
                     throw IOException("业务会话 Cookie 清理未完成")
@@ -143,7 +149,7 @@ class WebViewCookieStore @Inject constructor() : CookieStore {
 
     private fun rememberPaths(url: String, value: String) {
         val uri = runCatching { URI(url) }.getOrNull() ?: return
-        if (uri.host !in SESSION_HOSTS) return
+        if (uri.host !in sessionHosts.hosts) return
         val explicitPath = value.split(';')
             .firstOrNull { it.trim().startsWith("path=", ignoreCase = true) }
             ?.substringAfter('=')?.trim()?.takeIf { it.startsWith('/') }
@@ -154,32 +160,36 @@ class WebViewCookieStore @Inject constructor() : CookieStore {
     }
 
     private fun writeCookie(url: String, value: String) {
-        performWrite(url, value)?.let { throw it }
+        writeCookies(url, listOf(value))?.let { throw it }
     }
 
     /**
-     * 执行一次 Cookie 写入并等待确认。
+     * 批量写入并只等待一次。
      *
-     * 返回需要向上抛出的异常，null 表示写入已被系统接受；把"抛"集中到调用处，
-     * 避免同一函数出现多个出口异常类型。
+     * 每个 Cookie 的 [CookieManager.setCookie] 回调仍在主线程；latch 计数等于
+     * `values.size`，全部回调（或异常）后统一返回。这样 N 个 `Set-Cookie` 只等一轮，
+     * 而不是串行等待 N 次 10 秒超时。
+     *
+     * 返回需要向上抛出的异常，null 表示全部被系统接受。
      */
-    private fun performWrite(url: String, value: String): Exception? {
-        val done = CountDownLatch(1)
-        var accepted = false
+    private fun writeCookies(url: String, values: List<String>): Exception? {
+        val done = CountDownLatch(values.size)
+        val accepted = BooleanArray(values.size)
         var failure: Exception? = null
         val abandoned = AtomicBoolean(false)
         val write = Runnable {
-            if (!abandoned.get()) {
+            if (abandoned.get()) return@Runnable
+            values.forEachIndexed { index, value ->
                 try {
-                    cookieManager.setCookie(url, value) {
-                        accepted = it
+                    cookieManager.setCookie(url, value) { ok ->
+                        accepted[index] = ok
                         done.countDown()
                     }
                 } catch (e: IOException) {
-                    failure = e
+                    failure = failure?.apply { addSuppressed(e) } ?: e
                     done.countDown()
                 } catch (e: IllegalStateException) {
-                    failure = e
+                    failure = failure?.apply { addSuppressed(e) } ?: e
                     done.countDown()
                 }
             }
@@ -198,7 +208,7 @@ class WebViewCookieStore @Inject constructor() : CookieStore {
             return IOException("Cookie 写入等待被中断", e)
         }
         failure?.let { return it }
-        return if (accepted) null else IOException("Cookie 写入被拒绝")
+        return if (accepted.all { it }) null else IOException("Cookie 写入被拒绝")
     }
 
     private fun requireBackgroundThread() {
@@ -208,7 +218,6 @@ class WebViewCookieStore @Inject constructor() : CookieStore {
     }
 
     private companion object {
-        val SESSION_HOSTS = arrayOf("wanandroid.com", "www.wanandroid.com")
         const val WRITE_TIMEOUT_SECONDS = 10L
     }
 }

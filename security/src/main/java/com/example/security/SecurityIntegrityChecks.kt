@@ -46,8 +46,12 @@ private const val SIG_UNKNOWN = -1
  * 为什么 native 优先：PackageManager 的返回值与 [SecurityConfig.expectedSignatureSha256] 都可被
  * Java 层 hook 或改写；native 从 so 的真实加载位置推导 APK 路径，并自行解析签名块，期望摘要编译在 so 中。
  *
- * 回退条件（无法判定）：native 不可用、期望摘要未编译进 so、APK 路径推导失败或签名块结构异常。
+ * 回退条件（无法判定）：native 不可用、期望摘要未编译进 so。
  * 回退时由 [verifySignature] 判定；其期望集合默认为空，即放行。
+ *
+ * fail-closed：native 明确报告 pin 已编译进 so（[NativeChecks.hasExpectedSignaturePin]），
+ * 却返回 unknown（APK 路径推导失败 / 签名块结构异常）时按失败处理。此时不是「没配置」，
+ * 而是「配置了却验不了」，继续放行等于给攻击者一个改坏签名块即可绕过的口子。
  *
  * @return 命中则返回 CRITICAL 结果，否则 null。
  */
@@ -56,7 +60,8 @@ internal fun signatureHit(native: NativeChecks, facts: SecurityFacts, config: Se
     val mismatch = when (verdict) {
         SIG_MATCH -> false
         SIG_MISMATCH -> true
-        else -> !verifySignature(facts, config)
+        else -> native.available && native.hasExpectedSignaturePin() || !verifySignature(facts, config)
+            // pin 不存在或 native 不可用：回退 JVM 查询，避免未配置 pin 的构建误杀
     }
     return if (mismatch) {
         SecurityHit("APK 签名异常，应用即将关闭", Severity.CRITICAL, code = "integrity.signature")

@@ -50,6 +50,7 @@ data class Navigators @Inject constructor(
                 override fun openUserProfile(userId: String) = Unit
                 override fun openSetting() = Unit
                 override fun openPetSetting() = Unit
+                override fun openWebSetting() = Unit
                 override fun openMyCoin() = Unit
                 override fun openBrowseHistory() = Unit
                 override fun openRank() = Unit

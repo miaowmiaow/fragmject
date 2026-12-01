@@ -21,6 +21,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
 import com.example.fragmject.feature.authenticator.components.AuthenticatorAppBar
 import com.example.fragmject.feature.authenticator.utils.SecureWindowEffect
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.authenticator.impl.R
 
 /**
  * 二维码展示页（导出流程第二步）：**全屏**展示二维码，不做选择交互。
@@ -45,7 +47,7 @@ fun AuthenticatorExportQrScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { AuthenticatorAppBar(title = "导出二维码", onBackClick = onNavigateUp) },
+        topBar = { AuthenticatorAppBar(title = stringResource(R.string.authenticator_export_qr_title), onBackClick = onNavigateUp) },
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -69,7 +71,7 @@ fun AuthenticatorExportQrScreen(
                 ) {
                     if (uiState.initialized) {
                         Text(
-                            text = "没有可导出的账户",
+                            text = stringResource(R.string.authenticator_export_empty),
                             fontSize = 14.sp,
                         )
                     } else {

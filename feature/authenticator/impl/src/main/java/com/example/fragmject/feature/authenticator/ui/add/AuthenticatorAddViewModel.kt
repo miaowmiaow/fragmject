@@ -10,6 +10,8 @@ import com.example.fragmject.core.domain.otp.OtpAuthUri
 import com.example.fragmject.core.domain.otp.OtpMigrationUri
 import com.example.fragmject.core.domain.otp.OtpType
 import com.example.fragmject.core.domain.repository.OtpAccountRepository
+import com.example.fragmject.core.ui.text.UiText
+import com.example.fragmject.feature.authenticator.impl.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -31,8 +33,8 @@ data class AuthenticatorAddUiState(
     /** 周期输入框的原始文本，保存时才解析为 [period]；允许中间态为空。 */
     val periodText: String = "30",
     val type: OtpType = OtpType.TOTP,
-    val nameError: String? = null,
-    val secretError: String? = null,
+    val nameError: UiText? = null,
+    val secretError: UiText? = null,
     val saving: Boolean = false,
 )
 
@@ -49,7 +51,7 @@ sealed interface AuthenticatorAddEvent {
      * 不并入 [Saved]/[Imported] 的返回码：失败时页面必须**停留**并允许重试，
      * 与成功路径的「提示后返回」是不同的导航行为。
      */
-    data class Failed(val message: String) : AuthenticatorAddEvent
+    data class Failed(val message: UiText) : AuthenticatorAddEvent
 }
 
 /**
@@ -127,7 +129,9 @@ class AuthenticatorAddViewModel @Inject constructor(
                     throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "applyScan import failed, count=${accounts.size}", e)
-                    _events.send(AuthenticatorAddEvent.Failed("导入失败，未写入任何账户"))
+                    _events.send(
+                        AuthenticatorAddEvent.Failed(UiText.Res(R.string.authenticator_import_failed)),
+                    )
                     return@launch
                 }
                 _events.send(AuthenticatorAddEvent.Imported(accounts.size))
@@ -174,10 +178,14 @@ class AuthenticatorAddViewModel @Inject constructor(
         val accountName = state.accountName.trim()
         val secret = normalizeSecret(state.secret)
         val period = state.periodText.toIntOrNull()?.takeIf { it > 0 } ?: 30
-        val nameError = if (accountName.isBlank()) "账户名不能为空" else null
+        val nameError = if (accountName.isBlank()) {
+            UiText.Res(R.string.authenticator_name_required)
+        } else {
+            null
+        }
         val secretError = when {
-            secret.isEmpty() -> "密钥不能为空"
-            !Base32.isValid(secret) -> "密钥不是合法的 Base32（仅 A-Z、2-7）"
+            secret.isEmpty() -> UiText.Res(R.string.authenticator_secret_required)
+            !Base32.isValid(secret) -> UiText.Res(R.string.authenticator_secret_invalid)
             else -> null
         }
         if (nameError != null || secretError != null) {
@@ -205,7 +213,9 @@ class AuthenticatorAddViewModel @Inject constructor(
                 // 落盘失败必须复位 saving 并明确告知：否则按钮永久禁用、数据看起来已保存
                 Log.e(TAG, "save failed", e)
                 _uiState.update { it.copy(saving = false) }
-                _events.send(AuthenticatorAddEvent.Failed("保存失败，请重试"))
+                _events.send(
+                    AuthenticatorAddEvent.Failed(UiText.Res(R.string.authenticator_save_failed)),
+                )
                 return@launch
             }
             _uiState.update { it.copy(saving = false) }

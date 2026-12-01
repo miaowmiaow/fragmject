@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
@@ -22,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -29,8 +29,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fragmject.core.designsystem.AppTheme
 import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
@@ -38,6 +38,7 @@ import com.example.fragmject.core.ui.components.WhiteSecureTextField
 import com.example.fragmject.core.ui.components.WhiteTextField
 import com.example.fragmject.feature.auth.components.AccountForm
 import com.example.fragmject.feature.auth.components.AccountFormTexts
+import com.example.fragmject.feature.auth.impl.R
 
 @Composable
 fun LoginScreen(
@@ -81,10 +82,10 @@ fun LoginScreen(
         content = { innerPadding ->
             AccountForm(
                 texts = AccountFormTexts(
-                    title = "Welcome",
-                    subtitle = "玩Android",
-                    buttonText = "登录",
-                    bottomLinkText = "去注册",
+                    title = stringResource(R.string.auth_welcome),
+                    subtitle = stringResource(R.string.auth_wanandroid),
+                    buttonText = stringResource(R.string.auth_login),
+                    bottomLinkText = stringResource(R.string.auth_go_register),
                     isLoading = isLoading,
                 ),
                 onBack = onNavigateUp,
@@ -96,7 +97,7 @@ fun LoginScreen(
                     value = usernameText,
                     onValueChange = { usernameText = it },
                     textStyle = TextStyle.Default.copy(fontSize = 14.sp, lineHeight = 1.4.em),
-                    placeholder = { Text("请输入用户名") },
+                    placeholder = { Text(stringResource(R.string.auth_username_hint)) },
                     keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Next),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -111,12 +112,12 @@ fun LoginScreen(
                         .wrapContentHeight()
                         .padding(horizontal = 20.dp),
                     textStyle = TextStyle.Default.copy(fontSize = 14.sp, lineHeight = 1.4.em),
-                    placeholder = { Text("请输入用户密码") },
+                    placeholder = { Text(stringResource(R.string.auth_password_hint)) },
                     keyboardOptions = KeyboardOptions.Default.copy(
                         keyboardType = KeyboardType.Password,
                         imeAction = ImeAction.Go
                     ),
-                    onKeyboardAction = KeyboardActionHandler {
+                    onKeyboardAction = {
                         viewModel.login(usernameText, passwordState.text.toString())
                         keyboardController?.hide()
                     },

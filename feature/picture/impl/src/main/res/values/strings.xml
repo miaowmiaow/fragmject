@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="picture_preview">预览</string>
+    <string name="picture_take_photo">拍照</string>
+    <string name="picture_permission_denied_retry">请检查权限后重试</string>
+    <string name="picture_retry">重试</string>
+    <string name="picture_grant_permission">授予权限</string>
+    <string name="picture_back">返回</string>
+    <string name="picture_edit">编辑</string>
+    <string name="picture_done">完成</string>
+    <string name="picture_cancel">取消</string>
+    <string name="picture_confirm">确定</string>
+    <string name="picture_rotate">旋转</string>
+    <string name="picture_reset">重置</string>
+    <string name="picture_undo">撤销</string>
+    <string name="picture_undo_mosaic">撤销马赛克</string>
+</resources>

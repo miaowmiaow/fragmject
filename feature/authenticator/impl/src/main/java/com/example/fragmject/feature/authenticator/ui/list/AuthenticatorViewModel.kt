@@ -13,13 +13,18 @@ import com.example.fragmject.feature.authenticator.utils.Clock
 import com.example.fragmject.feature.authenticator.utils.DRIFT_THRESHOLD_MS
 import com.example.fragmject.feature.authenticator.utils.TimeOffsetProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -36,6 +41,10 @@ private const val INVALID_SECRET_CODE = "------"
 
 sealed interface AuthenticatorUiState {
     data object Loading : AuthenticatorUiState
+
+    /** 账户流读取失败：页面给出错误提示与重试，不再伪装成「没有账户」。 */
+    data object Failure : AuthenticatorUiState
+
     data class Success(
         val items: List<OtpCodeItem> = emptyList(),
         /** 设备时间与标准时间的偏移毫秒；null = 未检测出明显漂移。 */
@@ -74,6 +83,16 @@ class AuthenticatorViewModel @Inject constructor(
     private val timeDrift = MutableStateFlow<Long?>(null)
 
     /**
+     * 倒计时专用时间（含漂移）。
+     *
+     * 不放进 UiState：验证码只在时间片边界变化，而倒计时每 500ms 变化；混在一起会让
+     * 整页 List 每 500ms 重建。UI 只在倒计时环内订阅本流。
+     */
+    val displayNowMillis: StateFlow<Long> = combine(nowMillis, timeDrift) { now, drift ->
+        now + (drift ?: 0L)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), clock.nowMillis())
+
+    /**
      * 验证码缓存：accountId -> (时间步, code)。
      *
      * TOTP 的验证码只随「时间步」`now / (period*1000)` 变化，而 tick 是 500ms——多数 tick 结果
@@ -84,22 +103,55 @@ class AuthenticatorViewModel @Inject constructor(
      */
     private val codeCache = HashMap<Long, Pair<Long, String>>()
 
+    private val retryTrigger = MutableStateFlow(0)
+
+    /**
+     * 账户流 + 失败态。
+     *
+     * 直接 combine Repository Flow 时，一旦 Room 抛异常，stateIn 会停在 Loading 或旧值，
+     * 页面无法区分「加载中」与「读失败」。这里把异常收束成 [AccountsState.Failure]，
+     * 并允许 [retry] 重新订阅。
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val accountsState: StateFlow<AccountsState> = retryTrigger
+        .flatMapLatest {
+            repository.observeAll()
+                .map<List<OtpAccount>, AccountsState> { accounts -> AccountsState.Success(accounts) }
+                .catch { e ->
+                    if (e is CancellationException) throw e
+                    emit(AccountsState.Failure)
+                }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AccountsState.Loading)
+
     val uiState: StateFlow<AuthenticatorUiState> = combine(
-        repository.observeAll(),
+        accountsState,
         nowMillis,
         timeDrift,
-    ) { accounts, now, drift ->
-        val adjusted = now + (drift ?: 0L)
-        // 账户被删除后清掉对应缓存，避免无界增长
-        if (codeCache.size > accounts.size) {
-            val ids = accounts.mapTo(HashSet()) { it.id }
-            codeCache.keys.retainAll(ids)
+    ) { state, now, drift ->
+        when (state) {
+            AccountsState.Loading -> AuthenticatorUiState.Loading
+            AccountsState.Failure -> AuthenticatorUiState.Failure
+            is AccountsState.Success -> {
+                val accounts = state.accounts
+                val adjusted = now + (drift ?: 0L)
+                // 账户被删除后清掉对应缓存，避免无界增长
+                if (codeCache.size > accounts.size) {
+                    val ids = accounts.mapTo(HashSet()) { it.id }
+                    codeCache.keys.retainAll(ids)
+                }
+                AuthenticatorUiState.Success(
+                    items = accounts.map { it.toItem(adjusted) },
+                    timeDriftMillis = drift?.take { kotlin.math.abs(it) > DRIFT_THRESHOLD_MS },
+                )
+            }
         }
-        AuthenticatorUiState.Success(
-            items = accounts.map { it.toItem(adjusted) },
-            timeDriftMillis = drift?.take { kotlin.math.abs(it) > DRIFT_THRESHOLD_MS },
-        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AuthenticatorUiState.Loading)
+
+    /** 账户流读取失败后重新订阅。 */
+    fun retry() {
+        retryTrigger.value++
+    }
 
     init {
         checkTimeDrift()
@@ -146,7 +198,6 @@ class AuthenticatorViewModel @Inject constructor(
         return OtpCodeItem(
             account = this,
             code = code,
-            remainingMillis = if (type == OtpType.TOTP) Totp.remainingMillis(now, period) else 0L,
             periodMillis = period * 1000L,
         )
     }
@@ -171,3 +222,10 @@ class AuthenticatorViewModel @Inject constructor(
 
 /** 过滤辅助：给 `take` 语义化（漂移不超过阈值时丢弃）。 */
 private fun <T> T?.take(predicate: (T) -> Boolean): T? = this?.takeIf(predicate)
+
+/** 账户流的内部状态：与时间流 combine 前先区分加载 / 成功 / 失败。 */
+private sealed interface AccountsState {
+    data object Loading : AccountsState
+    data class Success(val accounts: List<OtpAccount>) : AccountsState
+    data object Failure : AccountsState
+}

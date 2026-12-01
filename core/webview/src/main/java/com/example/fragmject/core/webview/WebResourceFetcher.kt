@@ -1,6 +1,7 @@
 package com.example.fragmject.core.webview
 
 import android.util.Log
+import com.example.fragmject.core.domain.repository.CacheFillDownload
 import com.example.fragmject.core.domain.repository.DownloadRepository
 import com.example.fragmject.core.domain.repository.DownloadResource
 import com.example.fragmject.core.domain.session.CookieStore
@@ -32,11 +33,14 @@ import kotlinx.coroutines.withTimeoutOrNull
  * - 匿名条目：任何来源可命中；
  * - 带凭据条目（`.cred` 后缀）：**只允许同源命中**，由 [WebResourceCacheManager] 在命中路径上把关。
  *
+ * 注入的是 [CacheFillDownload] 限定端口：它背后的 client 不挂 CookieJar，
+ * 保证「匿名探测」请求里不会出现 OkHttp 自动补的会话 Cookie；带凭据分支显式传 `Cookie` 头。
+ *
  * 开关关闭时不会生成带凭据条目，并会清掉已有的（[purgeCredentialed]）。
  */
 @Singleton
 class WebResourceFetcher @Inject constructor(
-    private val downloader: DownloadRepository,
+    @CacheFillDownload private val downloader: DownloadRepository,
     private val cookieStore: CookieStore,
     private val settings: WebCacheSettings,
 ) {
@@ -62,8 +66,9 @@ class WebResourceFetcher @Inject constructor(
         val cookie = cookieStore.getCookie(url)?.takeIf { it.isNotBlank() }
         val known = hostDecisions[hostKey]
 
-        // 已判定该主机需要登录态，且 Cookie 仍在：直接带凭据
-        if (known == true && cookie != null) {
+        // 已判定该主机需要登录态、Cookie 仍在、且开关允许：直接带凭据。
+        // 必须检查开关：否则关闭后，之前判定为 true 的主机仍会继续生成 .cred 条目。
+        if (known == true && cookie != null && settings.credentialedCachingEnabled.value) {
             return download(cachePath, url, referer, requestHeaders, cookie = cookie, credentialed = true)
         }
 

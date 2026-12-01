@@ -33,6 +33,8 @@ import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
 import com.example.fragmject.core.ui.components.TitleBar
 import java.util.Locale
 import kotlin.math.roundToInt
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.user.impl.R
 
 /**
  * 漂浮宠物配置页：开关 + 透明度 / 大小 / 游动速度三个滑杆。
@@ -55,7 +57,7 @@ fun PetSettingScreen(
     Scaffold(
         topBar = {
             TitleBar(
-                title = "漂浮宠物",
+                title = stringResource(R.string.user_pet_entry),
                 onNavigateUp = onNavigateUp,
             )
         },
@@ -67,14 +69,14 @@ fun PetSettingScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             PetSwitchRow(
-                label = "显示宠物",
+                label = stringResource(R.string.user_pet_show),
                 checked = settings.enabled,
                 onCheckedChange = viewModel::setEnabled,
             )
             HorizontalDivider()
 
             PetSliderRow(
-                label = "透明度",
+                label = stringResource(R.string.user_pet_opacity),
                 value = settings.opacity,
                 valueRange = PetSettings.MIN_OPACITY..PetSettings.MAX_OPACITY,
                 display = "${(settings.opacity * 100).roundToInt()}%",
@@ -83,7 +85,7 @@ fun PetSettingScreen(
             HorizontalDivider()
 
             PetSliderRow(
-                label = "大小",
+                label = stringResource(R.string.user_pet_size),
                 value = settings.sizeScale,
                 valueRange = PetSettings.MIN_SIZE_SCALE..PetSettings.MAX_SIZE_SCALE,
                 display = formatScale(settings.sizeScale),
@@ -92,7 +94,7 @@ fun PetSettingScreen(
             HorizontalDivider()
 
             PetSliderRow(
-                label = "游动速度",
+                label = stringResource(R.string.user_pet_speed),
                 value = settings.speedScale,
                 valueRange = PetSettings.MIN_SPEED_SCALE..PetSettings.MAX_SPEED_SCALE,
                 display = formatScale(settings.speedScale),
@@ -100,8 +102,7 @@ fun PetSettingScreen(
             )
 
             Text(
-                text = "调整后松手即刻生效，屏幕上那只就是实时预览。宠物浮在所有页面之上，" +
-                    "只观察触摸、不拦截点击与滚动；关闭后连帧循环一起停止。",
+                text = stringResource(R.string.user_pet_note),
                 modifier = Modifier.padding(horizontal = 25.dp, vertical = 16.dp),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

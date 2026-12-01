@@ -53,15 +53,40 @@ tasks.matching { it.name == "check" }.configureEach {
 // ====== 单元测试覆盖率门槛（T-04）======
 // 口径与 build-logic 中 unitTestCoverageReport 的 classDirectories 过滤一致：
 // 只统计可在 JVM 单测执行的逻辑层，已排除 Compose UI 与 Hilt/注解处理器生成类。
-// 使用前需先执行 `./gradlew unitTestCoverageReport`（CI 中两条命令按序执行）。
+// 任务自带各模块报告依赖：直接执行 `./gradlew verifyUnitTestCoverage` 即可。
 //
-// 定标规则（2026-10-27 重校）：门槛 = 实测值 - 约 2pt 缓冲，**涨上去就抬**。
-// 旧值（feature 50 / data-repository 55 / domain 80）是按"先能跑起来"拍的，
-// 与实测水平（74.2% / 84.6%）脱节 19pt / 4.6pt，等于只保护了已经很好的模块。
+// 定标规则（2026-12-01 重校）：门槛 = 实测值 - 约 2pt 缓冲，**涨上去就抬**。
+// 本次实测：feature 汇总 71.9、data-repository 76.9、domain 83.7、network 31.0、
+// database 1.4、webview 13.4。data-repository 与 feature 汇总原先分别停在 65 / 50，
+// 与实测脱节 12pt / 22pt，已抬到 74 / 70；feature 还从「仅汇总」改为「每模块下限 + 汇总」，
+// 单个模块接近 0 不再能被其他模块拉高。
 // 每次重校把实测值记在门槛旁，避免下一次评审再问"为什么是这个数"。
+//
+// 不挂到 check：覆盖率报告需要跑全模块单测 + JaCoCo，挂上去会让本地每次 build 都付出
+// 这份成本。本任务自带报告依赖，`./gradlew verifyUnitTestCoverage` 一条命令即可完成；
+// CI 显式执行它，门禁不会漏。
 tasks.register("verifyUnitTestCoverage") {
     group = "verification"
-    description = "校验单元测试行覆盖率门槛（逻辑层口径）；需先执行 unitTestCoverageReport"
+    description = "校验单元测试行覆盖率门槛（逻辑层口径）；任务自带各模块报告依赖"
+
+    // 自带报告依赖：本地/CI 只跑这一条命令即可完成「生成 + 校验」，
+    // 不再依赖调用方先执行 unitTestCoverageReport。
+    dependsOn(
+        ":core:data-repository:unitTestCoverageReport",
+        ":core:domain:unitTestCoverageReport",
+        ":core:network:unitTestCoverageReport",
+        ":core:database:unitTestCoverageReport",
+        ":core:webview:unitTestCoverageReport",
+        ":feature:article:impl:unitTestCoverageReport",
+        ":feature:auth:impl:unitTestCoverageReport",
+        ":feature:authenticator:impl:unitTestCoverageReport",
+        ":feature:collection:impl:unitTestCoverageReport",
+        ":feature:demo:impl:unitTestCoverageReport",
+        ":feature:home:impl:unitTestCoverageReport",
+        ":feature:picture:impl:unitTestCoverageReport",
+        ":feature:search:impl:unitTestCoverageReport",
+        ":feature:user:impl:unitTestCoverageReport",
+    )
 
     // 在配置期取值并让 doLast 闭包捕获局部变量：脚本对象在任务执行时已不可用。
     val coverageRoot = rootDir
@@ -121,24 +146,61 @@ tasks.register("verifyUnitTestCoverage") {
                     missingFeatureReports.joinToString("\n") { "  - ${it.relativeTo(coverageRoot).path}" },
             )
         }
+        // 每模块下限 = 2026-12-01 实测 - 约 2pt。新增 feature 必须在此登记，
+        // 否则下面的一致性检查会失败，避免新模块悄悄绕过门槛。
+        val featureGates = linkedMapOf(
+            "article" to 50.0,
+            "auth" to 98.0,
+            "authenticator" to 70.0,
+            "collection" to 98.0,
+            "demo" to 78.0,
+            "home" to 82.0,
+            "picture" to 42.0,
+            "search" to 94.0,
+            "user" to 90.0,
+        )
+        val unregistered = featureImpls
+            .map { it.parentFile.name }
+            .filter { it !in featureGates }
+        if (unregistered.isNotEmpty()) {
+            throw GradleException(
+                "以下 feature 未登记覆盖率门槛（请在 featureGates 中补）：\n" +
+                    unregistered.joinToString("\n") { "  - $it" },
+            )
+        }
+        featureGates.forEach { (name, gate) ->
+            val ratio = lineRatio(File(coverageRoot, "feature/$name/impl"))
+                ?: throw GradleException("缺少 feature:$name:impl 覆盖率报告")
+            check("feature:$name:impl", ratio.first, ratio.second, gate)
+        }
+
         val featureCovered = featureImpls.sumOf { lineRatio(it)!!.first }
         val featureMissed = featureImpls.sumOf { lineRatio(it)!!.second }
-        check("feature 逻辑层", featureCovered, featureMissed, gate = 50.0)
+        check("feature 逻辑层（汇总）", featureCovered, featureMissed, gate = 70.0)
 
         lineRatio(File(coverageRoot, "core/data-repository"))
-            ?.let { check("core:data-repository", it.first, it.second, gate = 65.0) }
+            ?.let { check("core:data-repository", it.first, it.second, gate = 74.0) }
             ?: throw GradleException("缺少 core:data-repository 覆盖率报告")
 
         lineRatio(File(coverageRoot, "core/domain"))
             ?.let { check("core:domain", it.first, it.second, gate = 82.0) }
             ?: throw GradleException("缺少 core:domain 覆盖率报告")
 
-        // core:network 是协议与 HTTP 适配层，此前完全不在门槛覆盖范围内（实测 30.3%）。
-        // 不设高门槛的原因：Retrofit 接口与拦截器的大部分分支需要真实服务端才能覆盖，
-        // 强行抬高只会逼出"为覆盖率而测"的空测试。先纳入 28% 锁住现状、禁止倒退，
-        // 后续补 interceptors / CookieJar 的 fake 驱动测试后再抬。
+        // core:network 是协议与 HTTP 适配层，Retrofit 接口与拦截器的大部分分支需要真实服务端；
+        // 2026-12-01 实测 31.0%，门槛锁 29% 防倒退，补 fake 驱动测试后再抬。
         lineRatio(File(coverageRoot, "core/network"))
-            ?.let { check("core:network", it.first, it.second, gate = 28.0) }
+            ?.let { check("core:network", it.first, it.second, gate = 29.0) }
             ?: throw GradleException("缺少 core:network 覆盖率报告")
+
+        // core:database / core:webview 的主体依赖 Room / WebView，JVM 覆盖率天然低
+        // （2026-12-01 实测 1.4% / 13.4%）。先按现状锁值，禁止继续倒退；
+        // 补 JVM 可测部分（加密、KV、缓存策略等）后再抬。
+        lineRatio(File(coverageRoot, "core/database"))
+            ?.let { check("core:database", it.first, it.second, gate = 1.0) }
+            ?: throw GradleException("缺少 core:database 覆盖率报告")
+
+        lineRatio(File(coverageRoot, "core/webview"))
+            ?.let { check("core:webview", it.first, it.second, gate = 11.0) }
+            ?: throw GradleException("缺少 core:webview 覆盖率报告")
     }
 }

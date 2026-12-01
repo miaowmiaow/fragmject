@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.fragmject.core.designsystem.AppColors
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.picture.impl.R
 
 /** 预览页底部操作：编辑入口 +（选图流程下的）选择框。 */
 @Composable
@@ -45,11 +47,11 @@ internal fun PreviewBottomActions(
             TextButton(onClick = onEdit) {
                 Icon(
                     Icons.Filled.Edit,
-                    contentDescription = "编辑",
+                    contentDescription = stringResource(R.string.picture_edit),
                     tint = AppColors.editorOnBackground
                 )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("编辑", color = AppColors.editorOnBackground, fontSize = 14.sp)
+                Text(stringResource(R.string.picture_edit), color = AppColors.editorOnBackground, fontSize = 14.sp)
             }
         }
 

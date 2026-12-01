@@ -15,6 +15,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import com.example.fragmject.core.ui.components.StandardDialog
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.article.impl.R
 
 @Composable
 fun rememberWebMediaController(): WebMediaController =
@@ -32,6 +34,10 @@ fun WebMediaDialogs(
     onSaveImage: (extra: String?, onResult: (Boolean) -> Unit) -> Unit,
 ) {
     val context = LocalContext.current
+    // 在组合期解析，避免在事件回调里用 LocalContext 读资源（配置变化时可能拿到旧值）
+    val saveSuccessText = stringResource(R.string.article_save_image_success)
+    val saveFailedText = stringResource(R.string.article_save_image_failure)
+    val permissionDeniedText = stringResource(R.string.article_save_image_permission_denied)
     // 等待存储权限授权的图片 URI（仅 API ≤28 会用到）
     var pendingExtra by remember { mutableStateOf<String?>(null) }
 
@@ -39,7 +45,7 @@ fun WebMediaDialogs(
         onSaveImage(extra) { success ->
             Toast.makeText(
                 context,
-                if (success) "保存图片成功" else "保存图片失败",
+                if (success) saveSuccessText else saveFailedText,
                 Toast.LENGTH_SHORT
             ).show()
             controller.dismissImageDialog()
@@ -54,7 +60,11 @@ fun WebMediaDialogs(
         if (granted && extra != null) {
             save(extra)
         } else {
-            Toast.makeText(context, "保存失败：未授予存储权限", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                context,
+                permissionDeniedText,
+                Toast.LENGTH_SHORT,
+            ).show()
             controller.dismissImageDialog()
         }
     }
@@ -62,8 +72,8 @@ fun WebMediaDialogs(
     // 图片保存确认
     StandardDialog(
         show = controller.showImageDialog,
-        title = "提示",
-        text = "你希望保存该图片吗？",
+        title = stringResource(R.string.article_dialog_hint),
+        text = stringResource(R.string.article_save_image_confirm),
         onConfirm = {
             val extra = controller.imageExtra
             if (extra != null) {

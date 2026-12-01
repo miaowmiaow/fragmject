@@ -4,10 +4,14 @@ import com.example.fragmject.core.domain.auth.AuthGateway
 import com.example.fragmject.core.domain.result.AuthExchange
 import com.example.fragmject.core.domain.usecase.AuthSessionCoordinator
 import com.example.fragmject.core.domain.usecase.LoginUseCase
+import com.example.fragmject.core.model.User
 import com.example.fragmject.core.testing.FakeAuthGateway
 import com.example.fragmject.core.testing.FakeCookieStore
 import com.example.fragmject.core.testing.FakeUserRepository
 import com.example.fragmject.core.testing.MainDispatcherRule
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -66,6 +70,30 @@ class LoginViewModelTest {
         viewModel.login("user", "wrong")
 
         assertEquals(LoginUiState.Error("密码错误"), viewModel.uiState.value)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `duplicate login while loading - only one request`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val gateway = FakeAuthGateway().apply {
+            loginHandler = {
+                gate.await()
+                AuthExchange.Success(User(id = 1, username = "alice"), "登录成功")
+            }
+        }
+        val viewModel = LoginViewModel(loginUseCase(gateway))
+
+        viewModel.login("user", "pass")
+        assertEquals(LoginUiState.Loading, viewModel.uiState.value)
+
+        // 第二次提交必须被 in-flight 守卫丢弃
+        viewModel.login("user", "pass")
+        assertEquals(1, gateway.loginCallCount)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(LoginUiState.Success("登录成功"), viewModel.uiState.value)
     }
 
     @Test

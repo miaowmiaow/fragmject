@@ -3,10 +3,12 @@ package com.example.fragmject.feature.article.ui.web
 import com.example.fragmject.core.domain.repository.HistoryRepository
 import com.example.fragmject.core.domain.repository.MediaRepository
 import com.example.fragmject.core.domain.result.MediaSaveResult
+import com.example.fragmject.core.domain.system.WebLinkOpenSettings
 import com.example.fragmject.core.model.History
 import com.example.fragmject.core.testing.MainDispatcherRule
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -32,7 +34,7 @@ class WebViewModelTest {
         val historyRepo = FakeHistoryRepository(
             bookmarks = listOf(History(id = 1, key = "bookmark", value = "标题", url = "https://a.com")),
         )
-        val viewModel = WebViewModel(historyRepo, FakeMediaRepository())
+        val viewModel = WebViewModel(historyRepo, FakeMediaRepository(), FakeWebLinkOpenSettings())
 
         viewModel.init("https://a.com")
 
@@ -44,7 +46,7 @@ class WebViewModelTest {
         val historyRepo = FakeHistoryRepository(
             bookmarks = listOf(History(id = 1, key = "bookmark", value = "标题", url = "https://a.com")),
         )
-        val viewModel = WebViewModel(historyRepo, FakeMediaRepository())
+        val viewModel = WebViewModel(historyRepo, FakeMediaRepository(), FakeWebLinkOpenSettings())
 
         viewModel.init("https://b.com")
 
@@ -54,7 +56,7 @@ class WebViewModelTest {
     @Test
     fun `toggle bookmark - creates bookmark when absent`() = runTest {
         val historyRepo = FakeHistoryRepository()
-        val viewModel = WebViewModel(historyRepo, FakeMediaRepository())
+        val viewModel = WebViewModel(historyRepo, FakeMediaRepository(), FakeWebLinkOpenSettings())
         viewModel.init("https://a.com")
 
         viewModel.toggleBookmark("标题", "https://a.com")
@@ -67,7 +69,7 @@ class WebViewModelTest {
     fun `toggle bookmark - deletes bookmark when present`() = runTest {
         val existing = History(id = 1, key = "bookmark", value = "标题", url = "https://a.com")
         val historyRepo = FakeHistoryRepository(bookmarks = listOf(existing))
-        val viewModel = WebViewModel(historyRepo, FakeMediaRepository())
+        val viewModel = WebViewModel(historyRepo, FakeMediaRepository(), FakeWebLinkOpenSettings())
         viewModel.init("https://a.com")
 
         viewModel.toggleBookmark("标题", "https://a.com")
@@ -79,7 +81,7 @@ class WebViewModelTest {
     @Test
     fun `record browse visit - delegates to history repository`() = runTest {
         val historyRepo = FakeHistoryRepository()
-        val viewModel = WebViewModel(historyRepo, FakeMediaRepository())
+        val viewModel = WebViewModel(historyRepo, FakeMediaRepository(), FakeWebLinkOpenSettings())
 
         viewModel.recordBrowseVisit("标题", "https://a.com")
 
@@ -89,7 +91,7 @@ class WebViewModelTest {
     @Test
     fun `save image with null extra - reports false without touching repository`() = runTest {
         val mediaRepo = FakeMediaRepository()
-        val viewModel = WebViewModel(FakeHistoryRepository(), mediaRepo)
+        val viewModel = WebViewModel(FakeHistoryRepository(), mediaRepo, FakeWebLinkOpenSettings())
         var result: Boolean? = null
 
         viewModel.saveImage(null) { result = it }
@@ -102,7 +104,7 @@ class WebViewModelTest {
     @Test
     fun `save image with http url - goes through url save`() = runTest {
         val mediaRepo = FakeMediaRepository()
-        val viewModel = WebViewModel(FakeHistoryRepository(), mediaRepo)
+        val viewModel = WebViewModel(FakeHistoryRepository(), mediaRepo, FakeWebLinkOpenSettings())
         var result: Boolean? = null
 
         viewModel.saveImage("https://img.example.com/a.png") { result = it }
@@ -115,7 +117,7 @@ class WebViewModelTest {
     @Test
     fun `save image with base64 - goes through base64 save`() = runTest {
         val mediaRepo = FakeMediaRepository()
-        val viewModel = WebViewModel(FakeHistoryRepository(), mediaRepo)
+        val viewModel = WebViewModel(FakeHistoryRepository(), mediaRepo, FakeWebLinkOpenSettings())
         var result: Boolean? = null
         val base64 = "iVBORw0KGgoAAAANSUhEUg=="
 
@@ -186,4 +188,13 @@ private class FakeMediaRepository : MediaRepository {
     override suspend fun finishImageUri(uri: String): Boolean = true
 
     override suspend fun deleteImageUri(uri: String): Boolean = true
+}
+
+private class FakeWebLinkOpenSettings : WebLinkOpenSettings {
+    private val state = MutableStateFlow(true)
+    override val openInNewPage: StateFlow<Boolean> = state
+
+    override fun setOpenInNewPage(value: Boolean) {
+        state.value = value
+    }
 }

@@ -164,8 +164,6 @@ constexpr auto kRodataSection = XorString(".rodata");
 
 // Frida 线程名
 constexpr auto kGumJsLoop = XorString("gum-js-loop");
-constexpr auto kGmain = XorString("gmain");
-constexpr auto kGdbus = XorString("gdbus");
 constexpr auto kPoolFrida = XorString("pool-frida");
 constexpr auto kLinjector = XorString("linjector");
 
@@ -217,7 +215,9 @@ constexpr auto kNameKillSelf = XorString("killSelf");
 constexpr auto kNameHardenProcess = XorString("hardenProcess");
 constexpr auto kNameCountPltHooks = XorString("countPltHooks");
 constexpr auto kNameVerifyApkSignature = XorString("verifyApkSignature");
+constexpr auto kNameHasExpectedSignaturePin = XorString("hasExpectedSignaturePin");
 constexpr auto kSigInt = XorString("()I");
+constexpr auto kSigBoolean = XorString("()Z");
 constexpr auto kSigVoid = XorString("()V");
 constexpr auto kSigStringInt = XorString("(Ljava/lang/String;)I");
 

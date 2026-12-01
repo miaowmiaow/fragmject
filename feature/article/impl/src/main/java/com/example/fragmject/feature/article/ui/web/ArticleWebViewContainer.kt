@@ -27,6 +27,8 @@ fun ArticleWebViewContainer(
     onReceivedTitle: (String?) -> Unit = {},
     onCustomView: (View?) -> Unit = {},
     shouldOverrideUrl: (String) -> Unit = {},
+    interceptUserNavigation: Boolean = true,
+    onUrlChanged: (String) -> Unit = {},
     onLongPressImage: (String?) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -37,6 +39,8 @@ fun ArticleWebViewContainer(
         onTitle = onReceivedTitle,
         onCustomView = onCustomView,
         shouldOverrideUrl = shouldOverrideUrl,
+        interceptUserNavigation = interceptUserNavigation,
+        onUrlChanged = onUrlChanged,
         scriptsProvider = {
             if (injectState) {
                 listOf(JsInjectCache.vConsoleJs(context))

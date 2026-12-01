@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -29,8 +30,12 @@ class AuthenticatorTransferViewModelTest {
         val repo = FakeOtpRepository(listOf(account(1), account(2)))
         val viewModel = AuthenticatorTransferViewModel(repo)
 
+        // UI 订阅前：accounts 可能已被 Eagerly 收集，但 uiState 仍是未初始化的初值
+        assertFalse(viewModel.uiState.value.initialized)
+
         val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 
+        assertTrue("首帧到达后必须标记 initialized", viewModel.uiState.value.initialized)
         assertEquals(2, viewModel.uiState.value.accounts.size)
         assertTrue(viewModel.uiState.value.selectedIds.isEmpty())
         assertEquals(AuthenticatorExportMode.SINGLE, viewModel.uiState.value.mode)
@@ -64,6 +69,30 @@ class AuthenticatorTransferViewModelTest {
         viewModel.selectAll()
         assertTrue(viewModel.uiState.value.selectedIds.isEmpty())
 
+        job.cancel()
+    }
+
+    @Test
+    fun `rapid toggles before subscription keep every selection`() = runTest {
+        val viewModel = AuthenticatorTransferViewModel(FakeOtpRepository(listOf(account(1), account(2))))
+
+        // UI 尚未订阅时 uiState.value 仍是初值；旧实现用它算下一次集合，第二次会覆盖第一次。
+        viewModel.toggle(1)
+        viewModel.toggle(2)
+
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        assertEquals(setOf(1L, 2L), viewModel.uiState.value.selectedIds)
+        job.cancel()
+    }
+
+    @Test
+    fun `select all before subscription uses repository accounts`() = runTest {
+        val viewModel = AuthenticatorTransferViewModel(FakeOtpRepository(listOf(account(1), account(2))))
+
+        viewModel.selectAll()
+
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
+        assertEquals(setOf(1L, 2L), viewModel.uiState.value.selectedIds)
         job.cancel()
     }
 

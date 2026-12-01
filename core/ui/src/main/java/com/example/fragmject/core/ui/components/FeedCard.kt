@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -193,7 +194,7 @@ private fun FeedCardBody(
             // 因此点封面走 onCoverClick、点卡片其余区域仍走 onItemClick。
             AsyncImage(
                 model = data.coverUrl,
-                contentDescription = "封面",
+                contentDescription = stringResource(R.string.common_cover),
                 modifier = Modifier
                     .width(AppSpacing.thumbnailWidth)
                     .padding(start = AppSpacing.cardItemGap)

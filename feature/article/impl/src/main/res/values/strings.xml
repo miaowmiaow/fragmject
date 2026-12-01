@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="article_dialog_hint">提示</string>
+    <string name="article_save_image_confirm">你希望保存该图片吗？</string>
+    <string name="article_save_image_permission_denied">保存失败：未授予存储权限</string>
+    <string name="article_save_image_success">保存图片成功</string>
+    <string name="article_save_image_failure">保存图片失败</string>
+</resources>

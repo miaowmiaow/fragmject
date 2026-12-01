@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_welcome">Welcome</string>
+    <string name="auth_wanandroid">玩Android</string>
+    <string name="auth_login">登录</string>
+    <string name="auth_go_register">去注册</string>
+    <string name="auth_username_hint">请输入用户名</string>
+    <string name="auth_password_hint">请输入用户密码</string>
+    <string name="auth_create">Create</string>
+    <string name="auth_account">Account</string>
+    <string name="auth_register">注册</string>
+    <string name="auth_go_login">去登录</string>
+    <string name="auth_password_confirm_hint">请再次输入密码</string>
+</resources>

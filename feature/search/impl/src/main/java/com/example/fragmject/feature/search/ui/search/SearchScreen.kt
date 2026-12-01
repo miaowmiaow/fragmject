@@ -40,8 +40,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,19 +72,19 @@ import com.example.fragmject.core.model.History
 import com.example.fragmject.core.model.HotKey
 import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
+import com.example.fragmject.core.ui.components.ArticlePagingList
 import com.example.fragmject.core.ui.components.ClearTextField
 import com.example.fragmject.core.ui.components.CollectInteraction
 import com.example.fragmject.core.ui.components.ContentPhase
 import com.example.fragmject.core.ui.components.ContentStateBox
-import com.example.fragmject.core.ui.components.FeedCard
-import com.example.fragmject.core.ui.components.PagingSwipeRefreshBox
 import com.example.fragmject.core.ui.components.SkeletonRows
 import com.example.fragmject.core.ui.components.contentPhase
 import com.example.fragmject.core.ui.components.rememberCollectInteraction
-import com.example.fragmject.core.ui.mapper.rememberArticleFeedData
 import com.example.fragmject.feature.search.impl.R
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.compose.ui.res.stringResource
 
 /** 顶部搜索框的交互回调。 */
 @Stable
@@ -116,20 +118,21 @@ fun SearchScreen(
     val hotKeyPhase = hotKeyPhase(isHotKeyLoading, hotKeyError, hotKeyResult)
     val pagingItems = searchViewModel.pagingFlow.collectAsLazyPagingItems()
     val collectInteraction = rememberCollectInteraction(searchViewModel.collectState)
-    // 搜索词由 TextFieldState 持有（rememberTextFieldState 内部可存取，旋转 / 进程重建后恢复）；
-    // searchText 只是它的只读快照，供 BackHandler / 联动副作用按值判断。
+    // 搜索词由 TextFieldState 持有（rememberTextFieldState 内部可存取，旋转 / 进程重建后恢复）。
+    // 不在组合期读取 searchState.text：每敲一个字都会让整个 SearchScreen 重组。
+    // BackHandler 只需要「有/无内容」这一位派生状态，内容变化交给 snapshotFlow。
     val searchState = rememberTextFieldState(initialText = key)
-    val searchText = searchState.text.toString()
+    val hasSearchText by remember { derivedStateOf { searchState.text.isNotBlank() } }
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    BackHandler(searchText.isNotBlank()) {
+    BackHandler(hasSearchText) {
         searchState.clearText()
         searchViewModel.exitSearchResults()
     }
     SearchTextEffects(
         key = key,
-        searchText = searchText,
+        searchState = searchState,
         onInitialKey = { initialKey ->
             searchState.setTextAndPlaceCursorAtEnd(initialKey)
             searchViewModel.submitSearch(initialKey)
@@ -251,7 +254,7 @@ private fun SearchTopBar(
             )
         )
         Text(
-            text = "取消",
+            text = stringResource(R.string.search_cancel),
             modifier = Modifier
                 .clickable { actions.onCancel() }
                 .padding(horizontal = 15.dp),
@@ -296,7 +299,7 @@ private fun HotKeySection(
     onClick: (String) -> Unit,
 ) {
     Text(
-        text = "大家都在搜",
+        text = stringResource(R.string.search_hot),
         modifier = Modifier.padding(15.dp),
         fontSize = 16.sp,
     )
@@ -334,7 +337,7 @@ private fun SearchHistorySection(
     onDelete: (History) -> Unit,
 ) {
     Text(
-        text = "历史搜索",
+        text = stringResource(R.string.search_history),
         modifier = Modifier.padding(15.dp),
         fontSize = 16.sp,
     )
@@ -388,23 +391,18 @@ private fun SearchResults(
         minShowMillis = NAV_TRANSITION_DURATION_MS,
         onRetry = { pagingItems.retry() },
     ) {
-        PagingSwipeRefreshBox(
+        ArticlePagingList(
             pagingItems = pagingItems,
+            collectInteraction = collectInteraction,
+            onArticleClick = articleNavigator::openArticle,
+            onUserClick = userNavigator::openUserProfile,
+            onFooterClick = homeNavigator::openSystemTree,
+            onCoverClick = { url -> pictureNavigator.openPicturePreview(listOf(url)) },
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            key = { it.id },
-        ) { item ->
-            FeedCard(
-                data = rememberArticleFeedData(item, collectInteraction.overrides),
-                onItemClick = { articleNavigator.openArticle(it) },
-                onUserClick = { userNavigator.openUserProfile(it) },
-                onFooterClick = { homeNavigator.openSystemTree(it) },
-                onToggleClick = collectInteraction.onToggleClick,
-                onCoverClick = { url -> pictureNavigator.openPicturePreview(listOf(url)) },
-                modifier = Modifier.padding(start = 10.dp, end = 10.dp),
-            )
-        }
+            itemModifier = Modifier.padding(start = 10.dp, end = 10.dp),
+        )
     }
 }
 
@@ -412,7 +410,7 @@ private fun SearchResults(
 @Composable
 private fun SearchTextEffects(
     key: String,
-    searchText: String,
+    searchState: TextFieldState,
     onInitialKey: (String) -> Unit,
     focusRequester: FocusRequester,
     keyboardController: SoftwareKeyboardController?,
@@ -421,13 +419,18 @@ private fun SearchTextEffects(
     LaunchedEffect(key) {
         if (key.isNotBlank()) currentOnInitialKey(key)
     }
-    LaunchedEffect(searchText) {
-        if (searchText.isNotBlank()) return@LaunchedEffect
-        delay(350.milliseconds)
-        if (searchText.isBlank()) {
-            focusRequester.requestFocus()
-            keyboardController?.show()
-        }
+    // 用 snapshotFlow 在组合之外观察输入：文字变化只影响这个协程，
+    // 不会把 SearchScreen 的整体组合标记为脏。
+    LaunchedEffect(searchState) {
+        snapshotFlow { searchState.text.toString() }
+            .collectLatest { text ->
+                if (text.isNotBlank()) return@collectLatest
+                delay(350.milliseconds)
+                if (searchState.text.isBlank()) {
+                    focusRequester.requestFocus()
+                    keyboardController?.show()
+                }
+            }
     }
 }
 

@@ -1,15 +1,34 @@
 package com.example.fragmject.feature.authenticator.ui.export
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.example.fragmject.core.webview.WebViewContainer
 import com.example.fragmject.core.webview.rememberWebViewControl
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.time.Duration.Companion.milliseconds
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.authenticator.impl.R
 
 private const val QR_PAGE_URL = "file:///android_asset/html/authenticator_qrcode.html"
 
@@ -50,8 +69,11 @@ fun QrCodeScreen(
 ) {
     val control = rememberWebViewControl()
     val payload = remember(items) { encodePayload(items) }
+    var renderFailed by remember { mutableStateOf(false) }
+    var retryToken by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(payload) {
+    LaunchedEffect(payload, retryToken) {
+        renderFailed = false
         control.reload()
         if (items.isEmpty()) return@LaunchedEffect
         // 兜底：renderQr 返回是否渲染成功，轮询到成功为止，避免注入早于页面就绪而被丢弃
@@ -64,14 +86,39 @@ fun QrCodeScreen(
             delay(RENDER_CONFIRM_DELAY.milliseconds)
             if (rendered) return@LaunchedEffect
         }
+        // 轮询耗尽：页面始终没有确认渲染成功，不能静默留白
+        renderFailed = true
     }
 
-    WebViewContainer(
-        modifier = modifier,
-        url = QR_PAGE_URL,
-        control = control,
-        scriptsProvider = { listOf("renderQr($payload)") },
-    )
+    Box(modifier = modifier) {
+        WebViewContainer(
+            modifier = Modifier.fillMaxSize(),
+            url = QR_PAGE_URL,
+            control = control,
+            scriptsProvider = { listOf("renderQr($payload)") },
+        )
+        if (renderFailed) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(stringResource(R.string.authenticator_qr_failed), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = { retryToken++ },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.primaryContainer,
+                    ),
+                ) {
+                    Text(stringResource(R.string.authenticator_retry))
+                }
+            }
+        }
+    }
 }
 
 /**

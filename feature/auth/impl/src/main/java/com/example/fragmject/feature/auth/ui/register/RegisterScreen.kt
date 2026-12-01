@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
@@ -24,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,6 +40,7 @@ import com.example.fragmject.core.ui.components.WhiteSecureTextField
 import com.example.fragmject.core.ui.components.WhiteTextField
 import com.example.fragmject.feature.auth.components.AccountForm
 import com.example.fragmject.feature.auth.components.AccountFormTexts
+import com.example.fragmject.feature.auth.impl.R
 
 @Composable
 fun RegisterScreen(
@@ -91,10 +92,10 @@ fun RegisterScreen(
         content = { innerPadding ->
             AccountForm(
                 texts = AccountFormTexts(
-                    title = "Create",
-                    subtitle = "Account",
-                    buttonText = "注册",
-                    bottomLinkText = "去登录",
+                    title = stringResource(R.string.auth_create),
+                    subtitle = stringResource(R.string.auth_account),
+                    buttonText = stringResource(R.string.auth_register),
+                    bottomLinkText = stringResource(R.string.auth_go_login),
                     isLoading = isLoading,
                 ),
                 onBack = onNavigateUp,
@@ -138,7 +139,7 @@ private fun RegisterFields(
             .wrapContentHeight()
             .padding(horizontal = 20.dp),
         textStyle = TextStyle.Default.copy(fontSize = 14.sp, lineHeight = 1.4.em),
-        placeholder = { Text("请输入用户名") },
+        placeholder = { Text(stringResource(R.string.auth_username_hint)) },
         keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Next),
     )
     Spacer(Modifier.height(15.dp))
@@ -149,7 +150,7 @@ private fun RegisterFields(
             .wrapContentHeight()
             .padding(horizontal = 20.dp),
         textStyle = TextStyle.Default.copy(fontSize = 14.sp, lineHeight = 1.4.em),
-        placeholder = { Text("请输入用户密码") },
+        placeholder = { Text(stringResource(R.string.auth_password_hint)) },
         keyboardOptions = KeyboardOptions.Default.copy(
             keyboardType = KeyboardType.Password,
             imeAction = ImeAction.Next
@@ -163,12 +164,12 @@ private fun RegisterFields(
             .wrapContentHeight()
             .padding(horizontal = 20.dp),
         textStyle = TextStyle.Default.copy(fontSize = 14.sp, lineHeight = 1.4.em),
-        placeholder = { Text("请再次输入密码") },
+        placeholder = { Text(stringResource(R.string.auth_password_confirm_hint)) },
         keyboardOptions = KeyboardOptions.Default.copy(
             keyboardType = KeyboardType.Password,
             imeAction = ImeAction.Go
         ),
-        onKeyboardAction = KeyboardActionHandler { onSubmit() },
+        onKeyboardAction = { onSubmit() },
     )
 }
 

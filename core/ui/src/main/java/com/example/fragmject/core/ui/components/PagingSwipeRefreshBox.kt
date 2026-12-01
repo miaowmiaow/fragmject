@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -155,11 +156,12 @@ private fun AppendStateFooter(
     onRetry: () -> Unit,
 ) {
     when (appendState) {
-        is LoadState.Loading -> FooterText("正在加载中...")
-        is LoadState.Error -> FooterText("加载失败，点击重试", onClick = onRetry)
+        is LoadState.Loading -> FooterText(stringResource(R.string.common_loading_more))
+        is LoadState.Error ->
+            FooterText(stringResource(R.string.common_load_failed_retry), onClick = onRetry)
         is LoadState.NotLoading ->
             if (appendState.endOfPaginationReached) {
-                FooterText("没有更多了！")
+                FooterText(stringResource(R.string.common_no_more))
             }
     }
 }

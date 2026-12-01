@@ -142,7 +142,6 @@ public final class com.example.security.SecurityGuard {
   public static final java.lang.String TAG;
   public static final void install(android.content.Context, com.example.security.SecurityConfig);
   public static void install$default(android.content.Context, com.example.security.SecurityConfig, int, java.lang.Object);
-  public static final void uninstall();
   public static final boolean isBlocked();
   public static final java.lang.String blockingMessage();
   public static final java.util.List<java.lang.String> securityEvents();

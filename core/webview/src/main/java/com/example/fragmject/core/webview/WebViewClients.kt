@@ -27,6 +27,10 @@ internal class WebViewCallbacks(
     var scriptsProvider: () -> List<String> = { emptyList() },
     var onLongPressImage: ((String?) -> Unit)? = null,
     var onReceivedError: (errorCode: Int, description: String, failingUrl: String?) -> Unit = { _, _, _ -> },
+    /** true：业务层拦截用户链接并自行处理；false：交给 WebView 原地加载。 */
+    var interceptUserNavigation: Boolean = true,
+    var onUrlChanged: (String) -> Unit = {},
+    var onCanGoBackChanged: (Boolean) -> Unit = {},
 )
 
 internal class PooledWebChromeClient(
@@ -116,6 +120,7 @@ internal class PooledWebViewClient(
             !request.isRedirect &&
             URLUtil.isNetworkUrl(requestUrl)
         if (isUserNavigation && requestUrl != callbacks.url) {
+            if (!callbacks.interceptUserNavigation) return false
             callbacks.shouldOverrideUrl(requestUrl)
             return true
         }
@@ -139,6 +144,13 @@ internal class PooledWebViewClient(
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
         super.onPageStarted(view, url, favicon)
         onReset()
+        callbacks.onUrlChanged(url ?: view.url.orEmpty())
+    }
+
+    override fun onPageFinished(view: WebView, url: String?) {
+        super.onPageFinished(view, url)
+        callbacks.onCanGoBackChanged(view.canGoBack())
+        callbacks.onUrlChanged(url ?: view.url.orEmpty())
     }
 
     override fun onReceivedError(

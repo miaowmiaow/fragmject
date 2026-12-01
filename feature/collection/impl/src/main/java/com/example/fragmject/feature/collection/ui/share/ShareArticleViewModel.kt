@@ -3,6 +3,8 @@ package com.example.fragmject.feature.collection.ui.share
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.ViewModel
 import com.example.fragmject.core.domain.repository.MyRepository
+import com.example.fragmject.core.ui.text.UiText
+import com.example.fragmject.feature.collection.impl.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,7 +16,7 @@ import javax.inject.Inject
 data class ShareArticleUiState(
     val isLoading: Boolean = false,
     val success: Boolean = false,
-    val message: String = "",
+    val message: UiText? = null,
     val title: String = "",
     val link: String = "",
 )
@@ -29,7 +31,7 @@ class ShareArticleViewModel @Inject constructor(
     val uiState: StateFlow<ShareArticleUiState> = _uiState.asStateFlow()
 
     fun resetMessage() {
-        _uiState.update { it.copy(message = "") }
+        _uiState.update { it.copy(message = null) }
     }
 
     fun updateTitle(title: String) {
@@ -47,11 +49,11 @@ class ShareArticleViewModel @Inject constructor(
     fun submit() {
         val current = _uiState.value
         if (current.title.isBlank()) {
-            _uiState.update { it.copy(message = "文章标题不能为空") }
+            _uiState.update { it.copy(message = UiText.Res(R.string.collection_share_title_required)) }
             return
         }
         if (current.link.isBlank()) {
-            _uiState.update { it.copy(message = "文章链接不能为空") }
+            _uiState.update { it.copy(message = UiText.Res(R.string.collection_share_link_required)) }
             return
         }
         _uiState.update { it.copy(isLoading = true) }
@@ -63,10 +65,23 @@ class ShareArticleViewModel @Inject constructor(
                     it.copy(
                         isLoading = false,
                         success = true,
-                        message = response.message.ifBlank { "分享成功" },
+                        message = if (response.message.isBlank()) {
+                            UiText.Res(R.string.collection_share_success)
+                        } else {
+                            UiText.Raw(response.message)
+                        },
                     )
                 } else {
-                    it.copy(isLoading = false, success = false, message = response.message)
+                    // 失败分支同样要兜底文案：空消息会让 UI Snackbar 显示空白
+                    it.copy(
+                        isLoading = false,
+                        success = false,
+                        message = if (response.message.isBlank()) {
+                            UiText.Res(R.string.collection_share_failed_default)
+                        } else {
+                            UiText.Raw(response.message)
+                        },
+                    )
                 }
             }
         }

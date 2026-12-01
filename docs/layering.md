@@ -72,6 +72,8 @@
 | `:app` → `feature:*:impl` / `core:*` | 白名单内允许（`APP_ALLOWED_DEPENDENCIES`） | Gradle R-聚合 |
 | `:app` → `core:android-platform` | ❌ 禁止（平台能力须经 domain 端口） | 白名单未声明 |
 | `:app` → `core:pet` | ✅ 允许（**登记例外**：全局装饰层「漂浮宠物」只有组合根能挂，feature 之间又禁止互相依赖） | `APP_ALLOWED_DEPENDENCIES` |
+| `:app` → `:security` | ✅ 允许（顶层运行期安全库，独立交付；不经 core 层） | `APP_ALLOWED_DEPENDENCIES` |
+| `:app` → `:benchmark` | ✅ 仅 `baselineProfile` 配置，不进入运行时 classpath | Gradle `baselineProfile` |
 | `feature:*:impl` → `feature:*:impl` / 其他 `api` | ❌ 禁止 | Gradle R2/R3 + 规则 3/4 |
 | `feature:*:api` → `feature:*:impl` / 其他 `api` | ❌ 禁止 | Gradle R6/R10 |
 | `feature:*:api` → `core:*` | 仅 `core:navigation-contract` | Gradle R9 + 规则 16 |

@@ -33,6 +33,8 @@ class RegisterViewModel @Inject constructor(
     }
 
     fun register(username: String, password: String, repassword: String) {
+        // Loading 期间忽略重复提交；与 LoginViewModel 保持同一道防线。
+        if (_uiState.value is RegisterUiState.Loading) return
         _uiState.update { RegisterUiState.Loading }
         viewModelScope.launch {
             when (val result = registerUseCase(username, password, repassword)) {

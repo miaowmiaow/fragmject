@@ -119,12 +119,17 @@ internal object WebCachePolicy {
      * `no-cache` 是放行的：本缓存对 HTML 采用 stale-while-revalidate，命中后仍会回源刷新，
      * 语义上满足「使用前必须校验」。
      */
-    fun allowsStorage(cacheControl: String?, vary: String?): Boolean {
+    fun allowsStorage(
+        cacheControl: String?,
+        vary: String?,
+        allowPrivate: Boolean = false,
+    ): Boolean {
         val directives = cacheControl.orEmpty()
             .split(',')
             .map { it.substringBefore('=').trim().lowercase() }
             .filter { it.isNotEmpty() }
-        if ("no-store" in directives || "private" in directives) return false
+        if ("no-store" in directives) return false
+        if ("private" in directives && !allowPrivate) return false
 
         val varyFields = vary.orEmpty()
             .split(',')

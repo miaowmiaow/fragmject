@@ -10,8 +10,10 @@ import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,6 +49,10 @@ internal fun resolveQrContent(isUrl: Boolean, url: String?, rawValue: String?): 
  * 调用方可用 [overlay] 在预览之上绘制取景框、扫描线、状态指示器等自有装饰；
  * 若自带装饰已足够表达「识别到了」，可用 [drawBoundingBox] = false 关掉引擎自带的黄框。
  * 两个参数都有默认值，不影响既有调用方（如 demo）。
+ *
+ * 识别成功或失败后分析器会被关闭（保证只回调一次）。需要重新扫描时，调用方递增
+ * [restartKey] 即可重建 [AndroidView] 并重新注册分析器；当前会话的相机在重建/离开时
+ * 会解绑，不会在后台继续采集。
  */
 @Composable
 fun QrCodeScannerContainer(
@@ -54,6 +60,7 @@ fun QrCodeScannerContainer(
     modifier: Modifier = Modifier,
     onPermissionDenied: () -> Unit = {},
     drawBoundingBox: Boolean = true,
+    restartKey: Any? = null,
     overlay: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -81,49 +88,78 @@ fun QrCodeScannerContainer(
 
     val lifecycleOwner = LocalLifecycleOwner.current
     var scanner by remember { mutableStateOf<BarcodeScanner?>(null) }
+    // 跨重启复用同一个 controller：连接池/线程池不必反复创建，重启时只需重新注册分析器。
+    val cameraController = remember { LifecycleCameraController(context) }
+
+    DisposableEffect(cameraController) {
+        onDispose {
+            cameraController.clearImageAnalysisAnalyzer()
+            cameraController.unbind()
+            scanner?.close()
+        }
+    }
 
     Box(modifier = modifier) {
-    AndroidView(
-        modifier = Modifier.matchParentSize(),
-        factory = { ctx ->
-            PreviewView(ctx).also { previewView ->
-                val cameraController = LifecycleCameraController(ctx)
-                val options = BarcodeScannerOptions.Builder()
-                    .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                    .build()
-                scanner = BarcodeScanning.getClient(options).also { barcodeScanner ->
-                    cameraController.setImageAnalysisAnalyzer(
-                        ContextCompat.getMainExecutor(ctx),
-                        MlKitAnalyzer(
-                            listOf(barcodeScanner),
-                            COORDINATE_SYSTEM_ORIGINAL,
-                            ContextCompat.getMainExecutor(ctx),
-                        ) { result: MlKitAnalyzer.Result? ->
-                            val barcode = result?.getValue(barcodeScanner)?.firstOrNull()
-                                ?: return@MlKitAnalyzer
-                            val content = resolveQrContent(
-                                isUrl = barcode.valueType == Barcode.TYPE_URL,
-                                url = barcode.url?.url,
-                                rawValue = barcode.rawValue,
+        key(restartKey) {
+            AndroidView(
+                modifier = Modifier.matchParentSize(),
+                factory = { ctx ->
+                    PreviewView(ctx).also { previewView ->
+                        val options = BarcodeScannerOptions.Builder()
+                            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                            .build()
+                        scanner = BarcodeScanning.getClient(options).also { barcodeScanner ->
+                            cameraController.setImageAnalysisAnalyzer(
+                                ContextCompat.getMainExecutor(ctx),
+                                MlKitAnalyzer(
+                                    listOf(barcodeScanner),
+                                    COORDINATE_SYSTEM_ORIGINAL,
+                                    ContextCompat.getMainExecutor(ctx),
+                                ) { result: MlKitAnalyzer.Result? ->
+                                    val barcode = result?.getValue(barcodeScanner)?.firstOrNull()
+                                        ?: return@MlKitAnalyzer
+                                    // 先关闭分析器再回调，确保只回调一次且回调期间不再收到新帧
+                                    barcodeScanner.close()
+                                    deliverBarcode(barcode, previewView, drawBoundingBox, onResult)
+                                },
                             )
-                            val rect = barcode.boundingBox
-                            if (drawBoundingBox && rect != null) {
-                                previewView.overlay.clear()
-                                previewView.overlay.add(QrCodeDrawable(content.orEmpty(), rect))
-                            }
-                            // 关闭分析器，确保只回调一次
-                            barcodeScanner.close()
-                            content?.let(onResult)
-                            return@MlKitAnalyzer
-                        },
-                    )
-                }
-                cameraController.bindToLifecycle(lifecycleOwner)
-                previewView.controller = cameraController
-            }
-        },
-        onRelease = { scanner?.close() },
-    )
+                        }
+                        cameraController.bindToLifecycle(lifecycleOwner)
+                        previewView.controller = cameraController
+                    }
+                },
+                onRelease = {
+                    // 会话结束（重启或离开页面）：解绑并释放，避免相机在后台继续采集
+                    cameraController.clearImageAnalysisAnalyzer()
+                    cameraController.unbind()
+                    scanner?.close()
+                },
+            )
+        }
         overlay()
     }
+}
+
+/**
+ * 识别结果落 UI：画可选黄框并回调内容。
+ *
+ * 抽出来是为了让 [QrCodeScannerContainer] 保持在 detekt 的 80 行阈值内。
+ */
+private fun deliverBarcode(
+    barcode: Barcode,
+    previewView: PreviewView,
+    drawBoundingBox: Boolean,
+    onResult: (String) -> Unit,
+) {
+    val content = resolveQrContent(
+        isUrl = barcode.valueType == Barcode.TYPE_URL,
+        url = barcode.url?.url,
+        rawValue = barcode.rawValue,
+    )
+    val rect = barcode.boundingBox
+    if (drawBoundingBox && rect != null) {
+        previewView.overlay.clear()
+        previewView.overlay.add(QrCodeDrawable(content.orEmpty(), rect))
+    }
+    content?.let(onResult)
 }

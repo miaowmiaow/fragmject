@@ -41,11 +41,11 @@
 
 **现防线（四层，互相独立，不共用 Java 分支）**：
 1. 期望证书摘要**编译进 so**（CMake 注入 `expected_sig.h`），native 用 `dladdr` 从 so 真实加载位置推导 APK 路径读签名块（优先 v3 再 v2）比对；
-2. native 守护线程每 5s 复验，`kMismatch` 输出后 1200ms `SIGKILL`——删掉 Java 阻断分支不再能放行；
-3. 库内**不存在**跳过开关（`debugBypass` / `skipBuildTypes` 已删除），是否安装由宿主在编译期按 `BuildConfig.DEBUG` 决定，release 中该分支被 R8 折叠；
+2. native 守护线程每 5s 复验，`kMismatch` 输出后 1200ms `SIGKILL`——删掉 Java 阻断分支不再能放行；release 的 so 在加载时即启动该线程（`SEC_AUTO_GUARD=ON`），debug 关闭，加载由 `:security` 自带的 `SecurityInitProvider` 完成，不再依赖 Java 侧 `install`；
+3. Java 检测引擎**不存在**跳过开关（`debugBypass` / `skipBuildTypes` 已删除，公开的 `uninstall()` 也已移除），是否安装由宿主在编译期按 `BuildConfig.DEBUG` 决定，release 中该分支被 R8 折叠；native 签名守护由变体开关 `SEC_AUTO_GUARD` 控制，不随该分支消失；
 4. `requireNative = true`：so 缺失或加载失败即阻断（`internal.native_unavailable`），无静默降级。
 
-**残余边界（不可消除，只抬高成本）**：期望摘要在 so `.rodata` 中是明文，可改写后重打包；CRC 只能发现内存补丁，发现不了重打包；patch so 的成本高于改 smali，但未封死；真正的信任根在服务端 / 设备认证。
+**残余边界（不可消除，只抬高成本）**：期望摘要在 so `.rodata` 中是明文，可改写后重打包；CRC 只能发现内存补丁，发现不了重打包；patch so 的成本高于改 smali，但未封死；真正的信任根在服务端 / 设备认证。签名判定遵循 fail-closed：so 内 pin 存在但 native 返回 unknown（路径推导/签名块异常）时按失败处理，只有未配置 pin 或 native 不可用才回退 JVM 查询。
 **风险**：渠道重签未登记摘要 → 上线即误杀。多渠道把多个摘要逗号分隔写入 `EXPECTED_SIG_SHA256`。
 
 ### 3.2 SO 文件保护（价值 4，H3 已完成）
@@ -167,7 +167,7 @@ release 包**几乎没有 assets**：`app` 模块自身没有 `src/main/assets`�
 | 28 | `-PstringFogKey=abc` 只抛 `NumberFormatException`，定位不到参数 | 直接 `map(String::toInt)` | `parseStringFogKey` 纯函数带属性名与取值口径报错；解析放在开关判断之前 |
 | 29 | 自建 WebView 缓存凭空放行 `no-store` / `private` / `Vary` 响应 | 拦截发生在原生缓存之前，源站指令不再生效；资源 key 只含 URL，命中还无差别注入 `ACAO: *` | `WebCachePolicy` 纯函数闸门；只缓存 `GET`；`json` 移出白名单；CORS 只回显合法 `Origin`，其余降级 `*`、永不设 `Allow-Credentials` |
 | 30 | 带凭据取到的资源被按 URL 落盘，之后任何页面命中 | 缓存键只按 URL + 透传全部请求头 | 条目分匿名 / `.cred`，`.cred` **仅同源可命中**；请求头改白名单转发；HTML 键含 Cookie |
-| 31 | 登出后缓存与池化 WebView 残留上一账号内容 | 登出只清 Cookie 与用户表；`releaseAll()` 只处理"此刻在池里"的实例 | `SessionCacheCleaner` 在撤销 Cookie 之后清目录 + 释放池；池加**会话代次**，迟到 `recycle()` 的代次落后直接销毁不入池 |
+| 31 | 登出后缓存与池化 WebView 残留上一账号内容 | 登出只清 Cookie 与用户表；`releaseAll()` 只处理"此刻在池里"的实例 | `SessionCacheCleaner` 在撤销 Cookie 之后清 WebView 目录 + 释放池 + WebStorage/表单/Basic Auth，并由组合根同时清 OkHttp 与 Coil 缓存；池加**会话代次**，迟到 `recycle()` 的代次落后直接销毁不入池 |
 | 32 | `Response.header()` 只返回最后一个同名头，`no-store` 被后面的 `max-age` 覆盖，静默放行 | HTTP 允许多行同名头 | `Headers.cacheRelevantHeaders()` 用 `values()` 全量取出后按 `", "` 合并（`Content-Type` 保持单值） |
 | 33 | 密码明文进 logcat、进任务快照、进无障碍节点 | `HttpLoggingInterceptor.Level.BODY`；`rememberSaveable` 存密码；`TextField + PasswordVisualTransformation` | `DebugHttpLogger` 一律不打印请求体；表单改 `remember`（架构守卫规则 32 拦 `rememberSaveable` / `rememberTextFieldState`）；密码框改 `SecureTextField`（规则 33 禁 `PasswordVisualTransformation(`） |
 | 34 | 剪贴板"30 秒自动清空"实际接近不生效（真机验证） | 切到后台后读取剪贴板得到 null，清除条件不成立 | 已删除该功能，只保留 `EXTRA_IS_SENSITIVE`（系统预览不显示明文） |

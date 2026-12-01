@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.fragmject.core.domain.repository.HistoryRepository
 import com.example.fragmject.core.domain.repository.MediaRepository
+import com.example.fragmject.core.domain.system.WebLinkOpenSettings
 import com.example.fragmject.core.model.History
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,10 +29,14 @@ import javax.inject.Inject
 class WebViewModel @Inject constructor(
     private val historyRepo: HistoryRepository,
     private val mediaRepository: MediaRepository,
+    webLinkOpenSettings: WebLinkOpenSettings,
 ) : ViewModel() {
 
     private val _bookmark = MutableStateFlow<History?>(null)
     val bookmark: StateFlow<History?> = _bookmark.asStateFlow()
+
+    /** 网页内链接打开方式：新开页（默认）或原地跳转。 */
+    val openInNewPage: StateFlow<Boolean> = webLinkOpenSettings.openInNewPage
 
     private val currentUrl = MutableStateFlow("")
 

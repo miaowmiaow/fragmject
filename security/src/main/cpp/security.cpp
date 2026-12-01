@@ -50,7 +50,8 @@ void terminateAfterGrace() {
  * 只有 kMismatch 才会触发终止；kUnknown（无法判定）只由调用方决定如何处理，
  * 避免在个别 ROM 或特殊安装形式下因读取失败而误杀。
  */
-int verifyApkSignatureNative() {
+/** 编译进 so 的期望签名摘要；空表示构建时未注入 pin。 */
+const std::vector<apksig::Digest> &expectedSignatureDigests() {
     static const std::vector<apksig::Digest> expected = [] {
         std::vector<apksig::Digest> out;
         if (!apksig::parseDigestList(SEC_EXPECTED_SIG_SHA256, out)) {
@@ -58,6 +59,11 @@ int verifyApkSignatureNative() {
         }
         return out;
     }();
+    return expected;
+}
+
+int verifyApkSignatureNative() {
+    const auto &expected = expectedSignatureDigests();
     if (expected.empty()) return apksig::kUnknown;
 
     static const std::string apkPath =
@@ -95,6 +101,9 @@ void *signatureGuardLoop(void *) {
 /**
  * 在 JNI_OnLoad 中启动守护：分离线程周期复验。线程首次复验不等待，因此加载后立即检查。
  * 若线程无法创建，则同步校验一次并按宽限期终止，保证篡改包仍会被拦截。
+ *
+ * 是否自动调用由 SEC_AUTO_GUARD 决定：release 打开后，so 一加载就启动，不再依赖
+ * Java 侧 SecurityGuard.install（否则 apktool 删掉一行调用即可让整条 native 链不存在）。
  */
 void startSignatureGuard() {
     static bool started = false;
@@ -222,6 +231,16 @@ jint jniVerifyApkSignature(JNIEnv *, jobject) {
 }
 
 
+/**
+ * 诊断用：签名期望摘要是否真的编译进了 so。
+ *
+ * 不读取 Java 的 SecurityConfig，避免「配置了期望摘要、so 却为空」时诊断给出误导结论。
+ */
+jboolean jniHasExpectedSignaturePin(JNIEnv *, jobject) {
+    return expectedSignatureDigests().empty() ? JNI_FALSE : JNI_TRUE;
+}
+
+
 void jniKillSelf(JNIEnv *, jobject) {
     SEC_LOGW("jniKillSelf invoked");
     kill(getpid(), SIGKILL);
@@ -267,7 +286,9 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
     static const std::string nameHardenProcess = lit::kNameHardenProcess.str();
     static const std::string nameCountPltHooks = lit::kNameCountPltHooks.str();
     static const std::string nameVerifyApkSignature = lit::kNameVerifyApkSignature.str();
+    static const std::string nameHasExpectedSignaturePin = lit::kNameHasExpectedSignaturePin.str();
     static const std::string sigNoArg = lit::kSigInt.str();
+    static const std::string sigNoArgBoolean = lit::kSigBoolean.str();
     static const std::string sigNoArgVoid = lit::kSigVoid.str();
     static const std::string sigStringArg = lit::kSigStringInt.str();
 
@@ -314,6 +335,9 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
             {const_cast<char *>(nameVerifyApkSignature.c_str()),
              const_cast<char *>(sigNoArg.c_str()),
              reinterpret_cast<void *>(jniVerifyApkSignature)},
+            {const_cast<char *>(nameHasExpectedSignaturePin.c_str()),
+             const_cast<char *>(sigNoArgBoolean.c_str()),
+             reinterpret_cast<void *>(jniHasExpectedSignaturePin)},
             {const_cast<char *>(nameKillSelf.c_str()),
              const_cast<char *>(sigNoArgVoid.c_str()),
              reinterpret_cast<void *>(jniKillSelf)},
@@ -326,7 +350,10 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
         return JNI_ERR;
     }
     SEC_LOGD("JNI_OnLoad: registered %d methods", count);
+#if SEC_AUTO_GUARD
+    // release：加载即守护，不经过 Java 分支；debug 由 Gradle 关闭，保持可调试。
     startSignatureGuard();
+#endif
     return JNI_VERSION_1_6;
 }
 

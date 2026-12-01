@@ -23,13 +23,15 @@ void lowerInPlace(std::string &value) {
  *
  * 覆盖场景：注入的 so 被删除/改名后，线程名通常仍残留。
  *
+ * 只保留 Frida 专属线程名（gum-js-loop / pool-frida / linjector）。
+ * `gmain` / `gdbus` 是 GLib 的常见线程名，普通应用与图形库也会使用；把它们当特征
+ * 会在非 root 设备上误杀，已移除。
+ *
  * @return 命中线程数（>=0）；-1=无法枚举任务目录。
  */
 int countThreadSignals() {
     static const std::string kSignatures[] = {
             lit::kGumJsLoop.str(),
-            lit::kGmain.str(),
-            lit::kGdbus.str(),
             lit::kPoolFrida.str(),
             lit::kLinjector.str(),
     };

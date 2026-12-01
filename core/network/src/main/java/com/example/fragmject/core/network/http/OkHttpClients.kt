@@ -45,7 +45,12 @@ class OkHttpClients internal constructor(
         .connectionPool(ConnectionPool(MAX_IDLE_CONNECTIONS, KEEP_ALIVE_MINUTES, TimeUnit.MINUTES))
         .build()
     private val sharedCache by lazy(cacheFactory)
-    private val defaultHttpClient by lazy { baseBuilder(null).cache(sharedCache).build() }
+    private val defaultHttpClient by lazy {
+        baseBuilder(null)
+            .cache(sharedCache)
+            .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+    }
     private val defaultNoCacheClient by lazy { buildNoCache(null) }
 
     private fun baseBuilder(ssl: SslConfig?, logResponseBody: Boolean = true): OkHttpClient.Builder {
@@ -85,13 +90,35 @@ class OkHttpClients internal constructor(
         return builder
     }
 
-    /** 业务请求 client：带共享磁盘缓存与 Debug 日志。 */
+    /** 业务请求 client：带共享磁盘缓存、总调用超时与 Debug 日志。 */
     fun http(ssl: SslConfig? = null): OkHttpClient =
-        if (ssl == null) defaultHttpClient else baseBuilder(ssl).cache(sharedCache).build()
+        if (ssl == null) {
+            defaultHttpClient
+        } else {
+            baseBuilder(ssl)
+                .cache(sharedCache)
+                // 只给 API 调用加总超时；下载/图片走 noCache，大文件不能被 30s 误杀
+                .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                .build()
+        }
 
     /** 图片加载 / 流式下载复用连接池与线程池，不创建磁盘缓存。 */
     fun noCache(ssl: SslConfig? = null): OkHttpClient =
         if (ssl == null) defaultNoCacheClient else buildNoCache(ssl)
+
+    /**
+     * 缓存填充专用 client：**不带 CookieJar**。
+     *
+     * WebView 资源缓存的匿名探测依赖「请求里确实没有 Cookie」。共享 client 挂了 CookieJar，
+     * OkHttp 的 `BridgeInterceptor` 会在请求没有 `Cookie` 头时自动补上会话 Cookie，
+     * 使「匿名」条目实际带身份，进而被跨源命中。
+     *
+     * 需要凭据的填充由调用方显式传 `Cookie` 头，不依赖 CookieJar。
+     */
+    fun cacheFill(): OkHttpClient = buildNoCache(null)
+        .newBuilder()
+        .cookieJar(okhttp3.CookieJar.NO_COOKIES)
+        .build()
 
     /** 流式下载 / 图片加载：只保留请求行与头部日志，不取响应体预览（大文件会刷屏）。 */
     private fun buildNoCache(ssl: SslConfig?): OkHttpClient =
@@ -109,6 +136,9 @@ class OkHttpClients internal constructor(
 
         /** 网络超时：连接/读/写均放宽到 15s，对弱网更友好 */
         const val TIMEOUT_SECONDS: Long = 15L
+
+        /** API 总调用超时：读/写超时只管单次 IO，重定向 + 重试叠加仍可能长时间挂住 */
+        const val CALL_TIMEOUT_SECONDS: Long = 30L
 
         /** 连接池：默认 5 条对首屏并发偏紧，提升到 8 让同源接口更易复用 TLS 连接 */
         const val MAX_IDLE_CONNECTIONS: Int = 8

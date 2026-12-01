@@ -30,10 +30,14 @@ internal fun applyAntiDump(config: SecurityConfig, native: NativeChecks) {
  */
 internal fun logDiagnostics(config: SecurityConfig, native: NativeChecks) {
     if (!config.diagnosticMode) return
+    // 两个来源分开报：native 是真正生效的 pin（编译进 so），config 只是宿主的声明；
+    // 只报 config 会在「配置了摘要、so 内为空」时给出误导性结论。
+    val nativePin = native.available && native.hasExpectedSignaturePin()
     Log.e(
         SecurityGuard.TAG,
         "security diag: checks=${config.checks.joinToString(",") { it.name }} " +
             "native=${native.available} antiDump=${config.antiDump} " +
-            "signature=${config.expectedSignatureSha256.isNotEmpty()}",
+            "signatureNativePin=$nativePin " +
+            "signatureConfig=${config.expectedSignatureSha256.isNotEmpty()}",
     )
 }

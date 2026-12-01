@@ -22,6 +22,16 @@ interface WebCacheSettings {
     fun setCredentialedCachingEnabled(enabled: Boolean)
 
     /**
+     * 是否允许缓存 `Cache-Control: private` 的 HTML 页面。默认关闭。
+     *
+     * 开启后登录页会以明文写入 internal `web_html_cache`（key 含 Cookie、登出会清），
+     * 换取重启后直接命中；风险见设置页确认框。
+     */
+    val privatePageCachingEnabled: StateFlow<Boolean>
+
+    fun setPrivatePageCachingEnabled(enabled: Boolean)
+
+    /**
      * 「刚刚用登录态缓存过内容」的一次性提示。
      *
      * UI 展示后必须调用 [consumeCredentialedNotice] 复位，避免每次进页面都提示。

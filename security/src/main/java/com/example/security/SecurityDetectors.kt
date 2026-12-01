@@ -1,5 +1,7 @@
 package com.example.security
 
+import android.util.Log
+
 /**
  * 安全检测的**编排层**：检测顺序、短路逻辑与严重级别判定。
  *
@@ -32,7 +34,8 @@ package com.example.security
  * 1. TracerPid：覆盖 ptrace/lldb/调试壳；对 Java 调试无效（由第 2 项覆盖）。
  * 2. Java 调试：`Debug.isDebuggerConnected()` 可被 hook，故不作为唯一判据。
  * 3. Frida maps 特征：覆盖 agent/gadget；对「改名 so」可能漏检。
- * 4. Frida 线程名：so 删除后线程仍可能残留；`gmain/gdbus` 有误报可能。
+ * 4. Frida 线程名：so 删除后线程仍可能残留；只保留 Frida 专属名，
+ *    `gmain/gdbus` 是 GLib 常见线程名，已移除以免非 root 设备误杀。
  * 5. Frida 落地文件：覆盖 frida-server 二进制；对内存注入无效。
  * 6. 匿名可执行段：对内存注入最通用；受 ROM/JIT 差异影响，阈值需可调。
  * 7. libc `.text` CRC：覆盖 inline hook；对 PLT/GOT hook、Java hook 无效。
@@ -65,22 +68,43 @@ private fun detectNonEnvironmentHit(
 ): SecurityHit? {
     // 按「启用的检测维度」逐项短路：裁掉的项不执行、也不产生事件（省掉对应 native 调用）
     if (SecurityCheck.DEBUGGER in config.checks) {
-        detectDebugHit(facts, native)?.let { return it }
+        coreCheck(SecurityCheck.DEBUGGER) { detectDebugHit(facts, native) }?.let { return it }
     }
     if (SecurityCheck.INJECTION in config.checks) {
-        detectFridaHit(native, config, includeInjectionScan)?.let { return it }
+        coreCheck(SecurityCheck.INJECTION) {
+            detectFridaHit(native, config, includeInjectionScan)
+        }?.let { return it }
     }
     if (SecurityCheck.LIB_CRC in config.checks) {
-        detectIntegrityHit(native, includeCrc)?.let { return it }
+        coreCheck(SecurityCheck.LIB_CRC) { detectIntegrityHit(native, includeCrc) }?.let { return it }
     }
     if (SecurityCheck.PLT_HOOK in config.checks) {
-        detectPltHookHit(native, includeCrc)?.let { return it }
+        coreCheck(SecurityCheck.PLT_HOOK) { detectPltHookHit(native, includeCrc) }?.let { return it }
     }
     if (SecurityCheck.PORT_SCAN in config.checks) {
-        detectPortHit(facts, includePortScan)?.let { return it }
+        coreCheck(SecurityCheck.PORT_SCAN) { detectPortHit(facts, includePortScan) }?.let { return it }
     }
     return null
 }
+
+/**
+ * 核心检测的异常隔离。
+ *
+ * 攻击者可以 hook 检测函数让它抛异常；如果异常让整轮返回空列表，核心防护就被静默绕过。
+ * 因此核心检测异常直接合成 CRITICAL 命中（fail-closed）。环境类检测是 WARN，仍走
+ * [SecurityEngine] 的连续异常降级统计，不在这里升级为阻断。
+ */
+private fun coreCheck(check: SecurityCheck, block: () -> SecurityHit?): SecurityHit? =
+    try {
+        block()
+    } catch (t: Throwable) {
+        Log.e(SecurityGuard.TAG, "core check failed: ${check.name} (${t.javaClass.simpleName})")
+        SecurityHit(
+            reason = "安全检测执行失败（${check.name}）",
+            severity = Severity.CRITICAL,
+            code = "internal.check_failed",
+        )
+    }
 
 /**
  * 1-2：调试器检测（CRITICAL）。

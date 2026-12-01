@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_cancel">取消</string>
+    <string name="search_hot">大家都在搜</string>
+    <string name="search_history">历史搜索</string>
+</resources>

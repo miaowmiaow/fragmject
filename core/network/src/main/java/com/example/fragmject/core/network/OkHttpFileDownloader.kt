@@ -4,9 +4,14 @@ import com.example.fragmject.core.data.contract.model.ApiCode
 import com.example.fragmject.core.data.contract.model.DownloadFileResult
 import com.example.fragmject.core.data.contract.model.HttpResponse
 import com.example.fragmject.core.data.contract.remote.DownloadRemoteDataSource
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -36,13 +41,24 @@ class OkHttpFileDownloader(
         fileName: String,
         headers: Map<String, String>,
     ): DownloadFileResult = withContext(Dispatchers.IO) {
+        // 协程取消时 cancel OkHttp call：阻塞的 execute / body 读取本身不响应协程取消，
+        // 不 cancel 会让下载在后台继续跑完，既浪费流量也会在清缓存后又写回文件。
+        val callRef = AtomicReference<Call?>()
+        val cancellationHandle = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+            if (cause is CancellationException) callRef.get()?.cancel()
+        }
         try {
             val okRequest = Request.Builder()
                 .url(url)
                 .apply { headers.forEach { (k, v) -> addHeader(k, v) } }
                 .build()
 
-            val response = client.newCall(okRequest).execute()
+            val call = client.newCall(okRequest)
+            callRef.set(call)
+            // 注册回调与 set 之间存在取消窗口，补一次状态检查
+            if (!currentCoroutineContext().isActive) call.cancel()
+
+            val response = call.execute()
             response.use { res ->
                 if (!res.isSuccessful) {
                     return@withContext DownloadFileResult(
@@ -75,6 +91,8 @@ class OkHttpFileDownloader(
                     errorMsg = e.message ?: e.javaClass.simpleName,
                 ),
             )
+        } finally {
+            cancellationHandle?.dispose()
         }
     }
 

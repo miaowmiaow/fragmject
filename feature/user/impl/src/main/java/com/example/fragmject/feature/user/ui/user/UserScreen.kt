@@ -55,6 +55,8 @@ import com.example.fragmject.core.ui.mapper.rememberArticleFeedData
 import com.example.fragmject.core.ui.utils.AvatarUtils
 import com.example.fragmject.core.ui.utils.getScreenWidth
 import kotlin.math.roundToInt
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.user.impl.R
 
 /** 头像折叠后的最小缩放（相对标题栏高度）；昵称的避让位置依赖它，所以提成共用常量。 */
 private const val AVATAR_MIN_SCALE = 0.75f
@@ -159,7 +161,7 @@ private fun BoxScope.UserHeaderContent(
             .align(Alignment.Center),
     )
     Text(
-        text = "积分:${coin.coinCount}",
+        text = stringResource(R.string.user_coin_badge, coin.coinCount),
         modifier = Modifier
             .offset {
                 IntOffset(

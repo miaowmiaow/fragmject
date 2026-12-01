@@ -440,6 +440,10 @@ class PictureFlowState @Inject constructor(
 
     /** 进入图片流程时归零跨流程残留状态（等价于原「每次流程新建实例」的语义）。 */
     fun reset() {
+        // 媒体索引是 mediaMap 的派生缓存，必须成对清空：
+        // 只清列表会让下一次 startPreview 命中上一次流程的 MediaItem。
+        mediaMap.clear()
+        mediaIndex.clear()
         _albumResult.value = emptyList()
         _currAlbumResult.value = emptyList()
         _currAlbumName.value = ""

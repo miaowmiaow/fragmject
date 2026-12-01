@@ -101,13 +101,13 @@ internal class SecurityEngine(
      * 用 lazy 持有而不是直接 `by lazy`：`stop()` 需要判断「线程是否真的创建过」，
      * 避免为一个从未启动的引擎创建线程再退出。
      */
-    private val handlerHolder = lazy {
+    private val handlerHolder by lazy {
         val thread = HandlerThread("AppSec-Check")
         thread.start()
         Handler(thread.looper)
     }
 
-    private val handler: Handler get() = handlerHolder.value
+    private val handler: Handler get() = handlerHolder
 
     /**
      * 启动检测。应在 `Application.attachBaseContext` 中（经 [SecurityGuard.install]）调用。
@@ -238,22 +238,6 @@ internal class SecurityEngine(
 
 
 
-
-    /**
-     * 停止检测并释放检测线程（供 [SecurityGuard.uninstall] 使用）。
-     *
-     * 注意：已注册的 Activity 生命周期回调无法反注册（Application 不提供移除 API），
-     * 但回调只会转到「已置空」的引擎，表现为空操作。
-     */
-    fun stop() {
-        active = false
-        started = false
-        lastWarnKeys.clear()
-        if (handlerHolder.isInitialized()) {
-            handler.removeCallbacksAndMessages(null)
-            handler.looper.quitSafely()
-        }
-    }
 
     /**
      * 进入前台：立即全量检测一次，并把退避重置为最短间隔。

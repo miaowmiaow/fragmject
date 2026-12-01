@@ -5,6 +5,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.core.ui.R
 
 @Composable
 fun StandardDialog(
@@ -21,17 +23,19 @@ fun StandardDialog(
             text = { Text(text = text) },
             confirmButton = {
                 TextButton(onClick = onConfirm) {
-                    Text("确定", color = MaterialTheme.colorScheme.onPrimary)
+                    Text(stringResource(R.string.common_confirm), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             dismissButton = {
                 TextButton(onClick = onDismiss) {
-                    Text("取消", color = MaterialTheme.colorScheme.onPrimary)
+                    Text(stringResource(R.string.common_cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
-            containerColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            titleContentColor = MaterialTheme.colorScheme.onPrimary,
-            textContentColor = MaterialTheme.colorScheme.onPrimary,
+            // 用 surface 而不是 surfaceContainerHigh：浅色主题下后者是 #C5C5C5，
+            // 弹窗会像被灰色遮罩盖住；surface 在浅色下为纯白、深色下为 #444。
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

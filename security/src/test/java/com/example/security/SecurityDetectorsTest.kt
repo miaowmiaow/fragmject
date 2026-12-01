@@ -291,7 +291,11 @@ class SecurityDetectorsTest {
 
     @Test
     fun `native 无法判定时回退到 JVM 查询`() {
-        val native = FakeNative().apply { apkVerdict = -1 }
+        // pin 不存在时才允许回退；pin 存在 + unknown 的 fail-closed 用例见下
+        val native = FakeNative().apply {
+            apkVerdict = -1
+            signaturePin = false
+        }
         val mismatch = FakeFacts().apply { signatures = listOf("AABBCCDD") }
         val match = FakeFacts().apply { signatures = listOf("AABBCCDD") }
 
@@ -301,6 +305,31 @@ class SecurityDetectorsTest {
         )
         assertNull(
             signatureHit(native, match, SecurityConfig(expectedSignatureSha256 = setOf("aa:bb:cc:dd"))),
+        )
+    }
+
+    @Test
+    fun `core check exception becomes critical hit`() {
+        val native = FakeNative().apply { throwOnTracerPid = true }
+
+        val hits = detectAllHits(FakeFacts(), native, SecurityConfig(), false, false, false)
+
+        assertEquals("internal.check_failed", hits.first().code)
+        assertEquals(Severity.CRITICAL, hits.first().severity)
+    }
+
+    @Test
+    fun `native pin 存在但判定 unknown 时 fail-closed`() {
+        val native = FakeNative().apply {
+            apkVerdict = -1
+            signaturePin = true
+        }
+
+        // JVM 侧没有期望摘要（默认放行），但 native pin 证明构建时配置过摘要，
+        // 此时 unknown 不能回退成放行。
+        assertEquals(
+            "integrity.signature",
+            signatureHit(native, FakeFacts(), SecurityConfig())?.code,
         )
     }
 
@@ -507,12 +536,15 @@ private class FakeNative(override var available: Boolean = true) : NativeChecks 
     var selfSoCrc = 0
     var pltHooks = 0
     var apkVerdict = -1
+    var signaturePin = true
+    var throwOnTracerPid = false
 
     override fun load(): Boolean = available
 
     override fun installAntiPtrace(): Int = 0
 
-    override fun readTracerPid(): Int = tracerPid
+    override fun readTracerPid(): Int =
+        if (throwOnTracerPid) throw IllegalStateException("tracer read failed") else tracerPid
 
     override fun countAnonymousExecSegments(): Int = anonymousSegments
 
@@ -537,6 +569,8 @@ private class FakeNative(override var available: Boolean = true) : NativeChecks 
     override fun verifySelfSoDataCrc(selfSoPath: String): Int = selfSoCrc
 
     override fun verifyApkSignature(): Int = apkVerdict
+
+    override fun hasExpectedSignaturePin(): Boolean = signaturePin
 
     override fun killSelf() = Unit
 }

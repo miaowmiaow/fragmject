@@ -7,6 +7,8 @@ import com.example.fragmject.core.domain.otp.OtpMigrationUri
 import com.example.fragmject.core.domain.otp.OtpType
 import com.example.fragmject.core.domain.repository.OtpAccountRepository
 import com.example.fragmject.core.testing.MainDispatcherRule
+import com.example.fragmject.core.ui.text.UiText
+import com.example.fragmject.feature.authenticator.impl.R
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -34,8 +36,14 @@ class AuthenticatorAddViewModelTest {
 
         viewModel.save()
 
-        assertEquals("账户名不能为空", viewModel.uiState.value.nameError)
-        assertEquals("密钥不能为空", viewModel.uiState.value.secretError)
+        assertEquals(
+            UiText.Res(R.string.authenticator_name_required),
+            viewModel.uiState.value.nameError,
+        )
+        assertEquals(
+            UiText.Res(R.string.authenticator_secret_required),
+            viewModel.uiState.value.secretError,
+        )
         assertEquals(0, repo.added.size)
     }
 

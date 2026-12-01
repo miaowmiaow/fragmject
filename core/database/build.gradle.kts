@@ -12,6 +12,8 @@ android {
 }
 
 dependencies {
+    // JSR-330 注解（@Inject/@Singleton）显式声明，禁止依赖传递
+    implementation(libs.javax.inject)
     implementation(project(":core:android-platform"))
     implementation(project(":core:data-contract"))
     implementation(project(":core:domain"))

@@ -5,9 +5,11 @@ import com.example.fragmject.core.model.History
 import com.example.fragmject.core.testing.MainDispatcherRule
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -57,6 +59,17 @@ class BrowseHistoryViewModelTest {
 
         assertEquals(3L, viewModel.uiState.value.historyResult.single().id)
         assertEquals(1L, viewModel.uiState.value.bookmarkResult.single().id)
+    }
+
+    @Test
+    fun `flow failure surfaces error state instead of blank list`() = runTest {
+        val repo = FakeHistoryRepository(
+            bookmarks = flow { throw IllegalStateException("db read failed") },
+        )
+
+        val viewModel = BrowseHistoryViewModel(repo)
+
+        assertTrue(viewModel.uiState.value.hasError)
     }
 
     @Test

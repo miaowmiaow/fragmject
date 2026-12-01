@@ -20,14 +20,15 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import com.example.fragmject.feature.authenticator.impl.R
 
 /**
  * 验证器页面的顶栏（参考 HugeRivers/Authenticator）：
  * 左对齐标题 + 底部细分割线，不用居中式大色块顶栏。
  *
- * 背景固定为 `AuthenticatorColors.appBar`(#272A36)，
- * 因此标题与图标**显式用白色**——`onPrimaryContainer` 在暗色方案下是灰色(#999999)，
- * 在这块底色上对比度不足（真机验收发现）。
+ * 背景固定为 `primaryContainer`(#272A36)，标题与图标用 `onPrimaryContainer`：
+ * 暗色下 #999999 在这块底色上约 5:1，达到 AA。
  */
 @Composable
 fun AuthenticatorAppBar(
@@ -52,7 +53,7 @@ fun AuthenticatorAppBar(
                 IconButton(onClick = onBackClick) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "返回",
+                        contentDescription = stringResource(R.string.authenticator_back),
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }

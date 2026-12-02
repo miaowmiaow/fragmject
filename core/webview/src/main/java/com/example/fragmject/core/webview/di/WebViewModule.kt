@@ -1,5 +1,6 @@
 package com.example.fragmject.core.webview.di
 
+import com.example.fragmject.core.domain.session.SessionCacheCleaner
 import com.example.fragmject.core.domain.system.WebCacheCleaner
 import com.example.fragmject.core.domain.system.WebLinkOpenSettings
 import com.example.fragmject.core.webview.SharedPreferencesWebCacheSettings
@@ -7,6 +8,7 @@ import com.example.fragmject.core.webview.SharedPreferencesWebLinkOpenSettings
 import com.example.fragmject.core.webview.WebCacheSettings
 import com.example.fragmject.core.webview.WebResourceCache
 import com.example.fragmject.core.webview.WebResourceCacheManager
+import com.example.fragmject.core.webview.WebSessionCacheCleaner
 import com.example.fragmject.core.webview.WebViewPool
 import com.example.fragmject.core.webview.WebViewPoolManager
 import dagger.Binds
@@ -20,11 +22,12 @@ import javax.inject.Singleton
  * WebView Hilt 绑定：
  * - 把 [WebViewPoolManager] 单例绑定到 core:webview 的 [WebViewPool] 契约（池生命周期）；
  * - 把 [WebResourceCacheManager] 单例绑定到 [WebResourceCache] 契约（资源缓存与加载优化）；
- * - 同时绑定为 [WebCacheCleaner]（设置页清缓存：取消在途下载 + 删除资源/HTML 缓存）。
+ * - 同时绑定为 [WebCacheCleaner]（设置页清缓存：取消在途下载 + 删除资源/HTML 缓存）；
+ * - 把 [WebSessionCacheCleaner] 绑定为 [SessionCacheCleaner]（登出/换号时清理 WebView 残留）。
  * 使消费方只依赖接口而非具体实现。
  *
- * `SessionCacheCleaner` 不在这里绑定：它需要同时清理 WebView、OkHttp 与 Coil，
- * 三者没有共同的下层模块，由 `:app` 组合根的 `AppSessionCacheCleaner` 组装后绑定。
+ * 会话清理只覆盖 WebView 侧的磁盘缓存、池化实例与 WebStorage：这三者是本项目内
+ * 唯一会跨会话复用页面内容的载体。OkHttp 与 Coil 缓存不参与登出清理。
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -45,6 +48,10 @@ abstract class WebViewModule {
     @Binds
     @Singleton
     abstract fun bindWebCacheCleaner(impl: WebResourceCacheManager): WebCacheCleaner
+
+    @Binds
+    @Singleton
+    abstract fun bindSessionCacheCleaner(impl: WebSessionCacheCleaner): SessionCacheCleaner
 
     @Binds
     @Singleton

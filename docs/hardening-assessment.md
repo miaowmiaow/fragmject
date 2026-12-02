@@ -167,7 +167,7 @@ release 包**几乎没有 assets**：`app` 模块自身没有 `src/main/assets`�
 | 28 | `-PstringFogKey=abc` 只抛 `NumberFormatException`，定位不到参数 | 直接 `map(String::toInt)` | `parseStringFogKey` 纯函数带属性名与取值口径报错；解析放在开关判断之前 |
 | 29 | 自建 WebView 缓存凭空放行 `no-store` / `private` / `Vary` 响应 | 拦截发生在原生缓存之前，源站指令不再生效；资源 key 只含 URL，命中还无差别注入 `ACAO: *` | `WebCachePolicy` 纯函数闸门；只缓存 `GET`；`json` 移出白名单；CORS 只回显合法 `Origin`，其余降级 `*`、永不设 `Allow-Credentials` |
 | 30 | 带凭据取到的资源被按 URL 落盘，之后任何页面命中 | 缓存键只按 URL + 透传全部请求头 | 条目分匿名 / `.cred`，`.cred` **仅同源可命中**；请求头改白名单转发；HTML 键含 Cookie |
-| 31 | 登出后缓存与池化 WebView 残留上一账号内容 | 登出只清 Cookie 与用户表；`releaseAll()` 只处理"此刻在池里"的实例 | `SessionCacheCleaner` 在撤销 Cookie 之后清 WebView 目录 + 释放池 + WebStorage/表单/Basic Auth，并由组合根同时清 OkHttp 与 Coil 缓存；池加**会话代次**，迟到 `recycle()` 的代次落后直接销毁不入池 |
+| 31 | 登出后缓存与池化 WebView 残留上一账号内容 | 登出只清 Cookie 与用户表；`releaseAll()` 只处理"此刻在池里"的实例 | `SessionCacheCleaner` 在撤销 Cookie 之后清 WebView 目录 + 释放池 + WebStorage/表单/Basic Auth；池加**会话代次**，迟到 `recycle()` 的代次落后直接销毁不入池。OkHttp 与 Coil 缓存不在登出清理范围内（2026-12-01 移除 `:app` 的组合清理类） |
 | 32 | `Response.header()` 只返回最后一个同名头，`no-store` 被后面的 `max-age` 覆盖，静默放行 | HTTP 允许多行同名头 | `Headers.cacheRelevantHeaders()` 用 `values()` 全量取出后按 `", "` 合并（`Content-Type` 保持单值） |
 | 33 | 密码明文进 logcat、进任务快照、进无障碍节点 | `HttpLoggingInterceptor.Level.BODY`；`rememberSaveable` 存密码；`TextField + PasswordVisualTransformation` | `DebugHttpLogger` 一律不打印请求体；表单改 `remember`（架构守卫规则 32 拦 `rememberSaveable` / `rememberTextFieldState`）；密码框改 `SecureTextField`（规则 33 禁 `PasswordVisualTransformation(`） |
 | 34 | 剪贴板"30 秒自动清空"实际接近不生效（真机验证） | 切到后台后读取剪贴板得到 null，清除条件不成立 | 已删除该功能，只保留 `EXTRA_IS_SENSITIVE`（系统预览不显示明文） |

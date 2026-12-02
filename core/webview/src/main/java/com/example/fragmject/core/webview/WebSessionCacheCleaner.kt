@@ -26,7 +26,7 @@ import kotlinx.coroutines.withContext
  * 立刻重新发起加载或重写 localStorage，把带身份的数据又写回。
  *
  * WebView 必须在创建它的主线程销毁（`destroy()` 亦然），因此释放池与平台存储清理切到 Main。
- * OkHttp 与 Coil 缓存由 `:app` 的 `AppSessionCacheCleaner` 组合进来。
+ * 本实现只覆盖 WebView 侧残留；OkHttp 与 Coil 缓存不参与登出清理。
  */
 @Singleton
 class WebSessionCacheCleaner @Inject constructor(

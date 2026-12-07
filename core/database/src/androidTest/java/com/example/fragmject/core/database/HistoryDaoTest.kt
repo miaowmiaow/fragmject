@@ -36,7 +36,7 @@ class HistoryDaoTest {
     }
 
     @Test
-    fun `trimKeyToLimit only removes rows of the target key`() = runBlocking {
+    fun trimKeyToLimit_only_removes_rows_of_the_target_key() = runBlocking {
         val dao = db.historyDao()
         dao.insert(HistoryEntity(id = 0, key = "bookmark", value = "旧书签", url = "u-bookmark"))
         repeat(3) { index ->

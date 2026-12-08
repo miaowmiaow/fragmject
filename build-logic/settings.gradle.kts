@@ -14,24 +14,11 @@
  * limitations under the License.
  */
 
-pluginManagement {
-    repositories {
-        gradlePluginPortal()
-        google()
-    }
-}
+// 与根构建共用同一份仓库声明（清单、顺序、镜像策略），避免两处漂移。
+// build-logic 编译 convention 插件自身（kotlin-gradle-plugin 等大 jar）时走的也是同一套源。
+apply(from = File(settingsDir, "../gradle/dependency-repositories.settings.gradle.kts"))
 
 dependencyResolutionManagement {
-    repositories {
-        google {
-            content {
-                includeGroupByRegex("com\\.android.*")
-                includeGroupByRegex("com\\.google.*")
-                includeGroupByRegex("androidx.*")
-            }
-        }
-        mavenCentral()
-    }
     versionCatalogs {
         create("libs") {
             from(files("../gradle/libs.versions.toml"))

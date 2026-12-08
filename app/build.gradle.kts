@@ -47,7 +47,8 @@ android {
     namespace = "com.example.fragmject.app"
 
     // 安全防护的 native（libappsecurity.so）随 :security 模块编译，app 只负责打包与 ABI 过滤，
-    // 因此这里不再有 ndkVersion / externalNativeBuild（升级 NDK 请改 :security/build.gradle.kts）。
+    // 因此这里不再有 ndkVersion / externalNativeBuild（NDK 版本统一声明在根目录 config.properties，
+    // 由 :security 读取；可用 -PsecurityNdkVersion 单独覆盖）。
 
     defaultConfig {
         applicationId = configProperties.getProperty("applicationId")

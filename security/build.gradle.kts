@@ -14,21 +14,22 @@ plugins {
 
 /**
  * ============================ 配置解耦（对外交付的前提） ============================
- * 本库不再读宿主工程根目录的 `config.properties`：那是**某个应用**的构建配置，
- * 库被拷到别的工程后不一定存在、语义也未必一致。
- *
- * 现在版本号由库自己声明，需要临时覆盖时用 Gradle 属性（`-PsecurityMinSdk=23`），
+ * 默认值统一取自根目录 `config.properties`（与其它模块同一份声明，避免两处漂移）；
+ * 需要为**其他宿主**交付时用 Gradle 属性覆盖：
+ * `-PsecurityCompileSdk=… -PsecurityMinSdk=… -PsecurityNdkVersion=… -PsecurityCmakeVersion=…`，
  * 覆盖项只影响本模块，不会反向污染宿主配置。
  *
  * 数值来源：`compileSdk` 取「能编译通过的最高已知版本」，`minSdk` 由
- * `InMemoryDexClassLoader`（API 26）决定，NDK/CMake 取本仓库验证过的版本。
+ * `InMemoryDexClassLoader`（API 26）决定，NDK/CMake 跟随 config.properties 的 `ndkVersion` / `cmakeVersion`。
  */
 val libCompileSdk: Int = providers.gradleProperty("securityCompileSdk").map(String::toInt)
     .getOrElse(loadConfigProperties().getProperty("compileSdkVersion").toInt())
 val libMinSdk: Int = providers.gradleProperty("securityMinSdk").map(String::toInt)
     .getOrElse(loadConfigProperties().getProperty("minSdkVersion").toInt())
-val libNdkVersion: String = providers.gradleProperty("securityNdkVersion").getOrElse("28.2.13676358")
-val libCmakeVersion: String = providers.gradleProperty("securityCmakeVersion").getOrElse("3.22.1")
+val libNdkVersion: String = providers.gradleProperty("securityNdkVersion")
+    .getOrElse(loadConfigProperties().getProperty("ndkVersion"))
+val libCmakeVersion: String = providers.gradleProperty("securityCmakeVersion")
+    .getOrElse(loadConfigProperties().getProperty("cmakeVersion"))
 
 /**
  * 期望的 APK 签名证书摘要：与 :app 使用同一套签名来源（根目录 keystore.properties 或 -P 属性），
@@ -137,7 +138,7 @@ android {
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
-            // 与本地安装版本保持一致，覆盖在 config.properties 的 cmakeVersion
+            // 默认跟随 config.properties 的 cmakeVersion，可用 -PsecurityCmakeVersion 覆盖
             version = libCmakeVersion
         }
     }

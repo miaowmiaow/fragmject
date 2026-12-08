@@ -15,14 +15,14 @@ val configProperties = loadConfigProperties()
  *    任何依赖（Kotlin stdlib、androidx）都会让壳体积膨胀并暴露更多符号；
  * 2. **不能被 `:app` 依赖**：壳类一旦进入业务 dex，就等于没有壳；
  *    它只以「构建产物」的形式被 `packShellRelease` 任务取用；
- * 3. `compileSdk` / `minSdk` 与 `config.properties` 保持一致（37 / 26）。
+ * 3. `compileSdk` / `minSdk` 一律取自 `config.properties`，不在此写死（避免宿主调整后壳模块静默漂移）。
  */
 android {
     namespace = "com.example.shell"
     compileSdk = configProperties.getProperty("compileSdkVersion").toInt()
 
     defaultConfig {
-        minSdk = 26
+        minSdk = configProperties.getProperty("minSdkVersion").toInt()
     }
 
     compileOptions {

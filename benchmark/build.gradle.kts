@@ -20,8 +20,9 @@ android {
         ?.let { compileSdkMinor = it.toInt() }
 
     defaultConfig {
-        // Macrobenchmark 的下限是 API 28；BaselineProfileRule 在未 root 的设备上需要 API 33+
-        minSdk = 28
+        // Macrobenchmark 的下限是 API 28；BaselineProfileRule 在未 root 的设备上需要 API 33+。
+        // 与 config.properties 取较大值：宿主 minSdk 抬到 28 以上时本模块必须跟随，否则会用到宿主不存在的 API。
+        minSdk = maxOf(28, configProperties.getProperty("minSdkVersion").toInt())
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // 模拟器上 benchmark 默认以 EMULATOR 报错中止；显式放行，便于无真机时采集。
         // 真机上该参数无副作用（只对匹配到的错误生效）。

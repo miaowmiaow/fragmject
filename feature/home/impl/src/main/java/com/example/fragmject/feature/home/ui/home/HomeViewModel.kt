@@ -18,7 +18,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    private val repo: HomeRepository,
+    repo: HomeRepository,
     private val headerAggregate: HomeHeaderAggregateUseCase,
     val collectState: CollectState,
 ) : ViewModel() {

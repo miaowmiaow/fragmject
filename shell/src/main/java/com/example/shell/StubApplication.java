@@ -18,6 +18,8 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.zip.CRC32;
 import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 import dalvik.system.InMemoryDexClassLoader;
 
@@ -93,6 +95,9 @@ public class StubApplication extends Application {
         }
     }
 
+    // 壳模块零依赖（见 build.gradle.kts），无法为参数补 androidx 的 @NonNull；
+    // 系统回调保证 newConfig 非空，故抑制 nullability 提示。
+    @SuppressWarnings("NullableProblems")
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
@@ -144,7 +149,7 @@ public class StubApplication extends Application {
 
     /**
      * 加载 Frida Gadget 探针（**只存在于测试包**）。
-     * 触发条件：APK 内存在 `assets/payload/gadget.txt`（由 `-PenableGadgetProbe=true` 写入）。
+     * 触发条件：APK 内存在 `assets/payload/gadget.txt`（由 Gradle 属性 enableGadgetProbe=true 写入）。
      * 生产包不会带这个资产，因此这段代码永远不会执行。
      * 为什么用资产当开关而不是 BuildConfig：`:shell` 是纯 Java、零依赖模块，
      * 不引用 :app 的 BuildConfig；用「资产是否存在」判断最简单，也不会被 R8 影响。
@@ -191,7 +196,7 @@ public class StubApplication extends Application {
                 return;
             }
             String expected = new String(expectedRaw, StandardCharsets.UTF_8).trim().toLowerCase(Locale.US);
-            int actual = crcOfEntry(getApplicationInfo().sourceDir, "classes.dex");
+            int actual = crcOfClassesDex(getApplicationInfo().sourceDir);
             String actualHex = String.format(Locale.US, "%08x", actual & 0xFFFFFFFFL);
             if (!actualHex.equals(expected)) {
                 Log.e(TAG, "shell dex crc mismatch: actual=" + actualHex + " expected=" + expected);
@@ -205,12 +210,12 @@ public class StubApplication extends Application {
         }
     }
 
-    /** 计算 APK 内某个 entry 的 CRC32（低 32 位）。 */
-    private static int crcOfEntry(String apkPath, String entryName) throws Exception {
-        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(apkPath)) {
-            java.util.zip.ZipEntry entry = zip.getEntry(entryName);
+    /** 计算 APK 内 classes.dex 的 CRC32（低 32 位）。 */
+    private static int crcOfClassesDex(String apkPath) throws Exception {
+        try (ZipFile zip = new ZipFile(apkPath)) {
+            ZipEntry entry = zip.getEntry("classes.dex");
             if (entry == null) {
-                throw new IllegalStateException("missing " + entryName);
+                throw new IllegalStateException("missing classes.dex");
             }
             CRC32 crc = new CRC32();
             try (InputStream input = zip.getInputStream(entry)) {

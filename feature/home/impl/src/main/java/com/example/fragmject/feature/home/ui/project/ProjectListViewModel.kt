@@ -25,6 +25,5 @@ class ProjectListViewModel @Inject constructor(
 
     override fun onCleared() {
         pagerCache.clear()
-        super.onCleared()
     }
 }

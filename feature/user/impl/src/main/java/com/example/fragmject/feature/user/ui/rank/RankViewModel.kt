@@ -9,7 +9,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class RankViewModel @Inject constructor(
-    private val repo: CoinRankRepository,
+    repo: CoinRankRepository,
 ) : ViewModel() {
 
     val pagingFlow = repo.getCoinRankPagingData()

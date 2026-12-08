@@ -42,6 +42,5 @@ class SystemViewModel @Inject constructor(
 
     override fun onCleared() {
         pagerCache.clear()
-        super.onCleared()
     }
 }

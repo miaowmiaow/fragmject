@@ -10,7 +10,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class MyShareViewModel @Inject constructor(
-    private val repo: MyRepository,
+    repo: MyRepository,
     val collectState: CollectState,
 ) : ViewModel() {
 

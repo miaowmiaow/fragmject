@@ -28,6 +28,9 @@ internal object SensitiveClipboard {
                 putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
             }
         }
+        // getPrimaryClip() 可空而 setPrimaryClip() 非空，Kotlin 只把 primaryClip 合成成 val，
+        // 属性语法无法通过编译，故保留 setter 调用。
+        //noinspection UsePropertyAccessSyntax
         clipboard.setPrimaryClip(clip)
     }
 }

@@ -52,7 +52,7 @@ class PictureEditorViewModel @Inject constructor(
                 if (result != null) onSuccess(result) else onError()
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 onError()
             } finally {
                 _isSaving.value = false

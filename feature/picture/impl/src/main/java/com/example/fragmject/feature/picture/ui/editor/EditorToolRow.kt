@@ -84,7 +84,7 @@ internal fun EditorToolRow(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TOOLS.forEachIndexed { index, (name, icon) ->
+        TOOLS.forEachIndexed { index, [name, icon] ->
             val isSelected = index == controller.selectedToolIndex
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,

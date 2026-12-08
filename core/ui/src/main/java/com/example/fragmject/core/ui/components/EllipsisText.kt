@@ -54,7 +54,6 @@ private const val WIDTH_EPSILON = 1f
  *
  * 点击通过 [LinkAnnotation] 区分区域：正文触发 [onClick]，后缀切换展开态，二者互不干扰。
  *
- * @param cutAt 仅内部使用：-1 表示未截断；≥0 表示折叠态截断到的字符下标
  * @param animate 展开/收起时是否做尺寸动画；信息流等列表场景建议 false
  * @param onClick 正文点击回调；点击「...展开/...收起」只切换展开态，不触发本回调
  */
@@ -78,6 +77,7 @@ fun EllipsisText(
 
     var expand by remember { mutableStateOf(false) }
     // 源文本/行数/样式变化时重置为「未截断」，重新走一轮判定
+    // 仅内部使用：-1 表示未截断；≥0 表示折叠态截断到的字符下标
     var cutAt by remember(text, maxLines, style) { mutableIntStateOf(-1) }
 
     // 点击标注：后缀触发展开切换，正文触发外部 onClick，二者互不干扰。

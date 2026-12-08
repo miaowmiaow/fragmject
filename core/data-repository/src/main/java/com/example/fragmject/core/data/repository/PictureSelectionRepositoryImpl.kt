@@ -42,7 +42,7 @@ class PictureSelectionRepositoryImpl @Inject constructor(
             )
         }
         val dispositionName = encoded.substring(0, separator)
-        val disposition = PictureSelectionRepository.CaptureDisposition.values()
+        val disposition = PictureSelectionRepository.CaptureDisposition.entries
             .firstOrNull { it.name == dispositionName }
             ?: return null
         val uri = encoded.substring(separator + 1).takeIf { it.isNotBlank() } ?: return null

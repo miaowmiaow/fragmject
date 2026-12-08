@@ -26,10 +26,10 @@ typealias DetailContentRenderer = @Composable (NavKey) -> Unit
 val LocalSelectedDetailKey = staticCompositionLocalOf<NavKey?> { null }
 
 /** 清除详情面板（Back / 关闭）的回调。 */
-val LocalOnClearDetail = staticCompositionLocalOf<() -> Unit> { {} }
+val LocalOnClearDetail = staticCompositionLocalOf { {} }
 
 /** 详情面板渲染器。 */
 val LocalDetailContent = staticCompositionLocalOf<DetailContentRenderer> { { _ -> } }
 
 /** 返回上一级（框架级返回动作，随「全屏/面板」上下文覆盖）。 */
-val LocalOnNavigateUp = staticCompositionLocalOf<() -> Unit> { {} }
+val LocalOnNavigateUp = staticCompositionLocalOf { {} }

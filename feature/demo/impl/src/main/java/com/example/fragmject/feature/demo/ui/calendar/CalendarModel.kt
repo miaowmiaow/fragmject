@@ -80,7 +80,7 @@ class CalendarModel(
         localDay = today.dayOfMonth
 
         var offset = 0
-        for ((yearIndex, year) in YEAR_RANGE.withIndex()) {
+        for ([yearIndex, year] in YEAR_RANGE.withIndex()) {
             val firstDayOfYear = LocalDate.of(year, 1, 1).dayOfWeek.value
             val isLeapYear = year.isLeapYear()
             val yearType = (firstDayOfYear - 1) * 2 + if (isLeapYear) 1 else 0
@@ -153,13 +153,13 @@ class CalendarModel(
                     // 上月补齐格
                     cellIndex < firstDayOfMonth -> {
                         val d = daysInLastMonth - (firstDayOfMonth - cellIndex) + 1
-                        val (y, m) = adjustYearAndMonth(year, month, -1)
+                        val [y, m] = adjustYearAndMonth(year, month, -1)
                         CalendarDate(y, m, d, week)
                     }
                     // 下月补齐格
                     cellIndex >= (firstDayOfMonth + daysInMonth) -> {
                         val d = cellIndex - (firstDayOfMonth + daysInMonth) + 1
-                        val (y, m) = adjustYearAndMonth(year, month, 1)
+                        val [y, m] = adjustYearAndMonth(year, month, 1)
                         CalendarDate(y, m, d, week)
                     }
                     else -> {

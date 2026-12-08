@@ -83,7 +83,7 @@ class MediaRepositoryImpl @Inject constructor(
                 if (!file.exists()) {
                     MediaSaveResult(success = false)
                 } else {
-                    val (path, uri) = MediaStoreUtils.saveVideo(context, file)
+                    val [path, uri] = MediaStoreUtils.saveVideo(context, file)
                     MediaSaveResult(success = uri.isNotBlank(), path = path, uri = uri)
                 }
             }
@@ -96,7 +96,7 @@ class MediaRepositoryImpl @Inject constructor(
                 if (!file.exists()) {
                     MediaSaveResult(success = false)
                 } else {
-                    val (path, uri) = MediaStoreUtils.notifyAdded(context, file)
+                    val [path, uri] = MediaStoreUtils.notifyAdded(context, file)
                     MediaSaveResult(success = uri.isNotBlank(), path = path, uri = uri)
                 }
             }
@@ -131,7 +131,7 @@ class MediaRepositoryImpl @Inject constructor(
      * 仅当它报告失败（uri 为空）时才由本方法兜底删除，此时扫描已结束，不会与之竞争。
      */
     private suspend fun handOffImage(file: File): MediaSaveResult {
-        val (path, uri) = MediaStoreUtils.saveImage(context, file)
+        val [path, uri] = MediaStoreUtils.saveImage(context, file)
         if (uri.isBlank()) file.delete()
         return MediaSaveResult(success = uri.isNotBlank(), path = path, uri = uri)
     }

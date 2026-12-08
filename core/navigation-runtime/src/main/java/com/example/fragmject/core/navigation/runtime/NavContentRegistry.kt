@@ -57,6 +57,6 @@ class NavContentRegistry {
     fun forEach(
         action: (KClass<out NavKey>, @Composable (NavKey) -> Unit) -> Unit,
     ) {
-        contents.forEach { (clazz, content) -> action(clazz, content) }
+        contents.forEach { [clazz, content] -> action(clazz, content) }
     }
 }

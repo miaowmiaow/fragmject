@@ -26,7 +26,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
  * 保证 Hilt 注入链路（`hiltViewModel()`）在 DetailPane 内同样可用。
  */
 @Composable
-public fun ProvideDetailPaneViewModelStore(
+fun ProvideDetailPaneViewModelStore(
     key: Any?,
     content: @Composable () -> Unit,
 ) {

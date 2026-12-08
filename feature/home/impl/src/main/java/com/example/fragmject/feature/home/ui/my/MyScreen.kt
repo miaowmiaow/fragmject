@@ -121,7 +121,7 @@ private fun MyMenu(navigators: Navigators) {
             "系统设置" to { navigators.user.openSetting() },
         )
     }
-    items.forEachIndexed { index, (title, action) ->
+    items.forEachIndexed { index, [title, action] ->
         ArrowRightItem(title) { action() }
         if (index != items.lastIndex) {
             HorizontalDivider()

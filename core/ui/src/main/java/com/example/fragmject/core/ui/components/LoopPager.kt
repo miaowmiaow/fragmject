@@ -116,9 +116,9 @@ fun <T> LoopHorizontalPager(
         return
     }
     val pageCount = data.size
-    val (pagerState, startIndex) = rememberLoopPagerState(pageCount)
+    val (state, startIndex) = rememberLoopPagerState(pageCount)
     AutoLoopScrollEffect(
-        pagerState = pagerState,
+        pagerState = state,
         pageCount = pageCount,
         enabled = autoScrollEnabled,
     )
@@ -129,7 +129,7 @@ fun <T> LoopHorizontalPager(
         contentAlignment = Alignment.BottomCenter,
     ) {
         HorizontalPager(
-            state = pagerState,
+            state = state,
             contentPadding = contentPadding,
             modifier = Modifier
                 .fillMaxSize()
@@ -138,7 +138,7 @@ fun <T> LoopHorizontalPager(
             val currPage = (page - startIndex).floorMod(pageCount)
             content(
                 currPage,
-                ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue,
+                ((state.currentPage - page) + state.currentPageOffsetFraction).absoluteValue,
                 data[currPage],
             )
         }
@@ -151,7 +151,7 @@ fun <T> LoopHorizontalPager(
                 horizontalArrangement = Arrangement.Center,
             ) {
                 repeat(pageCount) { iteration ->
-                    val currentPage = (pagerState.currentPage - startIndex).floorMod(pageCount)
+                    val currentPage = (state.currentPage - startIndex).floorMod(pageCount)
                     val color = if (currentPage == iteration) AppColors.orange else AppColors.theme
                     Box(
                         modifier = Modifier
@@ -180,9 +180,9 @@ fun <T> LoopVerticalPager(
         return
     }
     val pageCount = data.size
-    val (pagerState, startIndex) = rememberLoopPagerState(pageCount)
+    val (state, startIndex) = rememberLoopPagerState(pageCount)
     AutoLoopScrollEffect(
-        pagerState = pagerState,
+        pagerState = state,
         pageCount = pageCount,
         enabled = autoScrollEnabled,
     )
@@ -193,7 +193,7 @@ fun <T> LoopVerticalPager(
         contentAlignment = Alignment.BottomCenter,
     ) {
         VerticalPager(
-            state = pagerState,
+            state = state,
             contentPadding = contentPadding,
             userScrollEnabled = userScrollEnabled,
             modifier = Modifier
@@ -212,7 +212,7 @@ fun <T> LoopVerticalPager(
                 verticalArrangement = Arrangement.Center,
             ) {
                 repeat(pageCount) { iteration ->
-                    val currentPage = (pagerState.currentPage - startIndex).floorMod(pageCount)
+                    val currentPage = (state.currentPage - startIndex).floorMod(pageCount)
                     val color = if (currentPage == iteration)
                         AppColors.orange
                     else

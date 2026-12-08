@@ -8,6 +8,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import androidx.core.content.edit
 
 /**
  * 网页链接打开方式：默认新开页，保持改造前行为。
@@ -25,7 +26,7 @@ class SharedPreferencesWebLinkOpenSettings @Inject constructor(
     override val openInNewPage: StateFlow<Boolean> = _openInNewPage.asStateFlow()
 
     override fun setOpenInNewPage(value: Boolean) {
-        prefs.edit().putBoolean(KEY_OPEN_IN_NEW_PAGE, value).apply()
+        prefs.edit { putBoolean(KEY_OPEN_IN_NEW_PAGE, value) }
         _openInNewPage.value = value
     }
 

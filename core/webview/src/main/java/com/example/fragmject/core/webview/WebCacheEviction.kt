@@ -43,7 +43,7 @@ internal fun evictionCandidates(files: List<File>, maxFiles: Int, maxBytes: Long
     if (excessFiles == 0 && totalBytes <= maxBytes) return emptyList()
 
     val victims = ArrayList<File>()
-    for ((file, _, size) in entries.sortedBy { it.second }) {
+    for ([file, _, size] in entries.sortedBy { it.second }) {
         if (excessFiles <= 0 && totalBytes <= maxBytes) break
         totalBytes -= size
         excessFiles--

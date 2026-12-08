@@ -43,7 +43,7 @@ fun PictureSelectorScreen(
     val queryError by flowState.queryError.collectAsStateWithLifecycle()
 
     val selectPositionMap = remember(selectedUris) {
-        selectedUris.withIndex().associate { (num, uri) -> uri to (num + 1) }
+        selectedUris.withIndex().associate { [num, uri] -> uri to (num + 1) }
     }
 
     val storagePermissions = remember { storagePermissionsForApi(Build.VERSION.SDK_INT) }

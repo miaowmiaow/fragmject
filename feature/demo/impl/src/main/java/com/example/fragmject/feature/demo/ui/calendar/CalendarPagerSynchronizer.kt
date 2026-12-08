@@ -24,7 +24,7 @@ internal class CalendarPagerSynchronizer(
      *
      * @param selectedWeek 当前选中的周序号（月模式下的入口值）
      */
-    suspend fun sync(
+    fun sync(
         page: Int,
         isWeekMode: Boolean,
         selectedDate: LocalDate?,

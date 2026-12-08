@@ -196,13 +196,13 @@ internal object LunarAlmanac {
     }
 
     internal fun getYiJi(year: Int, month: Int): ArrayList<String?> {
-        var num_y = -1
-        var num_m = (year - 1900) * 12 + month - 1 + 12
-        var num_d: Int
+        var numY = -1
+        var numM = (year - 1900) * 12 + month - 1 + 12
+        var numD: Int
         var mLMonth = 1
         var mLDay = 1
-        var mLun_x = 0
-        val days_of_month = LunarUtils.getDaysOfMonth(year, month)
+        var mLunX = 0
+        val daysOfMonth = LunarUtils.getDaysOfMonth(year, month)
         val yiji = ArrayList<String?>()
 
 
@@ -218,41 +218,41 @@ internal object LunarAlmanac {
         //Calendar cal = Calendar.getInstance();
         //cal.set(year, month, 1, 0, 0, 0);
         //1900/1/1与 1970/1/1 相差25567日, 1900/1/1 日柱为甲戌日(60进制10)
-        for (i in 0 until days_of_month) {
-            if (mLDay > mLun_x) {
+        for (i in 0 until daysOfMonth) {
+            if (mLDay > mLunX) {
                 val `var` = LunarUtils.getLunarDateInt(year, month, i + 1)
                 val mLYear = `var` / 10000
                 mLMonth = (`var` % 10000) / 100
                 mLDay = (`var` - mLYear * 10000 - mLMonth * 100)
-                mLun_x =
+                mLunX =
                     if ((LunarUtils.leapMonth(mLYear) != 0)) LunarUtils.leapDays(mLYear) else LunarUtils.monthDays(mLYear, mLMonth)
             }
             //依节气调整二月分的年柱, 以立春为界
             if (month == 2 && (i + 1) == term2) {
                 //cY = cyclicalm(year-1900 + 36);
-                num_y = year - 1900 + 36
+                numY = year - 1900 + 36
             }
             //依节气 调整月柱, 以「节」为界
             if ((i + 1) == firstNode) {
-                num_m = (year - 1900) * 12 + month + 12
+                numM = (year - 1900) * 12 + month + 12
                 //cM = cyclicalm(num_m);
             }
             //日柱
             //cD = cyclicalm(dayCyclical + i);
-            num_d = (LunarUtils.getDaysOfTwoDate(1900, 1, 1, year, month, 1) + 10) + i
+            numD = (LunarUtils.getDaysOfTwoDate(1900, 1, 1, year, month, 1) + 10) + i
 
             mLDay++
             var str = calConv2(
-                num_y % 12,
-                num_m % 12,
-                num_d % 12,
-                num_y % 10,
-                num_d % 10,
+                numY % 12,
+                numM % 12,
+                numD % 12,
+                numY % 10,
+                numD % 10,
                 mLMonth,
                 mLDay - 1
             )
             if (str == null) {
-                val `var` = LunarTables.JC[num_m % 12][num_d % 12]
+                val `var` = LunarTables.JC[numM % 12][numD % 12]
                 str = jcrt(`var`)
             }
             yiji.add(str)
@@ -266,14 +266,13 @@ internal object LunarAlmanac {
      * */
     internal fun getYiJi(year: Int, month: Int, day: Int): String {
         var day = day
-        var num_y = -1
-        var num_m = (year - 1900) * 12 + month - 1 + 12
-        val num_d: Int
-        var mLMonth = 1
-        var mLDay = 1
-        val days_of_month = LunarUtils.getDaysOfMonth(year, month)
+        var numY = -1
+        var numM = (year - 1900) * 12 + month - 1 + 12
+        var mLMonth: Int
+        var mLDay: Int
+        val daysOfMonth = LunarUtils.getDaysOfMonth(year, month)
 
-        if (day > days_of_month) day = days_of_month
+        if (day > daysOfMonth) day = daysOfMonth
 
 
         //年柱 1900年立春后为庚子年(60进制36)
@@ -284,13 +283,13 @@ internal object LunarAlmanac {
 
         if (month == 2 && day == term2) {
             //cY = cyclicalm(year-1900 + 36);//依节气调整二月分的年柱, 以立春为界
-            num_y = year - 1900 + 36
+            numY = year - 1900 + 36
         }
         if (day == firstNode) {
-            num_m = (year - 1900) * 12 + month + 12 //依节气 调整月柱, 以「节」为界
+            numM = (year - 1900) * 12 + month + 12 //依节气 调整月柱, 以「节」为界
             //cM = cyclicalm(num_m);
         }
-        num_d = (LunarUtils.getDaysOfTwoDate(1900, 1, 1, year, month, 1) + 10) + day - 1
+        val numD: Int = (LunarUtils.getDaysOfTwoDate(1900, 1, 1, year, month, 1) + 10) + day - 1
 
         val `var` = LunarUtils.getLunarDateInt(year, month, day)
         val mLYear = `var` / 10000
@@ -299,9 +298,9 @@ internal object LunarAlmanac {
 
 
         var str =
-            calConv2(num_y % 12, num_m % 12, num_d % 12, num_y % 10, num_d % 10, mLMonth, mLDay)
+            calConv2(numY % 12, numM % 12, numD % 12, numY % 10, numD % 10, mLMonth, mLDay)
         if (str == null) {
-            str = jcrt(LunarTables.JC[num_m % 12][num_d % 12])
+            str = jcrt(LunarTables.JC[numM % 12][numD % 12])
         }
         return str
     }

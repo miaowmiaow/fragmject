@@ -190,7 +190,7 @@ object OtpMigrationUri {
         val reader = ProtoReader(bytes)
         val result = ArrayList<OtpParameters>()
         while (reader.hasNext()) {
-            val (field, wireType) = reader.readTag()
+            val [field, wireType] = reader.readTag()
             if (field == 1 && wireType == WIRE_LEN) {
                 result += readOtpParameters(reader.readLengthDelimited())
             } else {
@@ -210,7 +210,7 @@ object OtpMigrationUri {
         var counter = 0L
         val reader = ProtoReader(bytes)
         while (reader.hasNext()) {
-            val (field, wireType) = reader.readTag()
+            val [field, wireType] = reader.readTag()
             when (field) {
                 1 if wireType == WIRE_LEN -> secret = reader.readLengthDelimited()
                 2 if wireType == WIRE_LEN -> name = reader.readString()

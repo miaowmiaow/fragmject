@@ -125,8 +125,8 @@ object LunarUtils {
      * */
     fun getLunarDateInt(year: Int, month: Int, day: Int): Int {
         // lDateInt 编码：yyyymmdd，如 20240315
-        val (lYear, offsetInYear) = resolveLunarYear(year, month, day)
-        val (lMonth, lDay) = resolveLunarMonthDay(lYear, offsetInYear)
+        val [lYear, offsetInYear] = resolveLunarYear(year, month, day)
+        val [lMonth, lDay] = resolveLunarMonthDay(lYear, offsetInYear)
         return lYear * 10000 + lMonth * 100 + lDay
     }
 
@@ -306,9 +306,9 @@ object LunarUtils {
         if (lMonth == 12 && lDay == monthDays(lYear, 12)) "除夕" else null
 
     fun getDaysOfMonth(year: Int, month: Int): Int { //返回公历year年month月的当月总天数
-        return when {
-            month == 2 -> if (isLeapYear(year)) 29 else 28
-            month in LONG_MONTHS -> 31
+        return when (month) {
+            2 -> if (isLeapYear(year)) 29 else 28
+            in LONG_MONTHS -> 31
             else -> 30
         }
     }

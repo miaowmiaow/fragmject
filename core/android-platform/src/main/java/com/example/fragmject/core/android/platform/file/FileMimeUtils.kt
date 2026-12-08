@@ -53,7 +53,7 @@ private val HEAD_CODE_MIME_TYPES: List<Pair<String, String>> = listOf(
 
 internal fun parseHeadCodeInternal(headCode: String): String {
     val head = headCode.uppercase(Locale.getDefault())
-    return HEAD_CODE_MIME_TYPES.firstOrNull { (magic, _) -> head.startsWith(magic) }?.second ?: "*/*"
+    return HEAD_CODE_MIME_TYPES.firstOrNull { [magic, _] -> head.startsWith(magic) }?.second ?: "*/*"
 }
 
 internal fun readFileHeadStringInternal(file: File): String {

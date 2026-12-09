@@ -50,7 +50,7 @@ class OkHttpFileDownloader(
         try {
             val okRequest = Request.Builder()
                 .url(url)
-                .apply { headers.forEach { [k, v] -> addHeader(k, v) } }
+                .apply { headers.forEach { addHeader(it.key, it.value) } }
                 .build()
 
             val call = client.newCall(okRequest)

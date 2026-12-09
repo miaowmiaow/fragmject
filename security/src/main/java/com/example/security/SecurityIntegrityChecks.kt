@@ -139,7 +139,7 @@ internal fun extractSelfSo(facts: SecurityFacts): File? {
  * 资源完整性在密码学上已被保证；本方法是「签名校验被绕过」时的二次兜底。
  */
 internal fun verifyResourceIntegrity(facts: SecurityFacts, config: SecurityConfig): Boolean {
-    return config.expectedResourceSha256.isEmpty() || config.expectedResourceSha256.all { [entryName, expected] ->
+    return config.expectedResourceSha256.isEmpty() || config.expectedResourceSha256.all { (entryName, expected) ->
         val actual = facts.apkEntrySha256(entryName) ?: return false
         actual.normalizeSha256() == expected.normalizeSha256()
     }

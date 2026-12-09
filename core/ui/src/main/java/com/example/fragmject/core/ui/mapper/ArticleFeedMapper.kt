@@ -66,7 +66,7 @@ fun Article.toFeedCardUIState(
 /** 用「·」拼接多级章节名。 */
 private fun formatChapterName(vararg names: String): String {
     val stringBuilder = StringBuilder()
-    for ([index, name] in names.withIndex()) {
+    names.forEachIndexed { index, name ->
         if (index > 0) stringBuilder.append("·")
         stringBuilder.append(name)
     }

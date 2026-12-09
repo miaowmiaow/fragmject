@@ -125,8 +125,8 @@ object LunarUtils {
      * */
     fun getLunarDateInt(year: Int, month: Int, day: Int): Int {
         // lDateInt 编码：yyyymmdd，如 20240315
-        val [lYear, offsetInYear] = resolveLunarYear(year, month, day)
-        val [lMonth, lDay] = resolveLunarMonthDay(lYear, offsetInYear)
+        val (lYear, offsetInYear) = resolveLunarYear(year, month, day)
+        val (lMonth, lDay) = resolveLunarMonthDay(lYear, offsetInYear)
         return lYear * 10000 + lMonth * 100 + lDay
     }
 

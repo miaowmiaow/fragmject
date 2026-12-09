@@ -47,7 +47,7 @@ internal class DebugHttpLogger(
         val startNs = System.nanoTime()
 
         sink("--> ${request.method} ${displayUrl(request.url, sensitive)}")
-        request.headers.forEach { [name, value] -> sink("$name: ${maskedValue(name, value)}") }
+        request.headers.forEach { sink("${it.first}: ${maskedValue(it.first, it.second)}") }
         if (request.body != null) sink("--> (request body omitted)")
 
         val response = try {
@@ -59,7 +59,7 @@ internal class DebugHttpLogger(
 
         val tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNs)
         sink("<-- ${response.code} ${request.method} ${displayUrl(request.url, sensitive)} (${tookMs}ms)")
-        response.headers.forEach { [name, value] -> sink("$name: ${maskedValue(name, value)}") }
+        response.headers.forEach { sink("${it.first}: ${maskedValue(it.first, it.second)}") }
         if (logResponseBody && !sensitive) {
             bodyPreview(response)?.let { sink("<-- body: $it") }
         }

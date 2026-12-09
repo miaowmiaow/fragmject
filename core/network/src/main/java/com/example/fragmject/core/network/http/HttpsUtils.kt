@@ -24,7 +24,7 @@ object HttpsUtils {
         val certificateFactory = CertificateFactory.getInstance("X.509")
         val keyStore = KeyStore.getInstance(KeyStore.getDefaultType())
         keyStore.load(null)
-        for ([index, certificate] in certificates.withIndex()) {
+        certificates.forEachIndexed { index, certificate ->
             val certificateAlias = (index).toString()
             keyStore.setCertificateEntry(
                 certificateAlias,

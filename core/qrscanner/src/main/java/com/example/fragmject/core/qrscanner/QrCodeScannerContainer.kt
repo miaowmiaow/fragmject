@@ -1,9 +1,5 @@
 package com.example.fragmject.core.qrscanner
 
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.ImageAnalysis.COORDINATE_SYSTEM_ORIGINAL
 import androidx.camera.mlkit.vision.MlKitAnalyzer
 import androidx.camera.view.LifecycleCameraController
@@ -11,7 +7,6 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -41,51 +36,31 @@ internal fun resolveQrContent(isUrl: Boolean, url: String?, rawValue: String?): 
  * 归属 core 引擎层（与 `core:webview` / `core:image-editor` 同类）：feature 之间不能互相
  * 依赖，因此这类「平台相关 UI 能力」必须有共享落点，不能留在某个 feature 内。
  *
+ * ============================ 权限与会话都交给 [state] ============================
+ * - 权限：未授权时本容器**不渲染相机**，由调用方按 `state.permissionStatus` 展示引导卡片；
+ *   权限请求、永久拒绝判定、跳系统设置都在 [rememberQrScannerSession] 里，只有一份实现。
+ * - 会话：识别成功后分析器会被关闭；需要重扫时调用 `state.restart()`，重建细节（AndroidView
+ *   的 key）在容器内部，调用方不再需要自己维护 restartKey。
+ *
  * 职责边界：
- * - **负责**：CAMERA 权限申请、生命周期绑定、识别到后关闭分析器并只回调一次 [onResult]；
+ * - **负责**：生命周期绑定、识别后关闭分析器并只回调一次 [onResult]；
  * - **不负责**结果展示（提示、弹窗、后续业务），这些由调用方决定，
  *   避免引擎层夹带业务 UI。
  *
  * 调用方可用 [overlay] 在预览之上绘制取景框、扫描线、状态指示器等自有装饰；
  * 若自带装饰已足够表达「识别到了」，可用 [drawBoundingBox] = false 关掉引擎自带的黄框。
- * 两个参数都有默认值，不影响既有调用方（如 demo）。
- *
- * 识别成功或失败后分析器会被关闭（保证只回调一次）。需要重新扫描时，调用方递增
- * [restartKey] 即可重建 [AndroidView] 并重新注册分析器；当前会话的相机在重建/离开时
- * 会解绑，不会在后台继续采集。
  */
 @Composable
 fun QrCodeScannerContainer(
+    state: QrScannerSession,
     onResult: (String) -> Unit,
     modifier: Modifier = Modifier,
-    onPermissionDenied: () -> Unit = {},
     drawBoundingBox: Boolean = true,
-    restartKey: Any? = null,
     overlay: @Composable () -> Unit = {},
 ) {
+    if (!state.permissionStatus.isGranted) return
+
     val context = LocalContext.current
-    var hasPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED,
-        )
-    }
-    val requestPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        if (granted) {
-            hasPermission = true
-        } else {
-            onPermissionDenied()
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        if (!hasPermission) requestPermission.launch(Manifest.permission.CAMERA)
-    }
-
-    if (!hasPermission) return
-
     val lifecycleOwner = LocalLifecycleOwner.current
     var scanner by remember { mutableStateOf<BarcodeScanner?>(null) }
     // 跨重启复用同一个 controller：连接池/线程池不必反复创建，重启时只需重新注册分析器。
@@ -100,32 +75,39 @@ fun QrCodeScannerContainer(
     }
 
     Box(modifier = modifier) {
-        key(restartKey) {
+        key(state.restartToken) {
             AndroidView(
                 modifier = Modifier.matchParentSize(),
                 factory = { ctx ->
+                    state.onScanStarted()
                     PreviewView(ctx).also { previewView ->
-                        val options = BarcodeScannerOptions.Builder()
-                            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                            .build()
-                        scanner = BarcodeScanning.getClient(options).also { barcodeScanner ->
-                            cameraController.setImageAnalysisAnalyzer(
-                                ContextCompat.getMainExecutor(ctx),
-                                MlKitAnalyzer(
-                                    listOf(barcodeScanner),
-                                    COORDINATE_SYSTEM_ORIGINAL,
+                        runCatching {
+                            val options = BarcodeScannerOptions.Builder()
+                                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                                .build()
+                            scanner = BarcodeScanning.getClient(options).also { barcodeScanner ->
+                                cameraController.setImageAnalysisAnalyzer(
                                     ContextCompat.getMainExecutor(ctx),
-                                ) { result: MlKitAnalyzer.Result? ->
-                                    val barcode = result?.getValue(barcodeScanner)?.firstOrNull()
-                                        ?: return@MlKitAnalyzer
-                                    // 先关闭分析器再回调，确保只回调一次且回调期间不再收到新帧
-                                    barcodeScanner.close()
-                                    deliverBarcode(barcode, previewView, drawBoundingBox, onResult)
-                                },
-                            )
+                                    MlKitAnalyzer(
+                                        listOf(barcodeScanner),
+                                        COORDINATE_SYSTEM_ORIGINAL,
+                                        ContextCompat.getMainExecutor(ctx),
+                                    ) { result: MlKitAnalyzer.Result? ->
+                                        val barcode = result?.getValue(barcodeScanner)?.firstOrNull()
+                                            ?: return@MlKitAnalyzer
+                                        // 先关闭分析器再回调，确保只回调一次且回调期间不再收到新帧
+                                        barcodeScanner.close()
+                                        state.onScanDelivered()
+                                        deliverBarcode(barcode, previewView, drawBoundingBox, onResult)
+                                    },
+                                )
+                            }
+                            cameraController.bindToLifecycle(lifecycleOwner)
+                            previewView.controller = cameraController
+                        }.onFailure { error ->
+                            // 相机被占用 / 无可用相机：交给调用方提示，而不是静默黑屏
+                            state.onCameraError(error.message ?: "相机启动失败")
                         }
-                        cameraController.bindToLifecycle(lifecycleOwner)
-                        previewView.controller = cameraController
                     }
                 },
                 onRelease = {

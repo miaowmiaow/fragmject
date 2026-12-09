@@ -1,75 +1,75 @@
-package com.example.fragmject.feature.picture.ui.editor
+package com.example.fragmject.core.image.editor
 
 import android.graphics.Bitmap
-import com.example.fragmject.core.image.editor.ImageEditorEngine
-import com.example.fragmject.core.image.editor.SaveResult
-import com.example.fragmject.core.testing.MainDispatcherRule
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 
 /**
- * 保存编排契约：ViewModel 只负责串行化与状态，保存动作由调用方提供。
+ * 保存编排契约：runner 只负责串行化与状态，保存动作由调用方提供。
  *
- * 因为不再接收 `produce: () -> Bitmap?`，这些用例可以在 JVM 上完整覆盖
+ * 因为不接收 `produce: () -> Bitmap?` 作为主入口，这些用例可以在 JVM 上完整覆盖
  * 成功 / 失败 / 异常 / 取消 / 重复点击，无需构造 `Bitmap`。
  */
-class PictureEditorViewModelTest {
-
-    @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
+@OptIn(ExperimentalCoroutinesApi::class)
+class ImageEditorSaveRunnerTest {
 
     @Test
     fun `save success delivers the result and resets isSaving`() = runTest {
-        val viewModel = PictureEditorViewModel(NoopEngine())
+        val runner = ImageEditorSaveRunner(NoopEngine(), this)
         var delivered: SaveResult? = null
         var failed = false
 
-        viewModel.save(
+        runner.save(
             saveAction = { SaveResult("path", "uri") },
             onSuccess = { delivered = it },
             onError = { failed = true },
         )
+        assertTrue(runner.isSaving)
+        advanceUntilIdle()
 
         assertEquals(SaveResult("path", "uri"), delivered)
         assertFalse(failed)
-        assertFalse(viewModel.isSaving.value)
+        assertFalse(runner.isSaving)
     }
 
     @Test
     fun `save failure reports error and resets isSaving`() = runTest {
-        val viewModel = PictureEditorViewModel(NoopEngine())
+        val runner = ImageEditorSaveRunner(NoopEngine(), this)
         var delivered: SaveResult? = null
         var failed = false
 
-        viewModel.save(
+        runner.save(
             saveAction = { null },
             onSuccess = { delivered = it },
             onError = { failed = true },
         )
+        advanceUntilIdle()
 
         assertTrue(failed)
         assertEquals(null, delivered)
-        assertFalse(viewModel.isSaving.value)
+        assertFalse(runner.isSaving)
     }
 
     @Test
     fun `repeated taps while saving are ignored`() = runTest {
-        val viewModel = PictureEditorViewModel(NoopEngine())
+        val runner = ImageEditorSaveRunner(NoopEngine(), this)
         val gate = CompletableDeferred<Unit>()
         var calls = 0
         var delivered: SaveResult? = null
 
-        viewModel.save(
+        runner.save(
             saveAction = {
                 calls++
                 gate.await()
@@ -78,9 +78,10 @@ class PictureEditorViewModelTest {
             onSuccess = { delivered = it },
             onError = {},
         )
-        assertTrue(viewModel.isSaving.value)
+        assertTrue(runner.isSaving)
+        runCurrent()
 
-        viewModel.save(
+        runner.save(
             saveAction = {
                 calls++
                 SaveResult("second", "uri")
@@ -91,32 +92,34 @@ class PictureEditorViewModelTest {
         assertEquals(1, calls)
 
         gate.complete(Unit)
+        advanceUntilIdle()
         assertEquals("first", delivered?.path)
-        assertFalse(viewModel.isSaving.value)
+        assertFalse(runner.isSaving)
     }
 
     @Test
     fun `exception is mapped to error instead of crashing`() = runTest {
-        val viewModel = PictureEditorViewModel(NoopEngine())
+        val runner = ImageEditorSaveRunner(NoopEngine(), this)
         var failed = false
 
-        viewModel.save(
+        runner.save(
             saveAction = { throw IllegalStateException("disk full") },
             onSuccess = {},
             onError = { failed = true },
         )
+        advanceUntilIdle()
 
         assertTrue(failed)
-        assertFalse(viewModel.isSaving.value)
+        assertFalse(runner.isSaving)
     }
 
     @Test
     fun `saveBitmap 在后台线程合成位图`() = runTest {
-        val viewModel = PictureEditorViewModel(NoopEngine())
+        val runner = ImageEditorSaveRunner(NoopEngine(), this)
         val callerThread = Thread.currentThread()
         var produceThread: Thread? = null
 
-        val result = viewModel.saveBitmap {
+        val result = runner.saveBitmap {
             produceThread = Thread.currentThread()
             null
         }
@@ -127,17 +130,18 @@ class PictureEditorViewModelTest {
 
     @Test
     fun `cancellation is rethrown without reporting an error`() = runTest {
-        val viewModel = PictureEditorViewModel(NoopEngine())
+        val runner = ImageEditorSaveRunner(NoopEngine(), this)
         var failed = false
 
-        viewModel.save(
+        runner.save(
             saveAction = { throw CancellationException("cancelled") },
             onSuccess = {},
             onError = { failed = true },
         )
+        advanceUntilIdle()
 
         assertFalse("取消不能降级成保存失败", failed)
-        assertFalse(viewModel.isSaving.value)
+        assertFalse(runner.isSaving)
     }
 }
 

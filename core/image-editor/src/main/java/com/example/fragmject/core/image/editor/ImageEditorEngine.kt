@@ -18,12 +18,12 @@ import javax.inject.Singleton
 data class SaveResult(val path: String, val uri: String)
 
 /**
- * 图片编辑引擎：对外提供「位图加载 + 编辑保存」闭环能力。
+ * 图片编辑引擎：模块内部的「位图加载 + 编辑保存」能力。
  *
- * 以接口暴露是为了让 feature 侧可注入替身（T-14）：`Bitmap` 无法在 JVM 单测中构造，
- * 具体实现 [DefaultImageEditorEngine] 依赖 `Context` 与平台解码，测试只能通过 fake 绕开。
+ * 不对外暴露：UI 入口是 [ImageEditorSession]；本接口只用于同模块测试注入替身
+ * （`Bitmap` 无法在 JVM 单测中构造，具体实现依赖 `Context` 与平台解码）。
  */
-interface ImageEditorEngine {
+internal interface ImageEditorEngine {
 
     /** 保存进度 0f~1f，供 UI 显示「保存中」。 */
     val saveProgress: Flow<Float>
@@ -41,11 +41,11 @@ interface ImageEditorEngine {
 /**
  * 默认实现：解码走 android-platform，落盘走 [ImageSaveCoordinator]。
  *
- * feature 只与 [ImageEditorEngine] 接口交互，不直接接触平台解码
+ * [ImageEditorSession] 通过本接口加载/保存位图，不直接接触平台解码
  * （android-platform）或数据实现（data-repository）的任何类型。
  */
 @Singleton
-class DefaultImageEditorEngine @Inject constructor(
+internal class DefaultImageEditorEngine @Inject constructor(
     @ApplicationContext private val context: Context,
     private val saveCoordinator: ImageSaveCoordinator,
 ) : ImageEditorEngine {

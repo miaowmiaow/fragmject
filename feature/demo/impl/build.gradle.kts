@@ -31,7 +31,6 @@ dependencies {
     implementation(project(":core:navigation-contract"))
     implementation(project(":core:webview"))
 
-    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.paging.compose)
     // 显式声明：使用 androidx.core.content.ContextCompat / androidx.core.view.*（core-ktx）
     implementation(libs.androidx.core.ktx)
@@ -42,9 +41,6 @@ dependencies {
 
     // Coil
     implementation(libs.coil.compose)
-
-    // Camera / Barcode
-    implementation(project(":core:qrscanner"))
 
     // Coroutines
     implementation(libs.kotlinx.coroutines)

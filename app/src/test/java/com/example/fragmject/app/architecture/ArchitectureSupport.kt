@@ -46,7 +46,7 @@ internal object ArchitectureSupport {
      * 因此不必进 §6.6。判据是「**有没有直接使用能力**」，不是「是不是 core 模块」：
      * - 在名单内：`:app` 只是为了装配（`@Module` / 导航渲染器 / 主题包装），源码里不调用具体能力；
      * - 不在名单内（如 `:core:pet`、`:core:webview`）：`:app` 直接调用了它的能力
-     *   （`webViewPool.install()`、`FishPet`），必须在 §6.6 登记并写理由。
+     *   （`webViewPool.install()`、`FishPetHost`），必须在 §6.6 登记并写理由。
      *
      * 条目数受 [APP_CORE_AGGREGATE_CAP] 约束（只允许减少）。
      */

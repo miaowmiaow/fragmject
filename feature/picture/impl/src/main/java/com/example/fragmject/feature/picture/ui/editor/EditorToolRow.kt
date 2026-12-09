@@ -22,8 +22,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.fragmject.core.designsystem.AppColors
-import com.example.fragmject.core.image.editor.components.EditorMode
-import com.example.fragmject.core.image.editor.components.PictureEditorState
+import com.example.fragmject.core.image.editor.components.ImageEditorMode
 
 /** 工具栏项：名称 + 图标，顺序即 [EditorToolRow] 里的 index 语义。 */
 private val TOOLS: List<Pair<String, ImageVector>> = listOf(
@@ -34,46 +33,52 @@ private val TOOLS: List<Pair<String, ImageVector>> = listOf(
     "马赛克" to Icons.Filled.GridOn,
 )
 
+/** 工具下标：与 [TOOLS] 顺序一致。文字与裁剪是一次性动作，不占选中态。 */
+private const val TOOL_GRAFFITI = 0
+private const val TOOL_STICKER = 1
+private const val TOOL_TEXT = 2
+private const val TOOL_CROP = 3
+private const val TOOL_MOSAIC = 4
+
 /**
  * 底部工具栏：五个工具按钮。
  *
  * 点击语义：再次点击当前工具 = 收起；否则切换到该工具并收起其它附加栏。
  * 贴纸/文字/裁剪这三项需要外部配合（拉起图库、弹面板、开子页），故通过回调上抛。
+ *
+ * 选中态与 mode 的同步由 [EditorToolbarController] 负责；**文字/裁剪不改变选中态**，
+ * 它们只是动作，关闭子流程后仍停留在进入前的工具上。
  */
 @Composable
 internal fun EditorToolRow(
     controller: EditorToolbarController,
-    editorState: PictureEditorState,
     onRequestSticker: () -> Unit,
     onRequestText: () -> Unit,
     onRequestClip: () -> Unit,
 ) {
     fun onToolClick(index: Int) {
-        val isSelected = index == controller.selectedToolIndex
-        controller.showColorBar = false
-        controller.showMosaicUndo = false
-        if (isSelected) {
-            controller.selectedToolIndex = -1
-            editorState.setMode(EditorMode.STICKER)
-            return
-        }
-        controller.selectedToolIndex = index
         when (index) {
-            0 -> {
-                controller.showColorBar = true
-                editorState.setMode(EditorMode.GRAFFITI)
+            TOOL_GRAFFITI -> controller.toggle(
+                index = TOOL_GRAFFITI,
+                mode = ImageEditorMode.GRAFFITI,
+                colorBar = true,
+            )
+
+            TOOL_STICKER -> {
+                val wasSelected = controller.selectedToolIndex == TOOL_STICKER
+                controller.toggle(index = TOOL_STICKER, mode = ImageEditorMode.STICKER)
+                if (!wasSelected) onRequestSticker()
             }
 
-            1 -> onRequestSticker()
+            TOOL_TEXT -> onRequestText()
 
-            2 -> onRequestText()
+            TOOL_CROP -> onRequestClip()
 
-            3 -> onRequestClip()
-
-            4 -> {
-                controller.showMosaicUndo = true
-                editorState.setMode(EditorMode.MOSAIC)
-            }
+            TOOL_MOSAIC -> controller.toggle(
+                index = TOOL_MOSAIC,
+                mode = ImageEditorMode.MOSAIC,
+                mosaicUndo = true,
+            )
         }
     }
 

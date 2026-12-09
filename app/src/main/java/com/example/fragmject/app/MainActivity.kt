@@ -28,8 +28,6 @@ import androidx.navigation3.runtime.deeplink.DeepLinkRequest
 import com.example.fragmject.app.navigation.AppNavGraph
 import com.example.fragmject.app.navigation.NavigationDispatcher
 import com.example.fragmject.app.navigation.resolveDeepLinkBackStack
-import com.example.fragmject.app.ui.pet.PetHost
-import com.example.fragmject.app.ui.pet.rememberPetInputHub
 import com.example.fragmject.core.designsystem.AppTheme
 import com.example.fragmject.core.designsystem.rememberWindowSizeClass
 import com.example.fragmject.core.domain.ThemeState
@@ -40,6 +38,7 @@ import com.example.fragmject.core.domain.repository.HomeRepository
 import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.contract.Navigators
 import com.example.fragmject.core.navigation.runtime.NavContentContributor
+import com.example.fragmject.core.pet.FishPetHost
 import com.example.security.SecurityGuard
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -88,13 +87,10 @@ private const val SPLASH_FADE_MS = 140L
 class MainActivity : ComponentActivity() {
 
     @Inject
-    lateinit var themeState: ThemeState
+    lateinit var navigators: Navigators
 
     @Inject
     lateinit var navigationDispatcher: NavigationDispatcher
-
-    @Inject
-    lateinit var navigators: Navigators
 
     @Inject
     lateinit var navContributors: Set<@JvmSuppressWildcards NavContentContributor>
@@ -103,10 +99,13 @@ class MainActivity : ComponentActivity() {
     lateinit var homeRepository: HomeRepository
 
     @Inject
+    lateinit var fontScaleState: FontScaleState
+
+    @Inject
     lateinit var petSettingsState: PetSettingsState
 
     @Inject
-    lateinit var fontScaleState: FontScaleState
+    lateinit var themeState: ThemeState
 
     /** 运行时深层链接请求（onNewIntent 触发），首次启动走 onCreate 的 initialBackStack。 */
     private val pendingDeepLink = mutableStateOf<DeepLinkRequest?>(null)
@@ -148,9 +147,14 @@ class MainActivity : ComponentActivity() {
             AppTheme(window = window, darkTheme = darkTheme, fontScale = fontScale) {
                 rememberWindowSizeClass {
                     CompositionLocalProvider(LocalNavigators provides navigators) {
-                        val petInput = rememberPetInputHub()
-                        // 触摸观察与装饰层都封装在 PetHost 里（挂哪一层、为什么，见该文件注释）
-                        PetHost(settings = petSettings, input = petInput) {
+                        // 观察器、事件中枢与装饰层都在 FishPetHost 内部：这里只把设置翻译成参数，
+                        // 并把路由变化信号交给导航图（挂载顺序与清理见 core:pet 的 FishPetHost）。
+                        FishPetHost(
+                            enabled = petSettings.enabled,
+                            sizeScale = petSettings.sizeScale,
+                            opacity = petSettings.opacity,
+                            speedScale = petSettings.speedScale,
+                        ) { onRouteChanged ->
                             AppNavGraph(
                                 navigationDispatcher = navigationDispatcher,
                                 navContributors = navContributors,
@@ -160,7 +164,7 @@ class MainActivity : ComponentActivity() {
                                 // 栈内仅剩首页时的返回出口：退到后台而非直接销毁，
                                 // 保留任务栈以便再次进入时恢复现场
                                 onExit = { moveTaskToBack(true) },
-                                onRouteChanged = petInput::notifyRouteChanged,
+                                onRouteChanged = onRouteChanged,
                             )
                         }
                     }

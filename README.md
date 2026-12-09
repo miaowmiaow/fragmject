@@ -109,7 +109,7 @@
 |  ├── auth                                         登录 / 注册
 |  ├── authenticator                                动态口令（OTP 账户管理 / 密钥 Keystore 加密）
 |  ├── collection                                   收藏 / 分享
-|  ├── demo                                         组件 Demo（日历 / 滚轮 / 扫码 / 嵌套滚动等）
+|  ├── demo                                         组件 Demo（日历 / 滚轮 / 嵌套滚动等）
 |  ├── home                                         首页（Home / Nav / Project / System / My）
 |  ├── picture                                      图片模块（选择器 / 预览 / 编辑器）
 |  ├── search                                       搜索
@@ -318,8 +318,9 @@ plugins {
 
 ### 模块结构
 - **`core:image-editor`**：图片编辑引擎，不依赖业务。
-  - `ImageEditorEngine`：加载位图（路径或 Uri），并保存编辑结果。`save(bitmap)` 返回 `SaveResult`（缓存文件路径与相册 uri）。
-  - `components`：Compose 画布。`PictureEditorCanvas`（涂鸦 / 马赛克 / 贴纸）与 `PictureClipCanvas`（裁剪），分别配套 `rememberPictureEditorState()` 与 `rememberPictureClipState()` 状态。
+  - `ImageEditorEngine`（internal）：模块内部的加载/保存实现，不对外暴露；业务经 `ImageEditorSession` 使用。
+  - `ImageEditorSession` / `rememberImageEditorSession()`：编辑页唯一入口，内部管理编辑器/裁剪状态、保存、裁剪合成、贴纸解码与页面离开时的释放。
+  - `components`：Compose 画布。`ImageEditorCanvas`（涂鸦 / 马赛克 / 贴纸）与 `ImageClipCanvas`（裁剪），状态由会话提供。
 - **`feature/picture`**：页面与路由，`api` 只含路由（NavKey），`impl` 含页面实现。
   - 路由：`PictureSelectorNavKey`（选择器）、`PicturePreviewNavKey`（预览，可多选）、`PictureEditorNavKey(oldUriString)`（编辑）。
   - 页面：`PictureSelectorScreen`、`PictureEditorScreen`。
@@ -335,48 +336,53 @@ core/image-editor/src/main/java/com/example/fragmject/core/image/editor
 ### 编辑工具
 | 工具 | 模式 | 说明 |
 |---|---|---|
-| 涂鸦 | `EditorMode.GRAFFITI` | 可设置画笔颜色，支持撤销 |
-| 马赛克 | `EditorMode.MOSAIC` | 支持撤销 |
-| 贴纸 | `EditorMode.STICKER` | 添加、拖动，拖到回收站删除 |
-| 裁剪 | `PictureClipCanvas` | 旋转、重置，保存裁剪框内的图片 |
+| 涂鸦 | `ImageEditorMode.GRAFFITI` | 可设置画笔颜色，支持撤销 |
+| 马赛克 | `ImageEditorMode.MOSAIC` | 支持撤销 |
+| 贴纸 | `ImageEditorMode.STICKER` | 添加、拖动，拖到回收站删除 |
+| 裁剪 | `ImageClipCanvas` | 旋转、重置，保存裁剪框内的图片 |
 
 ### 快速使用（Compose）
 ```kotlin
-val editorState = rememberPictureEditorState()
+val session = rememberImageEditorSession()
 
 // 1. 设置底图（路径或 Uri 二选一）
-LaunchedEffect(path) { editorState.setBitmapPathOrUri(path, null) }
+LaunchedEffect(path) { session.setSource(path, null) }
 
 // 2. 放置画布
-PictureEditorCanvas(state = editorState, modifier = Modifier.fillMaxSize())
+ImageEditorCanvas(state = session.editorState, modifier = Modifier.fillMaxSize())
 
-// 3. 编辑操作
-editorState.setMode(EditorMode.GRAFFITI)
-editorState.setGraffitiColor(android.graphics.Color.WHITE)
-editorState.setSticker(StickerAttrs(bitmap))
-editorState.graffitiUndo()
-editorState.mosaicUndo()
+// 3. 编辑操作（工具命令走 editorState）
+session.editorState.setMode(ImageEditorMode.GRAFFITI)
+session.editorState.setGraffitiColor(android.graphics.Color.WHITE)
+session.editorState.setSticker(StickerAttrs(bitmap))
+session.editorState.graffitiUndo()
+session.editorState.mosaicUndo()
 
-// 4. 导出编辑后的位图（如需落盘，交给 ImageEditorEngine.save）
-val edited: Bitmap? = editorState.saveBitmap()
+// 4. 保存：合成、编码、落盘、防重复都在引擎内
+session.saveEditor(
+    onSuccess = { result -> /* result.path / result.uri */ },
+    onError = { /* 提示保存失败 */ },
+)
 ```
 如上所示：
-1. 通过 `setBitmapPathOrUri(path, uri)` 传入底图，路径与 Uri 二选一。
-2. 通过 `setMode(mode)` 切换编辑模式：涂鸦、马赛克、贴纸。
-3. 通过 `setGraffitiColor(color)` 设置涂鸦颜色，通过 `setSticker(StickerAttrs(bitmap))` 添加贴纸。
-4. 通过 `graffitiUndo()` / `mosaicUndo()` 分别撤销涂鸦与马赛克。
-5. 通过 `saveBitmap()` 获取编辑后的位图。
+1. 通过 `setSource(path, uri)` 传入底图，路径与 Uri 二选一。
+2. 通过 `editorState.setMode(mode)` 切换编辑模式：涂鸦、马赛克、贴纸。
+3. 通过 `editorState.setGraffitiColor(color)` 设置涂鸦颜色，通过 `editorState.setSticker(StickerAttrs(bitmap))` 添加贴纸。
+4. 通过 `editorState.graffitiUndo()` / `editorState.mosaicUndo()` 分别撤销涂鸦与马赛克。
+5. 通过 `session.saveEditor(...)` 保存；离开页面时 `release()` 自动执行。
 
 #### 图片裁剪（Compose）
 ```kotlin
-val clipState = rememberPictureClipState()
-clipState.setBitmap(bitmap)
+// 进入裁剪：引擎在后台合成全尺寸位图，完成后 session.clipSource 非空
+session.requestClip()
 
-PictureClipCanvas(state = clipState, modifier = Modifier.fillMaxSize())
-
-clipState.rotate()
-clipState.reset()
-val cropped: Bitmap? = clipState.saveBitmap()
+if (session.clipSource != null) {
+    ImageClipCanvas(state = session.clipState, modifier = Modifier.fillMaxSize())
+    session.clipState.rotate()   // suspend，需在协程中调用
+    session.clipState.reset()
+    session.saveClip(onSuccess = { ... }, onError = { ... })
+    session.dismissClip()        // 关闭裁剪页并释放位图
+}
 ```
 
 #### 进入图片流程

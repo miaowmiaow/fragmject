@@ -1,6 +1,5 @@
 package com.example.fragmject.feature.picture.ui.editor
 
-import android.graphics.Bitmap
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -24,46 +23,42 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fragmject.core.designsystem.AppColors
-import com.example.fragmject.core.image.editor.components.PictureClipCanvas
-import com.example.fragmject.core.image.editor.components.rememberPictureClipState
-import kotlinx.coroutines.launch
-import androidx.compose.ui.res.stringResource
+import com.example.fragmject.core.image.editor.ImageEditorSession
+import com.example.fragmject.core.image.editor.components.ImageClipCanvas
 import com.example.fragmject.feature.picture.impl.R
+import kotlinx.coroutines.launch
 
 @Composable
 fun PictureClipContent(
-    bitmap: Bitmap,
-    viewModel: PictureEditorViewModel,
+    session: ImageEditorSession,
     onFinish: (path: String, uri: Uri) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val state = rememberPictureClipState()
-    val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
+    val bitmap = session.clipSource ?: return
+    val clipState = session.clipState
+    val isSaving = session.isSaving
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val isBusy = isSaving || state.isRotating
+    val isBusy = isSaving || clipState.isRotating
     LaunchedEffect(bitmap) {
-        state.setBitmap(bitmap)
+        clipState.setBitmap(bitmap)
     }
     val onConfirm: () -> Unit = {
-        if (!isSaving && !state.isRotating) {
-            if (!state.isBitmapReady) {
+        if (!isSaving && !clipState.isRotating) {
+            if (!clipState.isBitmapReady) {
                 Toast.makeText(context, "图片加载失败，请重试", Toast.LENGTH_SHORT).show()
             } else {
-                viewModel.save(
-                    // 裁剪合成（整块区域重绘）放进 saveAction：由 ViewModel 切到后台执行，
-                    // 不在点击回调（主线程）里做
-                    saveAction = { viewModel.saveBitmap { state.saveBitmap() } },
+                // 裁剪合成（整块区域重绘）由会话切到后台执行，不在点击回调（主线程）里做
+                session.saveClip(
                     onSuccess = { result -> onFinish(result.path, result.uri.toUri()) },
                     onError = {
                         Toast.makeText(context, "保存失败，请重试", Toast.LENGTH_SHORT).show()
@@ -78,8 +73,8 @@ fun PictureClipContent(
             .background(AppColors.editorBackground)
     ) {
         // 裁剪画布
-        PictureClipCanvas(
-            state = state,
+        ImageClipCanvas(
+            state = clipState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = 90.dp, bottom = 140.dp)
@@ -87,15 +82,15 @@ fun PictureClipContent(
         ClipTopBar(
             isBusy = isBusy,
             onDismiss = onDismiss,
-            onRotate = { scope.launch { state.rotate() } },
-            onReset = { state.reset() },
+            onRotate = { scope.launch { clipState.rotate() } },
+            onReset = { clipState.reset() },
             onConfirm = onConfirm,
         )
         ClipBottomHint()
         // 保存（含裁剪合成 + PNG 编码）全程在后台线程，遮罩必须真正拦截手势
         EditorSavingOverlay(
             visible = isBusy,
-            text = if (state.isRotating) "正在旋转..." else "正在保存...",
+            text = if (clipState.isRotating) "正在旋转..." else "正在保存...",
         )
     }
 }
@@ -171,4 +166,3 @@ private fun BoxScope.ClipBottomHint() {
         )
     }
 }
-

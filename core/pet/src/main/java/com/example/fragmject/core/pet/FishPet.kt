@@ -38,7 +38,7 @@ import kotlinx.coroutines.isActive
 import kotlin.random.Random
 
 /** 默认头半径：设置页以它为 1.0 倍基准，改这里所有消费方一起变。 */
-val FishPetDefaultHeadRadius = 14.dp
+internal val FishPetDefaultHeadRadius = 14.dp
 
 /** 鱼节点边长 = 8.38R（与原实现 `getIntrinsicWidth/Height` 一致，保证旋转后不裁切）。 */
 internal const val NODE_RATIO = 8.38f
@@ -55,7 +55,7 @@ private const val MAX_FRAME_SECONDS = 0.05f
  * 一次轻点。[id] 由调用方自增，用来识别「同一个点的重复点击」
  * （只比较 [position] 的话，连点同一处不会触发第二次涟漪与冲刺）。
  */
-data class FishPetTap(
+internal data class FishPetTap(
     val position: Offset,
     val id: Int,
     /**
@@ -75,14 +75,14 @@ data class FishPetTap(
  *
  * 底部 tab **不**产生本事件：它只换同页内容，鱼维持"游过去"。
  */
-data class FishPetTeleport(val position: Offset, val id: Int)
+internal data class FishPetTeleport(val position: Offset, val id: Int)
 
 /**
  * 一次快速划过（手指速度超过 `FishPetInput.kt` 中 `SWIPE_SPEED_DP_PER_SECOND` 且离鱼较近）。
  *
  * 与 [FishPetTap] 分开是因为语义完全不同：轻点是"过来看看"，快速划过是"被吓到"。
  */
-data class FishPetSwipe(val position: Offset, val id: Int)
+internal data class FishPetSwipe(val position: Offset, val id: Int)
 
 /** 与密度相关的尺寸与游动参数一次性算好，避免每个私有 composable 都重复 `toPx()`。 */
 internal class FishMetrics(
@@ -224,16 +224,8 @@ private val FishMotionSaver: Saver<FishMotion, FloatArray> = Saver(
 /**
  * 应用内漂浮宠物鱼：自主游动 + 点击接近 + 一整套习性动作。
  *
- * ============================ 用法（**必须**照此接线）============================
- * ```
- * val hub = rememberPetInputHub()                    // 组合根持有事件与 id/时间戳
- * Box(Modifier.fillMaxSize().fishPointerObserver(enabled, hub::emitTap, hub::emitSwipe)) {
- *     AppContent()                                   // 子节点，事件照常送达
- *     FishPet(tap = hub.tap, swipe = hub.swipe, teleport = hub.teleport)
- * }
- * ```
- * 观察器为什么必须在父容器上，见 `fishPointerObserver`；事件为什么由外部组装，见
- * `app/ui/pet/PetInputHub.kt`（本库只上报位置，不持有可写状态）。
+ * **内部组件**：对外唯一入口是 [FishPetHost]——观察器挂载、事件中枢与清理都由宿主负责；
+ * 本函数只做绘制与行为。事件为什么由 [PetInputHub] 组装，见其 KDoc。
  *
  * ============================ 行为 ============================
  * 打盹 / 惊醒 / 受惊（僵直→逃逸→回头→恢复）/ 跃起 / 好奇绕圈 / 原地打转 / 三段冲刺，
@@ -255,7 +247,7 @@ private val FishMotionSaver: Saver<FishMotion, FloatArray> = Saver(
  * @param teleport 外部观察到的换页；null 表示不响应
  */
 @Composable
-fun FishPet(
+internal fun FishPet(
     modifier: Modifier = Modifier,
     headRadius: Dp = FishPetDefaultHeadRadius,
     color: Color = AppColors.fishBody,

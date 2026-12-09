@@ -13,17 +13,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 
 @Composable
-fun rememberPictureEditorState(): PictureEditorState {
+internal fun rememberImageEditorState(): ImageEditorState {
     val context = LocalContext.current
-    return remember { PictureEditorState(context) }
+    return remember { ImageEditorState(context) }
 }
 
 @Composable
-fun PictureEditorCanvas(
-    state: PictureEditorState,
+fun ImageEditorCanvas(
+    state: ImageEditorState,
     modifier: Modifier = Modifier,
 ) {
-    val gestureHandler = remember(state) { PictureEditorGestureHandler(state) }
+    val gestureHandler = remember(state) { ImageEditorGestureHandler(state) }
     Canvas(
         modifier = modifier
             .fillMaxSize()

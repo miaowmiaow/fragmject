@@ -38,12 +38,12 @@ import kotlin.math.min
  * Compose 版本的图片裁剪视图
  */
 @Composable
-fun rememberPictureClipState(): PictureClipState {
-    return remember { PictureClipState() }
+internal fun rememberImageClipState(): ImageClipState {
+    return remember { ImageClipState() }
 }
 
 @Stable
-class PictureClipState {
+class ImageClipState {
     var orgBitmap: Bitmap? by mutableStateOf(null)
     private var _bitmap by mutableStateOf<Bitmap?>(null)
     var isRotating by mutableStateOf(false)
@@ -75,6 +75,13 @@ class PictureClipState {
         computeBitmapRectF()
         computeDragRectF()
         clipBorderCenter()
+        refreshTrigger++
+    }
+
+    /** 释放持有的位图（关闭裁剪子页时调用；矩阵状态随之作废）。 */
+    internal fun clear() {
+        orgBitmap = null
+        _bitmap = null
         refreshTrigger++
     }
 
@@ -378,8 +385,8 @@ class PictureClipState {
 }
 
 @Composable
-fun PictureClipCanvas(
-    state: PictureClipState,
+fun ImageClipCanvas(
+    state: ImageClipState,
     modifier: Modifier = Modifier,
 ) {
     Canvas(
@@ -399,7 +406,7 @@ private class ClipGestureTracker {
     var previousSpan = 0f
 }
 
-private suspend fun PointerInputScope.awaitClipGestures(state: PictureClipState) {
+private suspend fun PointerInputScope.awaitClipGestures(state: ImageClipState) {
     val tracker = ClipGestureTracker()
     awaitPointerEventScope {
         while (true) {
@@ -426,7 +433,7 @@ private suspend fun PointerInputScope.awaitClipGestures(state: PictureClipState)
 }
 
 private fun scaleBySpan(
-    state: PictureClipState,
+    state: ImageClipState,
     tracker: ClipGestureTracker,
     changes: List<PointerInputChange>,
 ) {
@@ -449,7 +456,7 @@ private fun scaleBySpan(
 }
 
 private fun startClipDrag(
-    state: PictureClipState,
+    state: ImageClipState,
     tracker: ClipGestureTracker,
     changes: List<PointerInputChange>,
 ) {
@@ -459,7 +466,7 @@ private fun startClipDrag(
 }
 
 private fun endClipDrag(
-    state: PictureClipState,
+    state: ImageClipState,
     tracker: ClipGestureTracker,
     changes: List<PointerInputChange>,
 ) {
@@ -470,7 +477,7 @@ private fun endClipDrag(
     changes.consumeAll()
 }
 
-private fun moveClipDrag(state: PictureClipState, changes: List<PointerInputChange>) {
+private fun moveClipDrag(state: ImageClipState, changes: List<PointerInputChange>) {
     state.handleTouchMove(changes.first().position.x, changes.first().position.y)
     changes.consumeAll()
 }

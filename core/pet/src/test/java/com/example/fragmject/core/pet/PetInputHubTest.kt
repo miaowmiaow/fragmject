@@ -1,4 +1,4 @@
-package com.example.fragmject.app.ui.pet
+package com.example.fragmject.core.pet
 
 import androidx.compose.ui.geometry.Offset
 import org.junit.Assert.assertEquals

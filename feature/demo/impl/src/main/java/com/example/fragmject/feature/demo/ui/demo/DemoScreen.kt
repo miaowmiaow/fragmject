@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import com.example.fragmject.core.designsystem.AppTheme
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
 import com.example.fragmject.core.ui.components.TitleBar
-import com.example.fragmject.feature.demo.ui.barcodescanning.BarcodeScanningScreen
 import com.example.fragmject.feature.demo.ui.calendar.CalendarScreen
 import com.example.fragmject.feature.demo.ui.fulltext.FullTextScreen
 import com.example.fragmject.feature.demo.ui.gridselect.GridSelectScreen
@@ -55,7 +54,6 @@ private val DEMO_TABS = listOf(
     "侧滑控件",
     "调用相册",
     "网格选择",
-    "扫码示例",
     "嵌套滚动1",
     "嵌套滚动2",
 )
@@ -171,9 +169,8 @@ private fun DemoContent(selectedTab: String) {
             3 -> SwipeBoxScreen()
             4 -> PictureSelectorDemoScreen()
             5 -> GridSelectScreen()
-            6 -> BarcodeScanningScreen()
-            7 -> NestedScroll1Screen()
-            8 -> NestedScroll2Screen()
+            6 -> NestedScroll1Screen()
+            7 -> NestedScroll2Screen()
         }
     }
 }

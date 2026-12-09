@@ -149,7 +149,7 @@ class ArchitectureLayeringTest {
      *
      * 所需平台能力必须经 core 引擎/端口获取：
      * - 缓存目录 / 清理 → [com.example.fragmject.core.domain.system.SystemStorage]
-     * - 位图解码 / 编辑保存 → [com.example.fragmject.core.image.editor.ImageEditorEngine]
+     * - 位图解码 / 编辑保存 → [com.example.fragmject.core.image.editor.ImageEditorSession]
      *
      * feature 不得引用 data 层任何类型。
      */

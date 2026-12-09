@@ -37,12 +37,12 @@ import java.util.Stack
 import kotlin.math.abs
 import kotlin.math.max
 
-enum class EditorMode { GRAFFITI, MOSAIC, STICKER }
+enum class ImageEditorMode { GRAFFITI, MOSAIC, STICKER }
 
 @Stable
-class PictureEditorState {
+class ImageEditorState {
     var viewSize by mutableStateOf(IntSize.Zero)
-    private var _mode by mutableStateOf(EditorMode.STICKER)
+    private var _mode by mutableStateOf(ImageEditorMode.STICKER)
     var isBin by mutableStateOf(false)
     var refreshTrigger by mutableLongStateOf(0L)
 
@@ -121,11 +121,11 @@ class PictureEditorState {
         mosaicLayer.clear()
     }
 
-    fun setMode(mode: EditorMode) {
+    fun setMode(mode: ImageEditorMode) {
         this._mode = mode
-        graffitiLayer.isEnabled = mode == EditorMode.GRAFFITI
-        mosaicLayer.isEnabled = mode == EditorMode.MOSAIC
-        stickerLayers.forEach { it.isEnabled = mode == EditorMode.STICKER }
+        graffitiLayer.isEnabled = mode == ImageEditorMode.GRAFFITI
+        mosaicLayer.isEnabled = mode == ImageEditorMode.MOSAIC
+        stickerLayers.forEach { it.isEnabled = mode == ImageEditorMode.STICKER }
     }
 
     fun setGraffitiColor(color: Int) {
@@ -157,11 +157,13 @@ class PictureEditorState {
     fun setSticker(attrs: StickerAttrs, listener: OnStickerClickListener? = null) {
         val layer = StickerLayer(this, attrs, object : OnStickerClickListener {
             override fun onClick(attrs: StickerAttrs) {
+                // 没有编辑/替换回调时不能移除：此时点击只应选中，静默删除是历史 bug
+                val onEdit = listener ?: return
                 if (stickerLayerIndex != INVALID_ID) {
                     stickerLayers.remove(stickerLayers[stickerLayerIndex])
                     stickerLayerIndex = INVALID_ID
                 }
-                listener?.onClick(attrs)
+                onEdit.onClick(attrs)
             }
         })
         clearStickerSelection()

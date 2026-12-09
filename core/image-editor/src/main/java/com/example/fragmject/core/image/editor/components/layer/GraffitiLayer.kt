@@ -8,12 +8,12 @@ import android.graphics.PorterDuff
 import android.view.MotionEvent
 import androidx.annotation.ColorInt
 import androidx.core.graphics.createBitmap
-import com.example.fragmject.core.image.editor.components.PictureEditorState
+import com.example.fragmject.core.image.editor.components.ImageEditorState
 import com.example.fragmject.core.image.editor.model.PaintPath
 import java.util.Stack
 import kotlin.math.abs
 
-class GraffitiLayer(private val state: PictureEditorState) : ILayer {
+class GraffitiLayer(private val state: ImageEditorState) : ILayer {
 
     companion object {
         private const val DEFAULT_PAINT_SIZE = 25.0f

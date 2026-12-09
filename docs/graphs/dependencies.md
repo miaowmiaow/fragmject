@@ -144,7 +144,6 @@ graph TB
   n_feature_demo_impl --> n_core_domain
   n_feature_demo_impl --> n_core_navigation_contract
   n_feature_demo_impl --> n_core_navigation_runtime
-  n_feature_demo_impl --> n_core_qrscanner
   n_feature_demo_impl --> n_core_ui
   n_feature_demo_impl --> n_core_webview
   n_feature_demo_impl --> n_feature_demo_api

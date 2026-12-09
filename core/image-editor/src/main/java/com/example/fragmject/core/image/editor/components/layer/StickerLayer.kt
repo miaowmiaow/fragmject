@@ -13,11 +13,11 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import androidx.core.graphics.withSave
-import com.example.fragmject.core.image.editor.components.PictureEditorState
+import com.example.fragmject.core.image.editor.components.ImageEditorState
 import com.example.fragmject.core.image.editor.model.StickerAttrs
 
 class StickerLayer(
-    private val state: PictureEditorState,
+    private val state: ImageEditorState,
     private val attrs: StickerAttrs,
     private val listener: OnStickerClickListener? = null
 ) : ILayer {
@@ -29,6 +29,12 @@ class StickerLayer(
         private const val RECT_ROUND = 30.0f
         private const val HANDLE_RADIUS = 24f
         private const val HANDLE_MARGIN = 20f
+
+        /** 点击判定窗口：超时视为长按，不做「点击文字进编辑」。 */
+        private const val CLICK_TIME_MS = 250L
+
+        /** 点击允许的最大位移（图层坐标）：超过即视为拖动，避免拖完一下弹出编辑面板。 */
+        private const val CLICK_SLOP = 16f
     }
 
     private enum class TouchTarget {
@@ -66,6 +72,9 @@ class StickerLayer(
     private var touchTime = 0L
     private var touchTarget = TouchTarget.NONE
     private var showDeleteBin = false
+    private var downStartX = 0f
+    private var downStartY = 0f
+    private var movedDuringTouch = false
     private var transformStartDistance = 0f
     private var transformStartAngle = 0f
 
@@ -134,6 +143,9 @@ class StickerLayer(
         pointerIndexId0 = event.findPointerIndex(pointerId0)
         downX = event.x
         downY = event.y
+        downStartX = event.x
+        downStartY = event.y
+        movedDuringTouch = false
         touchTarget = resolveTouchTarget(event.x, event.y)
         showDeleteBin = touchTarget == TouchTarget.BODY
         if (!inBorder) {
@@ -152,6 +164,11 @@ class StickerLayer(
         if (pointerIndexId0 == INVALID_POINTER_ID) return false
         val currX = event.getX(pointerIndexId0)
         val currY = event.getY(pointerIndexId0)
+        if (touchTarget == TouchTarget.BODY &&
+            hypot(currX - downStartX, currY - downStartY) > CLICK_SLOP
+        ) {
+            movedDuringTouch = true
+        }
         when (touchTarget) {
             TouchTarget.BODY -> {
                 adjustTranslation(currX - downX, currY - downY)
@@ -170,7 +187,7 @@ class StickerLayer(
 
     private fun handleActionUp(): Boolean {
         if (!isEnabled) return false
-        val isClick = System.currentTimeMillis() - touchTime < 250
+        val isClick = System.currentTimeMillis() - touchTime < CLICK_TIME_MS && !movedDuringTouch
         when (touchTarget) {
             TouchTarget.FLIP -> toggleFlip()
 

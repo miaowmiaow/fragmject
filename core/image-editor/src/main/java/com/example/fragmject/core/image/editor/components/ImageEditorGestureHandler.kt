@@ -7,14 +7,14 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import kotlin.math.sqrt
 
 /**
- * 把 Compose 指针事件翻译成 [MotionEvent] 交给 [PictureEditorState]，并补齐手势补帧。
+ * 把 Compose 指针事件翻译成 [MotionEvent] 交给 [ImageEditorState]，并补齐手势补帧。
  *
- * 原先这些状态与分支内联在 `PictureEditorCanvas` 的 `pointerInput` 里，使该组合函数
+ * 原先这些状态与分支内联在 `ImageEditorCanvas` 的 `pointerInput` 里，使该组合函数
  * 圈复杂度长期超阈值；抽成普通类后，画布侧只剩「取事件 → 转交」的循环。
  */
 @Stable
-internal class PictureEditorGestureHandler(
-    private val state: PictureEditorState,
+internal class ImageEditorGestureHandler(
+    private val state: ImageEditorState,
 ) {
 
     private var downTime = 0L

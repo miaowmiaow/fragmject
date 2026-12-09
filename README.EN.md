@@ -91,7 +91,7 @@ If you prefer a codebase with less abstraction and more straightforward code to 
 |  ├── auth                                         login / signup
 |  ├── authenticator                                OTP (account management / Keystore-encrypted secret)
 |  ├── collection                                   favorites / shares
-|  ├── demo                                         component demos (calendar / wheel picker / scanning / nested scroll etc.)
+|  ├── demo                                         component demos (calendar / wheel picker / nested scroll etc.)
 |  ├── home                                         home (Home / Nav / Project / System / My)
 |  ├── picture                                      picture module (picker / preview / editor)
 |  ├── search                                       search
@@ -202,8 +202,9 @@ SharedFlowBus.onSticky(objectKey: Class<T>).observe(owner){ it ->
 
 ### Module structure
 - **`core:image-editor`**: the image editing engine, with no business dependencies.
-  - `ImageEditorEngine`: loads bitmaps (from a path or a Uri) and saves results. `save(bitmap)` returns a `SaveResult` with the cached file path and the album uri.
-  - `components`: Compose canvases. `PictureEditorCanvas` (graffiti / mosaic / sticker) and `PictureClipCanvas` (crop), each with its state from `rememberPictureEditorState()` and `rememberPictureClipState()`.
+  - `ImageEditorEngine` (internal): the module's load/save implementation; business code goes through `ImageEditorSession`.
+  - `ImageEditorSession` / `rememberImageEditorSession()`: the single entry point; it owns editor/crop state, saving, crop composition, sticker decoding and release.
+  - `components`: Compose canvases. `ImageEditorCanvas` (graffiti / mosaic / sticker) and `ImageClipCanvas` (crop); their state comes from the session.
 - **`feature/picture`**: screens and routes. `api` holds the routes (NavKey), `impl` holds the implementation.
   - Routes: `PictureSelectorNavKey` (selector), `PicturePreviewNavKey` (preview, multi-select), `PictureEditorNavKey(oldUriString)` (editor).
   - Screens: `PictureSelectorScreen`, `PictureEditorScreen`.
@@ -219,48 +220,53 @@ core/image-editor/src/main/java/com/example/fragmject/core/image/editor
 ### Editing tools
 | Tool | Mode | Notes |
 |---|---|---|
-| Graffiti | `EditorMode.GRAFFITI` | Brush color can be set; supports undo |
-| Mosaic | `EditorMode.MOSAIC` | Supports undo |
-| Sticker | `EditorMode.STICKER` | Add and drag; drop on the bin to delete |
-| Crop | `PictureClipCanvas` | Rotate, reset, and save the area inside the crop box |
+| Graffiti | `ImageEditorMode.GRAFFITI` | Brush color can be set; supports undo |
+| Mosaic | `ImageEditorMode.MOSAIC` | Supports undo |
+| Sticker | `ImageEditorMode.STICKER` | Add and drag; drop on the bin to delete |
+| Crop | `ImageClipCanvas` | Rotate, reset, and save the area inside the crop box |
 
 ### Quick access (Compose)
 ```kotlin
-val editorState = rememberPictureEditorState()
+val session = rememberImageEditorSession()
 
 // 1. Set the base image (a path or a Uri, one of them)
-LaunchedEffect(path) { editorState.setBitmapPathOrUri(path, null) }
+LaunchedEffect(path) { session.setSource(path, null) }
 
 // 2. Place the canvas
-PictureEditorCanvas(state = editorState, modifier = Modifier.fillMaxSize())
+ImageEditorCanvas(state = session.editorState, modifier = Modifier.fillMaxSize())
 
-// 3. Editing operations
-editorState.setMode(EditorMode.GRAFFITI)
-editorState.setGraffitiColor(android.graphics.Color.WHITE)
-editorState.setSticker(StickerAttrs(bitmap))
-editorState.graffitiUndo()
-editorState.mosaicUndo()
+// 3. Editing operations (commands go through editorState)
+session.editorState.setMode(ImageEditorMode.GRAFFITI)
+session.editorState.setGraffitiColor(android.graphics.Color.WHITE)
+session.editorState.setSticker(StickerAttrs(bitmap))
+session.editorState.graffitiUndo()
+session.editorState.mosaicUndo()
 
-// 4. Export the edited bitmap (to save it to disk, pass it to ImageEditorEngine.save)
-val edited: Bitmap? = editorState.saveBitmap()
+// 4. Save: composition, encoding, persistence and duplicate-tap guarding are all inside the engine
+session.saveEditor(
+    onSuccess = { result -> /* result.path / result.uri */ },
+    onError = { /* show a save failure */ },
+)
 ```
 As shown above:
-1. `setBitmapPathOrUri(path, uri)` sets the base image; use a path or a Uri.
-2. `setMode(mode)` switches the editing mode: graffiti, mosaic or sticker.
-3. `setGraffitiColor(color)` sets the graffiti color, and `setSticker(StickerAttrs(bitmap))` adds a sticker.
-4. `graffitiUndo()` and `mosaicUndo()` undo graffiti and mosaic respectively.
-5. `saveBitmap()` returns the edited bitmap.
+1. `setSource(path, uri)` sets the base image; use a path or a Uri.
+2. `editorState.setMode(mode)` switches the editing mode: graffiti, mosaic or sticker.
+3. `editorState.setGraffitiColor(color)` sets the graffiti color, and `editorState.setSticker(StickerAttrs(bitmap))` adds a sticker.
+4. `editorState.graffitiUndo()` and `editorState.mosaicUndo()` undo graffiti and mosaic respectively.
+5. `session.saveEditor(...)` saves; `release()` runs automatically when the screen leaves composition.
 
 #### Crop (Compose)
 ```kotlin
-val clipState = rememberPictureClipState()
-clipState.setBitmap(bitmap)
+// Enter crop: the engine composes the full-size bitmap off the main thread; session.clipSource becomes non-null
+session.requestClip()
 
-PictureClipCanvas(state = clipState, modifier = Modifier.fillMaxSize())
-
-clipState.rotate()
-clipState.reset()
-val cropped: Bitmap? = clipState.saveBitmap()
+if (session.clipSource != null) {
+    ImageClipCanvas(state = session.clipState, modifier = Modifier.fillMaxSize())
+    session.clipState.rotate()   // suspend, call it from a coroutine
+    session.clipState.reset()
+    session.saveClip(onSuccess = { ... }, onError = { ... })
+    session.dismissClip()        // close crop and release the bitmap
+}
 ```
 
 #### Entering the picture flow

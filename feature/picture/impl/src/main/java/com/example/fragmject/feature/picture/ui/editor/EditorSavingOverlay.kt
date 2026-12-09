@@ -22,8 +22,8 @@ import com.example.fragmject.core.designsystem.AppColors
  * 保存/合成中的半透明遮罩，**真正阻断**编辑期交互。
  *
  * 只加背景不会成为触摸命中目标，手势会穿透到底下的工具栏；而位图合成与编码已经移到后台线程
- * （见 `PictureEditorViewModel.saveBitmap`），此时若还能点按钮，就会与后台线程并发读写编辑器
- * 状态（图层栈、变换矩阵）。因此这里显式消费所有指针事件。
+ * （见 `core:image-editor` 的 `ImageEditorSession` / `ImageEditorSaveRunner`），此时若还能点按钮，
+ * 就会与后台线程并发读写编辑器状态（图层栈、变换矩阵）。因此这里显式消费所有指针事件。
  */
 @Composable
 internal fun EditorSavingOverlay(visible: Boolean, text: String = "正在保存...") {

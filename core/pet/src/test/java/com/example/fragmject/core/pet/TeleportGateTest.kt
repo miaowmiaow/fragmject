@@ -1,4 +1,4 @@
-package com.example.fragmject.app.ui.pet
+package com.example.fragmject.core.pet
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

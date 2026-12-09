@@ -19,10 +19,10 @@ import javax.inject.Singleton
  * - 编码失败不得继续落盘；
  * - 落盘结果必须 uri 非空才算成功（曾出现 success=true 但 uri 为空）。
  *
- * 仅由同模块 [ImageEditorEngine] 注入使用；对外经引擎暴露，业务方不应直接依赖本类。
+ * 仅由同模块 [ImageEditorEngine] 注入使用；对外经 [ImageEditorSession] 暴露，业务方不应直接依赖本类。
  */
 @Singleton
-class ImageSaveCoordinator @Inject constructor(
+internal class ImageSaveCoordinator @Inject constructor(
     private val mediaRepository: MediaRepository,
 ) {
 

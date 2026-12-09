@@ -139,6 +139,45 @@ feature/{name}/impl/.../
 > 反过来也要注意：这条是「不要因为消费者少而下沉」，**不等于**「即使能力已下线也必须留着模块」——
 > 播放能力随 `core:player` 与「视频播放」示例页一起移除，正属于后者。
 
+### 二维码扫描引擎（`core:qrscanner`）
+
+对外入口：
+
+| 类型 | 用途 |
+|---|---|
+| `QrCodeScannerContainer` | 相机预览 + ML Kit 识别；命中后关闭分析器、只回调一次，`restart()` 后重新开始 |
+| `rememberQrScannerSession()` / `QrScannerSession` | 相机权限状态（含永久拒绝、跳系统设置）与扫描会话（`restart()` / `isScanning`） |
+| `scanQrFromUri(context, uri)` | 从相册图片识别二维码（不依赖相机权限；Authenticator 的添加页使用） |
+
+未授权时容器不渲染相机，调用方按 `permissionStatus` 渲染自己的引导卡片；
+相机启动失败（被占用 / 无可用相机）通过 `cameraError` 暴露，调用方决定提示；
+取景框、扫描线与状态指示器属于产品 UI，通过 `overlay` slot 组合，不进引擎。
+CameraX / ML Kit 的独占由规则 34 强制（只允许出现在本模块）。
+
+### 图片编辑引擎（`core:image-editor`）
+
+2026-12 起提供**会话入口** `rememberImageEditorSession()`：编辑/裁剪状态、离开组合时的 `release()`、
+进裁剪前的全尺寸合成（离主线程）、保存/编码的防重复与线程规则、贴纸解码，全部由
+`ImageEditorSession` 负责；`feature/picture/impl` 只保留工具栏、文案、Toast 与导航。
+
+对外公开面：
+
+| 类型 | 用途 |
+|---|---|
+| `ImageEditorSession` / `rememberImageEditorSession()` | 唯一入口：`setSource` / `requestClip` / `saveEditor` / `saveClip` / `addStickerFromUri` / `release` |
+| `ImageEditorState` / `ImageClipState` | 画布与工具命令（涂鸦、马赛克、撤销、旋转、重置）使用的状态 |
+| `ImageEditorCanvas` / `ImageClipCanvas` | 画布（由调用方决定布局位置） |
+| `SaveResult` / `ImageEditorMode` / `StickerAttrs` | 引擎输出与 UI 参数 |
+
+`ImageSaveCoordinator`、`ImageEditorEngine` / `DefaultImageEditorEngine`、`ImageEditorModule` 与
+`ImageEditorSessionViewModel` 均已收为 `internal`；保存作用域由内部的 `ImageEditorSessionViewModel` 提供
+（跟随 ViewModel，Activity 重建不会取消在途保存）。
+
+使用约束：`rememberImageEditorSession()` 依赖宿主提供 `ViewModelStoreOwner`（Hilt 的 `hiltViewModel`）
+与 Compose 组合；纯 Preview / 截图测试或非 Hilt 宿主不要构造会话，直接用
+`ImageEditorState` + `ImageEditorCanvas`（裁剪用 `ImageClipState` + `ImageClipCanvas`）即可，
+只有需要加载 / 保存 / 裁剪合成时才用会话。
+
 ### designsystem 与 ui 的边界
 
 | | `core:designsystem` | `core:ui` |
@@ -159,22 +198,23 @@ feature/{name}/impl/.../
 不收录来实现。它**不是引擎模块**——§6.10 的准入要求「需被 feature 直接调用」，而宠物恰恰相反，
 也不持有平台 API 或第三方 SDK。允许依赖只有 `core:designsystem`（颜色令牌）。
 
-对外导出的公开类型（按本文档要求**先登记再使用**）：
+对外导出的公开类型（按本文档要求**先登记再使用**）只有一个入口：
 
 | 类型 | 用途 |
 |---|---|
-| `FishPet` / `FishPetDefaultHeadRadius` | 组件本体与尺寸基准（设置页按倍数缩放） |
-| `FishPetTap` / `FishPetSwipe` / `FishPetTeleport` | 外部事件：普通点击 / 快速划过 / 换页穿越 |
-| `Modifier.fishPointerObserver` | 父容器触摸观察器（只观察不消费，**只上报位置**） |
+| `FishPetHost` | 挂载入口：触摸观察 + 事件组装 + 装饰层。参数 `enabled` / `sizeScale` / `opacity` / `speedScale`，`content` 收「路由已变化」回调 |
+
+> 2026-12 起装配整体下沉：`FishPet`、`FishPetTap/Swipe/Teleport`、`Modifier.fishPointerObserver`、
+> `PetInputHub`、`TeleportGate` 全部 `internal`，调用方不再自己拼装观察器与装饰层。
 
 > 穿越只在**导航返回栈变化**时发生（跳详情、返回、深链）；底部 tab 切换属于同页内容替换，
 > 宠物维持"游过去"，因此不再需要 `feature → 组合根` 的页面切换信号。
 
 限定：
 
-- 以上类型只承载**事件与参数**，签名里不得出现 repository / usecase；
-- 观察器不持有可写状态、不读时钟：事件 id、时间戳、穿越判定统一由组合根的
-  `PetInputHub`（`:app`）组装；`SystemClock` 不得出现在本模块；
+- 公开签名只承载**参数**，不得出现 repository / usecase / `PetSettings` 一类领域或数据类型；
+- 事件 id、时间戳、穿越判定与时钟读取都由本模块内部完成：时钟走构造注入
+  （默认 `SystemClock.uptimeMillis()`），单测注入假时钟，**不在判断里直接取时间**；
 - 宠物内部的绘制与行为实现（`FishPainter` / `FishSwimRuntime` / `FishLeap` 等）一律 `internal`，
   包括绘制入口 `drawFish`——没有第二个消费者就不对外暴露；
 - Activity 重建后的**位置延续**由本模块自己承担（`FishMotion` 进 SavedState，见 `FishMotionSaver`）：
@@ -261,6 +301,7 @@ python3 scripts/verify-splash-avd.py     # 退出码 0=通过
 - 规则 31b：`app` → `core:*` 的能力型边（非数据/Hilt 聚合）必须在 §6.6 登记，防止 app 侧新增例外只写在守卫注释里
 - 规则 32：认证屏幕（`feature:auth:impl` 的 `*Screen.kt`）不得使用 `rememberSaveable` / `rememberTextFieldState`（密码会经 `onSaveInstanceState` 进入 saved-state）
 - 规则 33：密码输入不得使用已废弃的 `PasswordVisualTransformation`（统一走 `core:ui` 的 `WhiteSecureTextField`）
+- 规则 34：CameraX / ML Kit 只允许出现在 `core:qrscanner`（feature 不得直接引入）
 - 另：`boundary selectors match real files` 防止选择器写错导致规则空转
 
 ## 六、常见误判（本项目踩过的坑）

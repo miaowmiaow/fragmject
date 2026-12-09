@@ -1,4 +1,4 @@
-package com.example.fragmject.app.ui.pet
+package com.example.fragmject.core.pet
 
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
@@ -8,9 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
-import com.example.fragmject.core.pet.FishPetSwipe
-import com.example.fragmject.core.pet.FishPetTap
-import com.example.fragmject.core.pet.FishPetTeleport
 
 /**
  * 宠物的输入中枢：收拢「谁在什么时候让鱼做什么」的三类事件。
@@ -25,9 +22,10 @@ import com.example.fragmject.core.pet.FishPetTeleport
  *
  * ============================ 为什么写权限全部收回本类 ============================
  * 事件 id 自增、时间戳、穿越判定三件事只在 [emitTap] / [emitSwipe] / [notifyRouteChanged]
- * 里发生：状态 `private set`，外部只能读。此前的写法把 `MutableState` 直接交给
- * `core:pet` 的观察器和 `FloatingPet`，id 在三处各写一份，`SystemClock` 还落在 UI 库，
- * 结果是「谁都能造一个事件」。时钟走构造参数注入，[PetInputHubTest] 才能断言时间戳。
+ * 里发生：状态 `private set`，外部只能读。观察器只上报位置、[FishPet] 只消费事件，
+ * 谁都不能自己造一个事件。时钟走构造参数注入，[PetInputHubTest] 才能断言时间戳。
+ *
+ * 本类只在 `core:pet` 内部使用，由 [FishPetHost] 持有，不对外暴露可写状态。
  *
  * ============================ 为什么导航用「自增 id」而不是布尔 ============================
  * 布尔量只有 true/false 两个状态：`true → true` 不产生变化，Compose 的
@@ -35,7 +33,7 @@ import com.example.fragmject.core.pet.FishPetTeleport
  * 第二次就拿不到穿越机会。每次通知都给 [teleport] 换一个新 id，订阅方必然重跑。
  */
 @Stable
-class PetInputHub internal constructor(
+internal class PetInputHub(
     private val clock: () -> Long = SystemClock::uptimeMillis,
 ) {
     /** 最近一次轻点；null 表示本轮还没有。 */
@@ -82,8 +80,8 @@ class PetInputHub internal constructor(
     /**
      * 清空三类事件。
      *
-     * 由 `FloatingPet` 的 `onDispose` 调用（不是由开关状态触发）：本类的寿命长于装饰层
-     * （前者随 Activity，后者随开关组合/摘除），若不清空，装饰层重新进入组合时
+     * 由 [FishPetHost] 的装饰层 `onDispose` 调用（不是由开关状态触发）：本类的寿命长于装饰层
+     * （前者随宿主，后者随开关组合/摘除），若不清空，装饰层重新进入组合时
      * `FishSwimDriver` 首次组合会立刻把**旧事件**重放一遍——旧穿越坐标在 `bounds = Size.Zero`
      * 下会被夹到左上角（见 P1）。
      *
@@ -97,8 +95,8 @@ class PetInputHub internal constructor(
     }
 }
 
-/** 创建输入中枢（纯状态，不含计时器：触发时机由消费方按 key 变化判断）。 */
+/** 创建输入中枢（纯状态，不含计时器：触发时机由消费方按 key 变化判断）。仅供 [FishPetHost] 使用。 */
 @Composable
-fun rememberPetInputHub(clock: () -> Long = SystemClock::uptimeMillis): PetInputHub = remember {
+internal fun rememberPetInputHub(clock: () -> Long = SystemClock::uptimeMillis): PetInputHub = remember {
     PetInputHub(clock)
 }

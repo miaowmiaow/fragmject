@@ -11,14 +11,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.example.fragmject.core.designsystem.AppColors
-import com.example.fragmject.core.image.editor.components.PictureEditorState
+import com.example.fragmject.core.image.editor.components.ImageEditorState
 
 /** 编辑器底部区域：颜色栏 / 马赛克撤销栏 / 工具栏，按当前选中工具显隐。 */
 @Composable
 internal fun EditorBottomBar(
     modifier: Modifier = Modifier,
     controller: EditorToolbarController,
-    editorState: PictureEditorState,
+    editorState: ImageEditorState,
     onRequestSticker: () -> Unit,
     onRequestText: () -> Unit,
     onRequestClip: () -> Unit,
@@ -43,7 +43,6 @@ internal fun EditorBottomBar(
 
             EditorToolRow(
                 controller = controller,
-                editorState = editorState,
                 onRequestSticker = onRequestSticker,
                 onRequestText = onRequestText,
                 onRequestClip = onRequestClip,

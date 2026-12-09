@@ -1,15 +1,6 @@
 package com.example.fragmject.feature.authenticator.ui.add
 
-import android.Manifest
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
@@ -18,7 +9,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -45,35 +35,27 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.example.fragmject.core.ui.text.asString
 import com.example.fragmject.core.ui.text.resolve
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fragmject.core.domain.otp.OtpAlgorithm
 import com.example.fragmject.core.domain.otp.OtpType
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
-import com.example.fragmject.core.qrscanner.QrCodeScannerContainer
+import com.example.fragmject.core.qrscanner.QrScannerSession
+import com.example.fragmject.core.qrscanner.rememberQrScannerSession
 import com.example.fragmject.feature.authenticator.components.AnimatedTabBar
 import com.example.fragmject.feature.authenticator.components.AuthenticatorAppBar
-import com.example.fragmject.feature.authenticator.components.CameraPermissionCard
 import com.example.fragmject.feature.authenticator.components.OptionButton
-import com.example.fragmject.feature.authenticator.components.ScanFrameOverlay
-import com.example.fragmject.feature.authenticator.components.ScanLineAnimation
-import com.example.fragmject.feature.authenticator.components.ScanStatusIndicator
 import com.example.fragmject.feature.authenticator.model.ScanState
 import com.example.fragmject.feature.authenticator.utils.SecureWindowEffect
 import kotlinx.coroutines.delay
@@ -104,11 +86,11 @@ private fun AuthenticatorAddScreenContent(
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // 相机权限与「识别一次后如何重扫」都由引擎的会话状态负责，页面只消费状态
+    val scannerState = rememberQrScannerSession()
     // 默认进扫码：绝大多数场景来自二维码，手输是兜底
     var mode by remember { mutableStateOf(AddMode.SCAN) }
     var scanState by remember { mutableStateOf<ScanState>(ScanState.Scanning) }
-    // 扫描器在首次识别后就会关闭分析器；递增该值会重建 AndroidView 并重新注册，才能再次扫码
-    var scanSession by remember { mutableIntStateOf(0) }
     var switchToManualAfterFeedback by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -116,10 +98,13 @@ private fun AuthenticatorAddScreenContent(
             handleAddEvent(event, snackbarHostState, context, onNavigateUp) {
                 // 失败时停留原页：表单页可重试保存，扫码页恢复取景以便重扫
                 scanState = ScanState.Scanning
-                scanSession++
+                scannerState.restart()
             }
         }
     }
+
+    // 相机被占用 / 无可用相机等启动失败：提示后清空，避免重复弹窗
+    CameraErrorEffect(scannerState, snackbarHostState)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -160,9 +145,10 @@ private fun AuthenticatorAddScreenContent(
                             }
                         },
                         scanState = scanState,
-                        restartKey = scanSession,
+                        scannerState = scannerState,
+                        snackbarHostState = snackbarHostState,
                         onErrorShown = {
-                            scanSession++
+                            scannerState.restart()
                             scanState = ScanState.Scanning
                         },
                         onBackToManual = { mode = AddMode.MANUAL },
@@ -182,21 +168,20 @@ private fun AuthenticatorAddScreenContent(
     }
 }
 
-/** 从 Context 链中找到 Activity：Compose 的 LocalContext 可能是 ContextThemeWrapper。 */
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
-/** 打开本应用的系统设置页：权限被永久拒绝后的唯一恢复入口。 */
-private fun Context.openAppSettings() {
-    startActivity(
-        Intent(
-            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.fromParts("package", packageName, null),
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-    )
+/**
+ * 相机启动失败的提示：单独成函数，避免主组合函数超过 detekt 的 80 行阈值。
+ */
+@Composable
+private fun CameraErrorEffect(
+    scannerState: QrScannerSession,
+    snackbarHostState: SnackbarHostState,
+) {
+    LaunchedEffect(scannerState.cameraError) {
+        scannerState.cameraError?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            scannerState.clearCameraError()
+        }
+    }
 }
 
 /**
@@ -225,105 +210,6 @@ private suspend fun handleAddEvent(
         }
     }
 }
-
-/**
- * 扫码区（交互对齐 HugeRivers/Authenticator）：
- * 遮罩取景框 + 扫描线 + 居中状态指示器 + 底部说明；权限未授予时显示引导卡片。
- *
- * 权限判断放在 feature：引擎只在「已授权」时被渲染，
- * 这样未授权时整块换成引导卡片，也不会出现「引擎静默什么都不画」的黑屏。
- */
-@Composable
-private fun ScannerSection(
-    scanState: ScanState,
-    restartKey: Int,
-    onResult: (String) -> Unit,
-    onErrorShown: () -> Unit,
-    onBackToManual: () -> Unit,
-) {
-    val context = LocalContext.current
-    var hasPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED,
-        )
-    }
-    var deniedPermanently by remember { mutableStateOf(false) }
-    val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        hasPermission = granted
-        if (!granted) {
-            val activity = context.findActivity()
-            // 拒绝后不再弹系统对话框 = 永久拒绝（含「不再询问」），需要引导去设置
-            deniedPermanently = activity != null &&
-                !ActivityCompat.shouldShowRequestPermissionRationale(
-                    activity,
-                    Manifest.permission.CAMERA,
-                )
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        if (!hasPermission) launcher.launch(Manifest.permission.CAMERA)
-    }
-
-    if (!hasPermission) {
-        CameraPermissionCard(
-            onRequest = { launcher.launch(Manifest.permission.CAMERA) },
-            onBackToManual = onBackToManual,
-            onOpenSettings = if (deniedPermanently) {
-                { context.openAppSettings() }
-            } else {
-                null
-            },
-        )
-        return
-    }
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        QrCodeScannerContainer(
-            modifier = Modifier.fillMaxSize(),
-            drawBoundingBox = false,
-            restartKey = restartKey,
-            overlay = {
-                ScanFrameOverlay(state = scanState)
-                if (scanState is ScanState.Scanning) {
-                    ScanLineAnimation()
-                }
-            },
-            onResult = onResult,
-            onPermissionDenied = { hasPermission = false },
-        )
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            ScanStatusIndicator(state = scanState, onErrorShown = onErrorShown)
-        }
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(start = 32.dp, end = 32.dp, bottom = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = stringResource(R.string.authenticator_scan_hint),
-                fontSize = 15.sp,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.authenticator_scan_support),
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}
-
 /**
  * 手输表单。
  *

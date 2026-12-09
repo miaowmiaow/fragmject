@@ -1,7 +1,7 @@
 package com.example.fragmject.feature.picture.ui.editor
 
-import android.graphics.Bitmap
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -9,57 +9,56 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.net.toUri
 import com.example.fragmject.core.designsystem.AppColors
-import com.example.fragmject.core.image.editor.components.PictureEditorCanvas
-import com.example.fragmject.core.image.editor.components.PictureEditorState
+import com.example.fragmject.core.image.editor.ImageEditorSession
+import com.example.fragmject.core.image.editor.components.ImageEditorCanvas
+import com.example.fragmject.core.image.editor.components.layer.OnStickerClickListener
 import com.example.fragmject.core.image.editor.model.StickerAttrs
-import com.example.fragmject.core.image.editor.components.rememberPictureEditorState
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.example.fragmject.core.image.editor.rememberImageEditorSession
 
 @Composable
 fun PictureEditorScreen(
     bitmapPath: String? = null,
     bitmapUri: Uri? = null,
-    viewModel: PictureEditorViewModel = hiltViewModel(),
     onFinish: (path: String, uri: Uri) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val state = rememberPictureEditorState()
+    // 观察器、事件、保存管线、释放时机都在 core:image-editor 的会话里；
+    // 本页面只保留产品外壳（工具栏、文案、Toast、导航）。
+    val session = rememberImageEditorSession()
     val context = LocalContext.current
-    val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
-    val toolbar = rememberEditorToolbarController()
-    val scope = rememberCoroutineScope()
+    val isSaving = session.isSaving
+    val toolbar = rememberEditorToolbarController(session.editorState)
 
-    // 子界面状态：裁剪位图非空即表示裁剪页可见
+    // 子界面状态：文字面板是否展开；非空表示正在编辑已有点击的文字贴纸
     var showTextSheet by remember { mutableStateOf(false) }
-    var clipBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    // 进入裁剪前要合成全尺寸位图，是 CPU 重活：期间用遮罩挡住交互
-    var isPreparingClip by remember { mutableStateOf(false) }
+    var textEditingAttrs by remember { mutableStateOf<StickerAttrs?>(null) }
 
-    // 贴纸选择器：从系统图库选取贴纸图片
-    val stickerLauncher = rememberStickerPickerLauncher(viewModel, state, toolbar)
-
-    LaunchedEffect(bitmapPath, bitmapUri) {
-        state.setBitmapPathOrUri(bitmapPath, bitmapUri)
+    // 点击文字贴纸 → 重新打开文字面板（预填原文字）。
+    // 点击时引擎会移除旧贴纸，取消编辑由 onDismiss 原样放回，确认编辑则用新内容替换。
+    val textStickerListener = remember {
+        object : OnStickerClickListener {
+            override fun onClick(attrs: StickerAttrs) {
+                textEditingAttrs = attrs
+                showTextSheet = true
+            }
+        }
     }
 
-    DisposableEffect(Unit) {
-        onDispose { state.release() }
+    // 贴纸选择器：从系统图库选取贴纸图片
+    val stickerLauncher = rememberStickerPickerLauncher(session, toolbar)
+
+    LaunchedEffect(bitmapPath, bitmapUri) {
+        session.setSource(bitmapPath, bitmapUri)
     }
 
     Box(
@@ -68,100 +67,102 @@ fun PictureEditorScreen(
             .background(AppColors.editorBackground)
     ) {
         // 编辑画布
-        PictureEditorCanvas(state = state)
+        ImageEditorCanvas(state = session.editorState)
 
         // 顶部栏
         EditorTopBar(
             modifier = Modifier.align(Alignment.TopCenter),
             isSaving = isSaving,
             onDismiss = onDismiss,
-            onSave = { if (!isSaving) triggerEditorSave(viewModel, state, context, onFinish) },
+            onSave = {
+                if (!isSaving) {
+                    session.saveEditor(
+                        onSuccess = { result -> onFinish(result.path, result.uri.toUri()) },
+                        onError = {
+                            Toast.makeText(context, "保存失败，请重试", Toast.LENGTH_SHORT).show()
+                        },
+                    )
+                }
+            },
         )
 
         // 底部工具栏
         EditorBottomBar(
             modifier = Modifier.align(Alignment.BottomCenter),
             controller = toolbar,
-            editorState = state,
+            editorState = session.editorState,
             onRequestSticker = { stickerLauncher.launch("image/*") },
-            onRequestText = { showTextSheet = true },
-            onRequestClip = {
-                requestClipBitmap(
-                    scope = scope,
-                    state = state,
-                    isBusy = isSaving,
-                    isPreparing = isPreparingClip,
-                    onPreparingChange = { isPreparingClip = it },
-                    onComposed = { clipBitmap = it },
-                )
+            onRequestText = {
+                textEditingAttrs = null
+                showTextSheet = true
             },
+            onRequestClip = session::requestClip,
         )
 
-        // 文字编辑面板
+        // 文字编辑面板（新增或点击已有文字后重新编辑）
         if (showTextSheet) {
             PictureTextSheet(
+                attrs = textEditingAttrs,
                 onFinish = { attrs ->
-                    state.setSticker(attrs)
+                    // 编辑已有文字时保留原来的位置/缩放/旋转，只替换文字与位图
+                    val previous = textEditingAttrs
+                    val result = if (previous == null) attrs else attrs.withTransformFrom(previous)
+                    session.editorState.setSticker(result, textStickerListener)
+                    textEditingAttrs = null
                     showTextSheet = false
-                    toolbar.resetSelection()
+                    // 文字贴纸加入后回到无选中（STICKER）：可拖拽刚加的文字，且不会继续落笔
+                    toolbar.reset()
                 },
-                onDismiss = { showTextSheet = false }
+                onDismiss = {
+                    // 点击旧文字时引擎已移除它：取消编辑要原样放回，避免「点一下文字就消失」
+                    textEditingAttrs?.let { session.editorState.setSticker(it, textStickerListener) }
+                    textEditingAttrs = null
+                    showTextSheet = false
+                }
             )
         }
 
         // 裁剪子页面
         EditorClipSection(
-            bitmap = clipBitmap,
-            visible = clipBitmap != null,
-            viewModel = viewModel,
+            session = session,
             onFinish = { path, uri ->
-                state.setBitmapPathOrUri(path, uri)
-                clipBitmap = null
+                session.setSource(path, uri)
+                session.dismissClip()
             },
-            onDismiss = { clipBitmap = null },
+            onDismiss = session::dismissClip,
         )
 
         // 保存 / 合成中遮罩：位图合成与编码都在后台线程，遮罩负责挡住期间的所有手势
         EditorSavingOverlay(
-            visible = isSaving || isPreparingClip,
-            text = if (isPreparingClip) "正在准备裁剪..." else "正在保存...",
+            visible = isSaving || session.isPreparingClip,
+            text = if (session.isPreparingClip) "正在准备裁剪..." else "正在保存...",
         )
     }
 }
 
-/** 贴纸选择器：解码下沉到 ImageEditorEngine（IO 线程），不在 ActivityResult 回调里做主线程解码。 */
+/** 贴纸选择器：解码下沉到编辑会话（引擎 IO 线程），不在 ActivityResult 回调里做主线程解码。 */
 @Composable
 private fun rememberStickerPickerLauncher(
-    viewModel: PictureEditorViewModel,
-    state: PictureEditorState,
+    session: ImageEditorSession,
     toolbar: EditorToolbarController,
 ): ManagedActivityResultLauncher<String, Uri?> =
     rememberLauncherForActivityResult(contract = ActivityResultContracts.GetContent()) { uri: Uri? ->
         uri?.let {
-            viewModel.pickSticker(it.toString()) { bitmap ->
-                state.setSticker(StickerAttrs(bitmap))
-                toolbar.resetSelection()
-            }
+            session.addStickerFromUri(it.toString()) { toolbar.reset() }
         }
     }
 
 /**
- * 进入裁剪前合成全尺寸位图：大图全尺寸绘制在主线程要上百毫秒，必须放到后台线程，
- * 期间由调用方用遮罩挡住交互。已在保存或已在校准中时直接忽略。
+ * 文字重新编辑时沿用旧贴纸的位置/缩放/旋转/镜像，只替换位图与文案。
+ *
+ * 新生成的是默认居中的 attrs，直接用会让编辑后的文字「跳回屏幕中心」。
  */
-private fun requestClipBitmap(
-    scope: CoroutineScope,
-    state: PictureEditorState,
-    isBusy: Boolean,
-    isPreparing: Boolean,
-    onPreparingChange: (Boolean) -> Unit,
-    onComposed: (Bitmap) -> Unit,
-) {
-    if (isBusy || isPreparing) return
-    onPreparingChange(true)
-    scope.launch {
-        val composed = withContext(Dispatchers.Default) { state.saveBitmap() }
-        onPreparingChange(false)
-        if (composed != null) onComposed(composed)
-    }
-}
+private fun StickerAttrs.withTransformFrom(source: StickerAttrs): StickerAttrs = StickerAttrs(
+    bitmap = bitmap,
+    description = description,
+    rotation = source.rotation,
+    scale = source.scale,
+    translateX = source.translateX,
+    translateY = source.translateY,
+    isFlipped = source.isFlipped,
+)

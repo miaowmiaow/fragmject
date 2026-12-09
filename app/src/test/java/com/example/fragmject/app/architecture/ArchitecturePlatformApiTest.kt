@@ -106,6 +106,27 @@ class ArchitecturePlatformApiTest {
     }
 
     /**
+     * 规则 34：CameraX / ML Kit 只允许出现在 `core:qrscanner`。
+     *
+     * 引擎独占（dependencies-policy §6.10）不能只写在文档里：feature 直接引这些 SDK 会绕开
+     * `QrCodeScannerContainer` 的权限、生命周期与重扫协议，还会让每个 feature 各持有一份 SDK。
+     * 需要扫码的 feature 必须经容器使用，不得直接 import。
+     */
+    @Test
+    fun `camera and ml kit are confined to core qrscanner`() {
+        productionFiles
+            .filterNot { it.projectPath.contains("/core/qrscanner/") }
+            .assertFalse(
+                additionalMessage = "CameraX / ML Kit 只允许出现在 core:qrscanner（feature 不得直接引入）",
+            ) { file ->
+                file.hasImport { imp ->
+                    imp.name.startsWith("androidx.camera.") ||
+                        imp.name.startsWith("com.google.mlkit.")
+                }
+            }
+    }
+
+    /**
      * 规则 13：`android.webkit.*` 只允许出现在 `core:webview`。
      *
      * WebView 平台类型（WebView / CookieManager / WebResourceRequest…）是 UI 基础设施的

@@ -31,12 +31,11 @@ private const val SWIPE_SPEED_DP_PER_SECOND = 800f
 /**
  * 指针观察器：在 `PointerEventPass.Initial` 阶段读取轻点与快速划过，**不消费**事件。
  *
- * 只上报位置，不持有事件状态：id 自增、时间戳、字段语义都由调用方的输入中枢组装
- * （组合根见 `app/ui/pet/PetInputHub.kt`）。这样本库不需要 `SystemClock`，也不会把
- * 可写状态交给调用方。
+ * 只上报位置，不持有事件状态：id 自增、时间戳、字段语义都由 [PetInputHub] 组装。
+ * 本函数仅供 [FishPetHost] 内部使用，不对外暴露。
  *
  * ============================ 必须挂在父容器上 ============================
- * 正确用法是包住**页面内容**：
+ * 正确用法是包住**页面内容**（[FishPetHost] 已经这样做）：
  * ```
  * Box(Modifier.fillMaxSize().fishPointerObserver(enabled, onTap = ::emitTap, onSwipe = ::emitSwipe)) {
  *     AppContent()                                   // 子节点，事件照常送达
@@ -60,7 +59,7 @@ private const val SWIPE_SPEED_DP_PER_SECOND = 800f
  * 代价是滚动页面时也会触发轻点——用 `touchSlop` 区分：位移超过阈值就当拖动，丢弃。
  */
 @Composable
-fun Modifier.fishPointerObserver(
+internal fun Modifier.fishPointerObserver(
     enabled: Boolean,
     onTap: (Offset) -> Unit,
     onSwipe: (Offset) -> Unit,

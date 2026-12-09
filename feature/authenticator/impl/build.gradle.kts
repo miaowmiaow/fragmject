@@ -32,7 +32,7 @@ dependencies {
     implementation(project(":core:webview"))
     // 扫码导入：复用 core:qrscanner（CameraX + ML Kit 由该引擎独占持有）
     implementation(project(":core:qrscanner"))
-    // 扫码页自己做权限判断与申请（未授权时整块换成引导卡片，避免引擎静默不绘制）
+    // 权限状态来自引擎，扫码页只按状态渲染引导卡片；相册识别不依赖相机权限
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

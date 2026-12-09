@@ -77,6 +77,8 @@ tasks.register("verifyUnitTestCoverage") {
         ":core:network:unitTestCoverageReport",
         ":core:database:unitTestCoverageReport",
         ":core:webview:unitTestCoverageReport",
+        ":core:image-editor:unitTestCoverageReport",
+        ":core:qrscanner:unitTestCoverageReport",
         ":feature:article:impl:unitTestCoverageReport",
         ":feature:auth:impl:unitTestCoverageReport",
         ":feature:authenticator:impl:unitTestCoverageReport",
@@ -202,5 +204,16 @@ tasks.register("verifyUnitTestCoverage") {
         lineRatio(File(coverageRoot, "core/webview"))
             ?.let { check("core:webview", it.first, it.second, gate = 11.0) }
             ?: throw GradleException("缺少 core:webview 覆盖率报告")
+
+        // 引擎会话化后新增的门槛：只统计 JVM 可测部分（保存管线、权限/会话状态、内容解析）。
+        // 2026-12-09 实测 image-editor 25.7%、qrscanner 16.0%；门槛锁「实测 - 2pt」防倒退，
+        // 补 Compose 会话测试后再抬。
+        lineRatio(File(coverageRoot, "core/image-editor"))
+            ?.let { check("core:image-editor", it.first, it.second, gate = 24.0) }
+            ?: throw GradleException("缺少 core:image-editor 覆盖率报告")
+
+        lineRatio(File(coverageRoot, "core/qrscanner"))
+            ?.let { check("core:qrscanner", it.first, it.second, gate = 15.0) }
+            ?: throw GradleException("缺少 core:qrscanner 覆盖率报告")
     }
 }

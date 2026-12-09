@@ -9,12 +9,12 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.view.MotionEvent
 import androidx.core.graphics.createBitmap
-import com.example.fragmject.core.image.editor.components.PictureEditorState
+import com.example.fragmject.core.image.editor.components.ImageEditorState
 import com.example.fragmject.core.image.editor.model.PaintPath
 import java.util.Stack
 import kotlin.math.abs
 
-class MosaicLayer(private val state: PictureEditorState) : ILayer {
+class MosaicLayer(private val state: ImageEditorState) : ILayer {
 
     companion object {
         private const val DEFAULT_PAINT_SIZE = 30.0f

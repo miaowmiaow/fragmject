@@ -17,6 +17,8 @@
     <string name="authenticator_transfer_selected">已选 %1$d / %2$d 个账户</string>
     <string name="authenticator_scan_hint">将二维码放入取景框，自动识别</string>
     <string name="authenticator_scan_support">支持 otpauth:// 与 Google 验证器导出的批量码</string>
+    <string name="authenticator_scan_from_album">从相册识别</string>
+    <string name="authenticator_scan_from_album_failed">未识别到二维码，换一张图片重试</string>
     <string name="authenticator_issuer_label">发行方（可选）</string>
     <string name="authenticator_account_name_label">账户名</string>
     <string name="authenticator_secret_label">密钥（Base32）</string>

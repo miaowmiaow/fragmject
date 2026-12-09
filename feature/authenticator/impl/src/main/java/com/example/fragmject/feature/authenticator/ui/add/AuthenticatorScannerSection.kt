@@ -63,6 +63,9 @@ internal fun ScannerSection(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var isImporting by remember { mutableStateOf(false) }
+    // 在组合期解析，保证 Configuration 变化（语言/字体）后提示同步更新；
+    // 协程里直接用 context.getString 会触发 LocalContextGetResourceValueCall。
+    val importFailedMessage = stringResource(R.string.authenticator_scan_from_album_failed)
     val albumLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         scope.launch {
@@ -70,9 +73,7 @@ internal fun ScannerSection(
             try {
                 val raw = scanQrFromUri(context, uri)
                 if (raw == null) {
-                    snackbarHostState.showSnackbar(
-                        context.getString(R.string.authenticator_scan_from_album_failed),
-                    )
+                    snackbarHostState.showSnackbar(importFailedMessage)
                 } else {
                     onResult(raw)
                 }

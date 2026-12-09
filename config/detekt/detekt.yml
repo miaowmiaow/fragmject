@@ -36,6 +36,12 @@ exceptions:
     active: false
 
 style:
+  # detekt 1.23.8 的 UnusedParameter 在解构声明（val (a, b) = ...）上会抛
+  # IllegalStateException: not identifier: <no name provided>（CI 的 JDK 21 必现，
+  # 本地 JDK 25 不触发），且该规则无法按文件/语法关闭。Kotlin 编译器本身会对未使用
+  # 参数告警，先整体禁用；升级 detekt（修复该 PSI 崩溃）后再恢复。
+  UnusedParameter:
+    active: false
   # Compose 里数值密集（尺寸/权重/动画时长），强制常量只会降低可读性
   MagicNumber:
     active: false

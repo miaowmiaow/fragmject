@@ -11,10 +11,10 @@
 | 依赖 | 现状 | 说明 |
 |---|---|---|
 | AGP | 9.5.3 | 高于正式版，使用 Canary/RC 分支 |
-| Kotlin | 2.4.21 | 跟随官方最新 |
+| Kotlin | 2.5.0 | 跟随官方最新 |
 | KSP | 2.3.11 | 需与 Kotlin 版本对齐 |
 | Room3 | 3.0.3 | `androidx.room3` 尚处 alpha，API 演进频繁 |
-| Compose BOM | 2026.11.01 | 跟随月度 BOM |
+| Compose BOM | 2026.12.00 | 跟随月度 BOM |
 
 > 版本以 `gradle/libs.versions.toml` 为唯一事实来源；本表只记录选型立场，升级后需同步，
 > 出现漂移以 toml 为准。

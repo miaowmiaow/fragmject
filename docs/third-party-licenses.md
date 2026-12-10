@@ -1,7 +1,7 @@
 # 第三方组件与许可清单
 
 随 APK 分发与仅构建期使用的第三方组件、版本与许可证。事实来源是 `gradle/libs.versions.toml`
-（本表于 2026-11-21 与 toml 核对）；两者不一致时以 toml 为准，并在同一次改动里同步本表。
+（本表于 2026-12-10 与 toml 核对）；两者不一致时以 toml 为准，并在同一次改动里同步本表。
 
 维护规则见 [`dependencies-policy.md` §7](./dependencies-policy.md)。
 
@@ -9,25 +9,27 @@
 
 | 组件 | 版本 | 许可证（SPDX） |
 |---|---|---|
-| AndroidX Compose BOM（runtime / ui / material3 / animation / icons / tooling-preview） | 2026.11.01 | Apache-2.0 |
+| AndroidX Compose BOM（runtime / ui / material3 / animation / icons / tooling-preview） | 2026.12.00 | Apache-2.0 |
 | androidx.activity（含 activity-compose） | 1.13.0 | Apache-2.0 |
 | androidx.core:core-ktx | 1.19.1 | Apache-2.0 |
 | androidx.core:core-splashscreen | 1.2.0 | Apache-2.0 |
 | androidx.lifecycle（runtime-compose / viewmodel-compose / viewmodel-ktx / viewmodel-navigation3） | 2.11.1 | Apache-2.0 |
 | androidx.navigation3（runtime / ui） | 1.2.2 | Apache-2.0 |
+| androidx.biometric（biometric / biometric-compose） | 1.4.0 | Apache-2.0 |
 | androidx.paging（common / runtime / compose） | 3.5.3 | Apache-2.0 |
 | androidx.room3（runtime） | 3.0.3 | Apache-2.0 |
 | androidx.camera（core / camera2 / lifecycle / view / mlkit-vision） | 1.7.0 | Apache-2.0 |
 | androidx.hilt:hilt-lifecycle-viewmodel-compose | 1.4.0 | Apache-2.0 |
 | androidx.profileinstaller | 1.4.1 | Apache-2.0 |
-| Kotlin 标准库 / 反射（kotlin-stdlib / kotlin-reflect） | 2.4.21 | Apache-2.0 |
+| Kotlin 标准库 / 反射（kotlin-stdlib / kotlin-reflect） | 2.5.0 | Apache-2.0 |
 | kotlinx.coroutines（core / android） | 1.11.0 | Apache-2.0 |
-| Dagger / Hilt（hilt-android） | 2.60.1 | Apache-2.0 |
+| kotlinx.serialization（core，由 navigation3-runtime 传递引入） | 1.7.3 | Apache-2.0 |
+| Dagger / Hilt（hilt-android） | 2.61 | Apache-2.0 |
 | javax.inject | 1 | Apache-2.0 |
 | Gson | 2.15.0 | Apache-2.0 |
 | OkHttp | 5.5.1 | Apache-2.0 |
 | Retrofit（retrofit + converter-gson） | 3.0.0 | Apache-2.0 |
-| Coil 3（coil-compose / coil-network-okhttp / coil-gif / coil-svg / coil-video） | 3.6.3 | Apache-2.0 |
+| Coil 3（coil-compose / coil-network-okhttp / coil-gif / coil-svg / coil-video） | 3.7.0 | Apache-2.0 |
 | Google ML Kit barcode-scanning（bundled） | 17.3.0 | **闭源**，Google ML Kit Terms of Service |
 
 ## 二、仅构建与测试（不进产物）
@@ -35,9 +37,9 @@
 | 组件 | 版本 | 许可证（SPDX） |
 |---|---|---|
 | Android Gradle Plugin（application / library / test） | 9.5.3 | Apache-2.0 |
-| Kotlin Gradle Plugin / Compose Compiler Plugin | 2.4.21 | Apache-2.0 |
+| Kotlin Gradle Plugin / Compose Compiler Plugin | 2.5.0 | Apache-2.0 |
 | KSP | 2.3.11 | Apache-2.0 |
-| Hilt Gradle Plugin | 2.60.1 | Apache-2.0 |
+| Hilt Gradle Plugin | 2.61 | Apache-2.0 |
 | Room3 Gradle Plugin | 3.0.3 | Apache-2.0 |
 | androidx.baselineprofile Gradle Plugin | 1.5.0 | Apache-2.0 |
 | Detekt | 1.23.8 | Apache-2.0 |
@@ -46,7 +48,7 @@
 | JaCoCo（Gradle 内置覆盖率插件） | 随 Gradle | EPL-2.0 |
 | JUnit 4 | 4.13.2 | EPL-1.0 |
 | Robolectric | 4.18.1 | MIT |
-| Roborazzi（roborazzi / -compose / -junit-rule） | 1.79.0 | Apache-2.0 |
+| Roborazzi（roborazzi / -compose / -junit-rule） | 1.81.0 | Apache-2.0 |
 | AndroidX Test（core / runner / ext-junit / uiautomator） | 1.7.0 / 1.7.0 / 1.3.0 / 2.4.1 | Apache-2.0 |
 | Compose ui-test（junit4 / manifest）与 ui-tooling | 随 Compose BOM | Apache-2.0 |
 | androidx.benchmark:benchmark-macro-junit4（仅基准测试 APK） | 1.5.0 | Apache-2.0 |

@@ -28,6 +28,9 @@ fun AppTheme(
      * 由 app 层把「正文字号」换算后传入（见 `core:domain` 的 `FontScale.bodyFontScale`）；
      * designsystem 不认识业务字号，只负责把它乘到 `LocalDensity.fontScale` 上，
      * 与系统字体缩放**叠加**而不是替换。
+     *
+     * 已知边界：WebView 正文不跟随（未接 `textZoom`）；密集布局（日历等）通过
+     * [LocalAppFontScale] 排除应用倍率，只保留系统字体缩放。
      */
     fontScale: Float = 1f,
     content: @Composable () -> Unit,

@@ -101,5 +101,5 @@
 |---|---|---|
 | 协议膨胀通道 | `core:model` 里可有 13 个零引用字段（`apkLink` 等），服务端加字段会直接进领域模型 | 字段瘦身是独立小 PR（本 ADR 不覆盖）；§5 条件 4 为膨胀设了 50% 死字段红线 |
 | 协议变更波及 UI | 服务端字段改名会直接影响 `ArticleFeedMapper` | 该文件是唯一翻译点，改动集中；补 json fixture 契约测试优于加 DTO 层 |
-| 稳定性配置需人工同步 | 新增 model 类若未登记进 `compose_stability_config.conf`，稳定性/强跳过策略会静默退化 | 现有插件只做「配置→源码」幽灵类检查，反向检查缺失——**已登记为待办**，不在本 ADR 范围 |
+| 稳定性配置需人工同步 | 新增 model 类若未登记进 `compose_stability_config.conf`，稳定性/强跳过策略会静默退化 | 现有插件只做「配置→源码」幽灵类检查，反向检查缺失——已登记为待办（见 [`improvement-backlog.md` §3](../improvement-backlog.md)），不在本 ADR 范围 |
 | 语义双职 | 同一类同时承担 wire 形状与领域语义 | `Article` / `ArticleData` 的 KDoc 标注 wire 来源；出现语义冲突即命中 §5 条件 2 |

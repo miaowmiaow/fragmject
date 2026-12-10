@@ -1,9 +1,9 @@
 # 技术改进待推进清单
 
-- **状态**：条目 2 已完成（v1 + v2，2026-12-01）；条目 1 待触发
+- **状态**：条目 2 已完成（v1 + v2，2026-12-01）；条目 1 待触发；条目 3 待开工
 - **记录日期**：2026-12-01
-- **最近更新**：2026-12-01 依赖图自动化落地，见 §2.0
-- **来源**：Now in Android 模块化对照（本地快照 `2982e63c`）之后，判定「值得借鉴、当前不排期」的两项
+- **最近更新**：2026-12-10 补登 Compose 稳定性配置反向校验（§3）
+- **来源**：条目 1、2 来自 Now in Android 模块化对照（本地快照 `2982e63c`）之后判定「值得借鉴、当前不排期」的两项；条目 3 是 ADR-0001 §8 遗留待办的正式落点
 - **维护约定**：只收「已判定值得做、尚未开工」的事项；已定案写 ADR，已否决写进 [`dependencies-policy.md`](./dependencies-policy.md) 或对应文档，不在此堆叠。
 
 > **判定边界**：Now in Android（下称 NIA）是示例仓库，模块边界靠约定插件注入依赖 + 代码评审维持，没有 Gradle 守卫、也没有 Konsist 一类的架构测试。本项目已有 `verifyModuleDependencies`（挂在 `check`，见 `build.gradle.kts:50`；CI 见 `.github/workflows/ci.yml:81`）与 `ArchitectureTest` 强制矩阵。因此**只借鉴它的两个工程化做法，不借鉴它的模块合并与依赖注入方式**——合并类结论见文末「已评估但不做」。
@@ -81,7 +81,9 @@ NIA 的对应实例：`core:data-test`（`api(core:data)` + hilt testing）、`c
 验收结果：`verifyModuleDependencies` 通过；`graphDump` 与 `graphUpdate` 的 Mermaid 正文逐字节一致；
 连续两次 `graphUpdate` 产物无差异（幂等）；边数 125。
 
-### 2.1 现状
+### 2.1 现状（立项时，已被 §2.0 取代）
+
+> 本节记录立项时「没有可读的图」的状态，结论已由 §2.0 的落地结果取代，保留仅作背景。
 
 模块依赖信息目前有两个来源，但**没有可读的图**：
 
@@ -93,11 +95,13 @@ NIA 的做法：`build-logic/convention/.../Graph.kt` 提供 `graphDump`（写�
 
 ### 2.2 目标形态
 
+> 下表是立项时的目标形态；v2 已于 2026-12-01 全部落地（见 §2.0），保留原文仅作设计记录。
+
 | 任务 | 行为 | 产物 |
 |---|---|---|
 | `graphDump` | 从现有守卫模型生成图，不写仓库文件 | `build/graph/dependencies.mmd` |
-| `graphUpdate`（可选，二期） | 同上，并写回 `docs/graphs/*.md` 的 `<!--region graph-->` 区间 | 仓库内可 diff 的文本 |
-| CI（可选，二期） | `graphUpdate` 后 `git diff --exit-code`，过期即失败并提示命令 | — |
+| `graphUpdate`（v2，已完成） | 同上，并写回 `docs/graphs/*.md` 的 `<!--region graph-->` 区间 | 仓库内可 diff 的文本 |
+| CI（v2，已完成） | `graphUpdate` 后 `git diff --exit-code`，过期即失败并提示命令 | — |
 
 ### 2.3 设计约束（与 NIA 的差异，必须遵守）
 
@@ -105,7 +109,7 @@ NIA 的做法：`build-logic/convention/.../Graph.kt` 提供 `graphDump`（写�
 2. **图不承担合法性判定**：合法性仍由 `verifyModuleDependencies` + `ArchitectureTest` 负责。图只回答「谁依赖谁」，不回答「是否允许」。两个任务不要合并，避免校验任务的输入指纹被可视化产物污染。
 3. **保持配置缓存兼容**：沿用 `projectsEvaluated` 采集 + 纯字符串输入的模式，执行期不得访问 `Project` / `Configuration` / `subprojects`。
 4. **输出必须是文本**：Mermaid 或 DOT 均可，禁止 PNG/SVG（二进制无法 review、diff 无意义）。
-5. **v1 只画边**：当前 `GuardModel.edges` 是 `Map<String, List<String>>`，丢失了 `api` / `implementation` 的类型。若要区分边类型，需要把采集模型扩展为「带 configuration 名的边」，属于额外改动，建议放二期。
+5. **v1 只画边**：当前 `GuardModel.edges` 是 `Map<String, List<String>>`，丢失了 `api` / `implementation` 的类型。若要区分边类型，需要把采集模型扩展为「带 configuration 名的边」，属于额外改动；v2 未包含，仍属可选增强。
 
 ### 2.4 实现要点（已按此落地）
 
@@ -122,11 +126,37 @@ NIA 的做法：`build-logic/convention/.../Graph.kt` 提供 `graphDump`（写�
 
 - `./gradlew graphDump` 产物中的边集合与 `./gradlew verifyModuleDependencies` 使用的 `moduleEdges` 完全一致（单测覆盖）。
 - 图中包含 16 个 `core:*`、9 个 `feature:*:api`、9 个 `feature:*:impl`、`:app`、`:security`、`:shell` 节点；不含 `:benchmark`。
-- 若启用二期：图过期时 CI 失败，错误信息给出 `./gradlew graphUpdate`。
+- 二期已启用：图过期时 CI 失败，错误信息给出 `./gradlew graphUpdate`。
 
 ---
 
-## 3. 已评估但不做（避免后人重开）
+## 3. Compose 稳定性配置反向校验（源码 → 配置）
+
+### 3.1 现状
+
+`FragmjectAndroidStabilityCheckPlugin` 目前只做「配置 → 源码」的幽灵类检查：`compose_stability_config.conf` 里的每个类必须在 `core/model/src/main` 找到声明（`FragmjectAndroidStabilityCheckPlugin.kt:59`）。反向缺失：新增数据类未登记进 conf 时任务仍然通过，Compose 编译器按不稳定处理，强跳过与重组优化**静默退化**，没有编译错误、也没有测试红灯。ADR-0001 §8 已把这条列为主动接受的成本并注明「已登记为待办」；本文补上正式载体（2026-12-10）。
+
+### 3.2 目标
+
+- 扫 `core/model/src/main` 的类型声明，凡满足「所有字段为 `val` 且字段类型不可变」的数据类，必须出现在 conf；缺失即失败，报错给出类名与「追加到 `compose_stability_config.conf`」。
+- 保留现有幽灵类检查，两个方向共用同一份配置解析。
+- 不新增 CI 步骤：任务已挂在 `check`（`build.gradle.kts:50`）与 CI（`.github/workflows/ci.yml:83`）。
+
+### 3.3 为什么不能直接要求「所有 data class 必须登记」
+
+- 规则要求含 `var` 或可变集合的类**不得**登记（否则重组会被跳过），现有有意排除项包括 `Coin`（`var username`）、`MyCoin`、`CoinRankData`、`MyCoinData`、`ShareArticle`（持有 `Coin`）等。
+- 插件当前按正则匹配声明，不做类型推导，无法自动判断可变性；因此反向校验需要一份**显式排除清单**，并校验清单内的类真实存在，防止排除清单腐化。
+- 新增数据类若同时漏登记、又被误加进排除清单，仍只能靠评审发现。这是该检查的边界，不要把它当成稳定性语义正确性的证明。
+
+### 3.4 验收标准
+
+- 新增一个稳定数据类但不登记 → `./gradlew verifyComposeStabilityConfig` 失败，错误信息含类名与修复方式。
+- 删除排除清单中的类 → 任务失败（排除项失效必须显式清理）。
+- 当前 conf 与排除清单下任务通过；`./gradlew verifyModuleDependencies` 与 `:app:testDebugUnitTest --tests "*Architecture*"` 不受影响。
+
+---
+
+## 4. 已评估但不做（避免后人重开）
 
 | 候选 | 结论 | 自含理由 |
 |---|---|---|

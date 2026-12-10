@@ -31,6 +31,8 @@ import kotlinx.coroutines.launch
  * - 维护 keep-alive 池，实现「详情页返回时不重新加载、不丢失操作」。
  * - 以 [ComponentCallbacks2] 的形式自管内存压力回收：`onTrimMemory` / `onLowMemory` 的档位映射
  *   属于池的内部策略，不再散落到组合根 [android.app.Application] 与 Activity。
+ * - **只在主进程装配与创建 WebView**（见 [WebViewProcess]）：非主进程直接跳过，避免 Chromium
+ *   数据目录被多个进程同时使用而崩溃。
  *
  * 缓存与加载优化职责已拆至 [WebResourceCacheManager]。
  */
@@ -95,6 +97,9 @@ class WebViewPoolManager @Inject constructor(
     private val obtainedEpoch = WeakHashMap<WebView, Int>()
 
     private fun create(context: Context): WebView {
+        check(WebViewProcess.isMainProcess(context)) {
+            "WebView 仅允许在主进程创建；非主进程需先调用 WebView.setDataDirectorySuffix"
+        }
         // 始终以 MutableContextWrapper 作为 baseContext，便于在 Activity 间切换而不持有 Activity 引用
         val wrapper = MutableContextWrapper(context)
         val webView = WebView(wrapper)
@@ -134,6 +139,15 @@ class WebViewPoolManager @Inject constructor(
     private var installed = false
 
     /**
+     * 预热失败标记：WebView provider 缺失/损坏时置位，避免 4s 兜底任务与后续补位反复重试，
+     * 把一次可恢复的启动失败放大成崩溃或日志刷屏。
+     */
+    private var warmupFailed = false
+
+    /** 空闲位补位失败后不再自动重试；按需 [obtain] 仍可正常创建。 */
+    private var spareRefillDisabled = false
+
+    /**
      * 进程级装配（见 [WebViewPool.install]）：把三件「进程级」的事一次做完，
      * 组合根（`:app`）因此不再持有任何池策略。
      *
@@ -147,12 +161,23 @@ class WebViewPoolManager @Inject constructor(
      */
     override fun install(debuggable: Boolean) {
         if (installed) return
+        if (!WebViewProcess.isMainProcess(appContext)) {
+            // 非主进程不装配：WebView / CookieManager 的 Chromium 数据目录按进程初始化，
+            // 两个进程共用同一目录会直接抛 RuntimeException（见 WebViewProcess）。
+            Log.w(TAG, "skip WebView pool install in secondary process")
+            return
+        }
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            Log.e(TAG, "install must be called on the main thread")
+            return
+        }
         installed = true
         appContext.registerComponentCallbacks(this)
         // 只在 true 时调用：release 下连 `WebView` 类的加载都推迟到空闲预热，避免给冷启动
         // 额外增加一次 WebView provider 装载（false 是平台默认值，不调用等价）。
         if (debuggable) {
-            WebView.setWebContentsDebuggingEnabled(true)
+            runCatchingWebViewInit { WebView.setWebContentsDebuggingEnabled(true) }
+                .onFailure { Log.w(TAG, "setWebContentsDebuggingEnabled failed", it) }
         }
         warmUp()
     }
@@ -217,14 +242,16 @@ class WebViewPoolManager @Inject constructor(
     }
 
     private fun warmupSpareWebView() {
-        if (spareWebView == null) {
-            try {
-                // 用 ApplicationContext 创建，保证空闲实例从一开始就不持有 Activity
-                spareWebView = create(appContext)
-            } catch (e: Exception) {
-                Log.e(TAG, "warmupSpareWebView failed", e)
+        if (spareWebView != null || warmupFailed) return
+        // 用 ApplicationContext 创建，保证空闲实例从一开始就不持有 Activity。
+        // 预热是可放弃的优化：WebView provider 损坏时（常见 ExceptionInInitializerError）
+        // 不能让主线程 IdleHandler 崩溃，只记录并停止重试。
+        runCatchingWebViewInit { create(appContext) }
+            .onSuccess { spareWebView = it }
+            .onFailure {
+                warmupFailed = true
+                Log.e(TAG, "warmupSpareWebView failed", it)
             }
-        }
     }
 
     /**
@@ -247,12 +274,13 @@ class WebViewPoolManager @Inject constructor(
                 // 取走后异步补充一个新的热身实例，保证下次 obtain 仍能秒开
                 val appCtx = it.context.applicationContext
                 appScope.launch(Dispatchers.Main) {
-                    if (spareWebView == null) {
-                        try {
-                            spareWebView = create(appCtx)
-                        } catch (e: Exception) {
-                            Log.e(TAG, "autoFillSpare failed", e)
-                        }
+                    if (spareWebView == null && !spareRefillDisabled) {
+                        runCatchingWebViewInit { create(appCtx) }
+                            .onSuccess { spareWebView = it }
+                            .onFailure {
+                                spareRefillDisabled = true
+                                Log.e(TAG, "autoFillSpare failed", it)
+                            }
                     }
                 }
             } ?: create(context)
@@ -324,6 +352,8 @@ class WebViewPoolManager @Inject constructor(
             }
         } catch (e: Exception) {
             Log.e(TAG, "recycle failed", e)
+        } catch (e: LinkageError) {
+            Log.e(TAG, "recycle failed (linkage)", e)
         }
     }
 
@@ -349,6 +379,8 @@ class WebViewPoolManager @Inject constructor(
             webView.destroy()
         } catch (e: Exception) {
             Log.e(TAG, "destroyQuietly failed", e)
+        } catch (e: LinkageError) {
+            Log.e(TAG, "destroyQuietly failed (linkage)", e)
         }
     }
 
@@ -387,6 +419,8 @@ class WebViewPoolManager @Inject constructor(
             keepAlivePool.clear()
         } catch (e: Exception) {
             Log.e(TAG, "releaseAll failed", e)
+        } catch (e: LinkageError) {
+            Log.e(TAG, "releaseAll failed (linkage)", e)
         }
     }
 
@@ -406,6 +440,8 @@ class WebViewPoolManager @Inject constructor(
             snapshot.forEach { destroyQuietly(it) }
         } catch (e: Exception) {
             Log.e(TAG, "trimToSpare failed", e)
+        } catch (e: LinkageError) {
+            Log.e(TAG, "trimToSpare failed (linkage)", e)
         }
     }
 

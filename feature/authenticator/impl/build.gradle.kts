@@ -34,6 +34,9 @@ dependencies {
     implementation(project(":core:qrscanner"))
     // 权限状态来自引擎，扫码页只按状态渲染引导卡片；相册识别不依赖相机权限
     implementation(libs.androidx.core.ktx)
+    // 生物识别锁：Compose 版 launcher（1.4.0 起宿主只需 ComponentActivity）
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.biometric.compose)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)

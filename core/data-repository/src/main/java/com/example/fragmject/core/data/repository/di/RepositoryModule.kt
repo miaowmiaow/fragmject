@@ -4,6 +4,7 @@ import com.example.fragmject.core.data.contract.remote.CacheFillDataSource
 import com.example.fragmject.core.data.contract.remote.DownloadRemoteDataSource
 import com.example.fragmject.core.data.repository.AuthGatewayImpl
 import com.example.fragmject.core.data.repository.AuthStateImpl
+import com.example.fragmject.core.data.repository.AuthenticatorLockSettingsImpl
 import com.example.fragmject.core.data.repository.AlbumRepositoryImpl
 import com.example.fragmject.core.data.repository.system.SystemStorageImpl
 import com.example.fragmject.core.data.repository.CoinRankRepositoryImpl
@@ -29,6 +30,7 @@ import com.example.fragmject.core.data.repository.UserRepositoryImpl
 import com.example.fragmject.core.domain.AuthState
 import com.example.fragmject.core.domain.CollectState
 import com.example.fragmject.core.domain.auth.AuthGateway
+import com.example.fragmject.core.domain.authenticator.AuthenticatorLockSettings
 import com.example.fragmject.core.domain.ThemeState
 import com.example.fragmject.core.domain.system.SystemStorage
 import com.example.fragmject.core.domain.repository.AlbumRepository
@@ -83,6 +85,12 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindAuthGateway(impl: AuthGatewayImpl): AuthGateway
+
+    @Binds
+    @Singleton
+    abstract fun bindAuthenticatorLockSettings(
+        impl: AuthenticatorLockSettingsImpl,
+    ): AuthenticatorLockSettings
 
     @Binds
     @Singleton

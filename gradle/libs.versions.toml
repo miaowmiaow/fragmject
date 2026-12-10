@@ -19,6 +19,9 @@ activity = "1.13.0"
 asm = "9.11.1"
 androidxBaselineProfile = "1.5.0"
 androidxBenchmark = "1.5.0"
+# 生物识别锁：1.4.0 起 Composable API 的宿主只需 ComponentActivity，
+# 不需要把 MainActivity 改成 FragmentActivity
+androidxBiometric = "1.4.0"
 androidxCamera = "1.7.0"
 androidxComposeBom = "2026.12.00"
 androidxCoreKtx = "1.19.1"
@@ -61,6 +64,8 @@ androidx-camera-view = { group = "androidx.camera", name = "camera-view", versio
 androidx-camera-mlkit = { group = "androidx.camera", name = "camera-mlkit-vision", version.ref = "androidxCamera" }
 androidx-compose-animation = { group = "androidx.compose.animation", name = "animation" }
 androidx-benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "androidxBenchmark" }
+androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "androidxBiometric" }
+androidx-biometric-compose = { group = "androidx.biometric", name = "biometric-compose", version.ref = "androidxBiometric" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "androidxComposeBom" }
 androidx-compose-runtime = { group = "androidx.compose.runtime", name = "runtime" }
 androidx-compose-material-icon-core = { group = "androidx.compose.material", name = "material-icons-core" }

@@ -47,9 +47,31 @@
     <string name="authenticator_scan_processing">正在处理…</string>
     <string name="authenticator_name_required">账户名不能为空</string>
     <string name="authenticator_secret_required">密钥不能为空</string>
-    <string name="authenticator_secret_invalid">密钥不是合法的 Base32（仅 A-Z、2-7）</string>
-    <string name="authenticator_secret_hint">通常由服务方提供，仅含 A-Z 与 2-7</string>
+    <string name="authenticator_secret_invalid">密钥不是合法的 Base32（仅 A–Z、2–7）</string>
+    <string name="authenticator_secret_hint">通常由服务方提供，仅含 A–Z 与 2–7</string>
     <string name="authenticator_import_failed">导入失败，未写入任何账户</string>
     <string name="authenticator_save_failed">保存失败，请重试</string>
     <string name="authenticator_imported_count">已导入 %1$d 个账户</string>
+
+    <string name="authenticator_lock_settings_title">生物识别锁</string>
+    <string name="authenticator_lock_settings_label">开启生物识别锁</string>
+    <string name="authenticator_lock_settings_description">开启后，导出账户时需要验证指纹、面容或设备锁屏密码</string>
+    <string name="authenticator_lock_unavailable">设备未设置指纹、面容或锁屏密码，无法开启</string>
+    <string name="authenticator_lock_prompt_title">验证身份</string>
+    <string name="authenticator_lock_prompt_subtitle">验证后即可导出账户</string>
+    <string name="authenticator_lock_enable_prompt_title">验证身份以开启锁</string>
+    <string name="authenticator_lock_disable_prompt_title">验证身份以关闭锁</string>
+    <string name="authenticator_lock_disable_prompt_subtitle">验证后即可关闭生物识别锁</string>
+    <string name="authenticator_lock_cancel">取消</string>
+    <string name="authenticator_lock_canceled">已取消验证</string>
+    <string name="authenticator_lock_lockout">尝试次数过多，请稍后再试</string>
+    <string name="authenticator_lock_screen_title">导出已锁定</string>
+    <string name="authenticator_lock_screen_description">请验证身份后导出账户</string>
+    <string name="authenticator_lock_screen_unavailable">当前无法验证：设备没有可用的生物识别或锁屏密码</string>
+    <string name="authenticator_lock_unlock">验证身份</string>
+    <string name="authenticator_lock_retry">重试</string>
+    <string name="authenticator_lock_disable">关闭生物识别锁</string>
+    <string name="authenticator_lock_disable_confirm_title">关闭生物识别锁</string>
+    <string name="authenticator_lock_disable_confirm_message">关闭后将不再要求验证身份即可导出账户。确定关闭吗？</string>
+    <string name="authenticator_lock_close">关闭</string>
 </resources>

@@ -11,9 +11,11 @@ import javax.crypto.SecretKey
  *
  * 密钥材料不导出 Keystore，因此即便数据库文件被导出，也无法离线还原 OTP 密钥。
  *
- * **不绑定用户认证**（`setUserAuthenticationRequired(false)`）：产品决策为不加应用锁，
- * 设备解锁后即可读取验证码。这与「不加生物识别/应用锁」的决策一致——
- * 保护目标是防止静态数据被导出，而非防止已解锁设备上的访问。
+ * **不绑定用户认证**（`setUserAuthenticationRequired(false)`）：这里只做静态防导出，
+ * 设备解锁后本进程即可解密。应用层的生物识别锁在 `feature:authenticator` 的 UI 闸门里，
+ * 与本密钥的认证绑定无关——它防的是「手机被他人拿到后打开验证器」，不是密码学边界。
+ * 若将来要把密钥绑定到用户认证（`CryptoObject`），必须单独评估生物特征增删导致的
+ * Key 失效与存量数据不可解密问题，不能在本类里直接改。
  */
 object KeystoreSecretCipher {
 

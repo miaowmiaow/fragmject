@@ -59,8 +59,6 @@ import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
 import com.example.fragmject.feature.authenticator.components.AccountCard
 import com.example.fragmject.feature.authenticator.components.AnimatedFab
-import com.example.fragmject.feature.authenticator.components.AppBarTextAction
-import com.example.fragmject.feature.authenticator.components.AuthenticatorAppBar
 import com.example.fragmject.feature.authenticator.components.EmptyState
 import com.example.fragmject.feature.authenticator.model.OtpCodeItem
 import com.example.fragmject.feature.authenticator.utils.SecureWindowEffect
@@ -129,12 +127,9 @@ private fun AuthenticatorScreenContent(
         // 顶栏自绘背景并自己处理状态栏 inset（与 core:designsystem 的 TitleBar 同一做法），
         // 因此放入 topBar 槽位，内容的 innerPadding 不再包含状态栏，避免双重留白
         topBar = {
-            AuthenticatorAppBar(
-                title = stringResource(R.string.authenticator_title),
+            AuthenticatorTopBar(
                 onBackClick = onNavigateUp,
-                actions = {
-                    AppBarTextAction(text = stringResource(R.string.authenticator_export), onClick = onTransferClick)
-                },
+                onTransferClick = onTransferClick,
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -349,9 +344,9 @@ private fun AccountDetailDialog(
         text = {
             SecureWindowEffect()
             Column {
+                // 这里不展示 seed：密钥只能经「导出」流程查看，而导出流程有生物识别锁；
+                // 详情弹窗在列表页，若显示 seed 就绕过了导出锁（锁只覆盖导出流程）。
                 DetailRow("账户名", item.account.accountName, onCopy)
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                DetailRow("密钥（Base32）", item.account.secret, onCopy)
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 val meta = "${item.account.algorithm.wireValue} · ${item.account.digits} 位 · ${item.account.period}s"
                 DetailRow("算法 / 位数 / 周期", meta, onCopy)

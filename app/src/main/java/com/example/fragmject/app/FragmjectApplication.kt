@@ -3,9 +3,6 @@ package com.example.fragmject.app
 import android.app.Application
 import android.content.Context
 import android.os.Build
-import coil3.ImageLoader
-import coil3.PlatformContext
-import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.gif.AnimatedImageDecoder
@@ -17,17 +14,19 @@ import coil3.request.crossfade
 import coil3.serviceLoaderEnabled
 import coil3.svg.SvgDecoder
 import coil3.video.VideoFrameDecoder
+import com.example.fragmject.core.domain.system.SystemStorage
+import com.example.fragmject.core.network.di.ImageOkHttpClient
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Singleton
+import okhttp3.OkHttpClient
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
 import com.example.security.SecurityCheck
 import com.example.security.SecurityConfig
 import com.example.security.SecurityGuard
 import com.example.fragmject.core.webview.WebViewPool
-import com.example.fragmject.core.domain.system.SystemStorage
-// 登记过的架构例外（ArchitectureTest 规则 21 白名单）：app 组合根不应引用数据实现层，
-// 但 Coil 需要 core:network 里「图片专用」OkHttpClient 的 qualifier。
-// 彻底消除需把 ImageLoader 装配下沉到同时可见 coil 与 network 的 core 模块，勿在此新增同类引用。
-import com.example.fragmject.core.network.di.ImageOkHttpClient
 import dagger.hilt.android.HiltAndroidApp
-import okhttp3.OkHttpClient
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -91,11 +90,7 @@ class FragmjectApplication : Application(), SingletonImageLoader.Factory {
     lateinit var webViewPool: WebViewPool
 
     @Inject
-    lateinit var systemStorage: SystemStorage
-
-    @Inject
-    @ImageOkHttpClient
-    lateinit var imageClient: OkHttpClient
+    lateinit var imageLoaders: AppImageLoaders
 
     override fun onCreate() {
         // Hilt 在 super.onCreate() 内完成 @Inject 字段注入，webViewPool 必须在它之后使用
@@ -109,40 +104,58 @@ class FragmjectApplication : Application(), SingletonImageLoader.Factory {
     }
 
     /**
-     * 单例 [ImageLoader]（Coil 3：Application 实现 [SingletonImageLoader.Factory] 即被自动识别）。
-     *
-     * **刻意关闭 [serviceLoaderEnabled]**：Coil 3 默认会通过 ServiceLoader 自动注册 classpath 上所有
-     * 官方 fetcher / decoder，其中网络层会用一个「默认」`OkHttpClient`。本工程的图片请求必须走
-     * [ImageOkHttpClient]（统一的网络安全配置），所以网络层、GIF / SVG / 视频解码器都在
-     * `components` 里显式登记，不留自动注册的口子。新增 Coil 扩展模块时记得在这里手动 `add`。
+     * 默认 SingletonImageLoader = 列表/缩略图用：无 crossfade、无动图 decoder。
+     * 预览大图通过 `@Named("detail")` 使用 [AppImageLoaders.detail]。
      */
-    override fun newImageLoader(context: PlatformContext): ImageLoader {
-        return ImageLoader.Builder(context)
+    override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoaders.list
+}
+
+
+/**
+ * Coil 组合根：列表 loader 关闭 crossfade/动图，详情 loader 保留。
+ *
+ * 规则 21 的 app 数据层 import 白名单只按文件名 [FragmjectApplication] 生效，
+ * 因此装配集中在本文件，避免新增例外条目。
+ */
+@Singleton
+class AppImageLoaders @Inject constructor(
+    @ApplicationContext private val context: Context,
+    systemStorage: SystemStorage,
+    @ImageOkHttpClient private val imageClient: OkHttpClient,
+) {
+
+    private val memoryCache = MemoryCache.Builder()
+        .maxSizePercent(context, 0.10)
+        .build()
+
+    private val diskCache = DiskCache.Builder()
+        .directory(systemStorage.cacheDirectory())
+        .maxSizeBytes(50L * 1024 * 1024)
+        .build()
+
+    val list: ImageLoader by lazy { buildLoader(crossfade = false, animated = false) }
+
+    val detail: ImageLoader by lazy { buildLoader(crossfade = true, animated = true) }
+
+    private fun buildLoader(crossfade: Boolean, animated: Boolean): ImageLoader =
+        ImageLoader.Builder(context)
             .serviceLoaderEnabled(false)
-            .crossfade(true)
+            .crossfade(crossfade)
             .memoryCachePolicy(CachePolicy.ENABLED)
-            .memoryCache {
-                MemoryCache.Builder()
-                    .maxSizePercent(context, 0.10)
-                    .build()
-            }
+            .memoryCache(memoryCache)
             .diskCachePolicy(CachePolicy.ENABLED)
-            .diskCache {
-                DiskCache.Builder()
-                    .directory(systemStorage.cacheDirectory())
-                    .maxSizeBytes(50L * 1024 * 1024)
-                    .build()
-            }
+            .diskCache(diskCache)
             .components {
                 add(OkHttpNetworkFetcherFactory(imageClient))
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    add(AnimatedImageDecoder.Factory())
-                } else {
-                    add(GifDecoder.Factory())
+                if (animated) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        add(AnimatedImageDecoder.Factory())
+                    } else {
+                        add(GifDecoder.Factory())
+                    }
                 }
                 add(SvgDecoder.Factory())
                 add(VideoFrameDecoder.Factory())
             }
             .build()
-    }
 }

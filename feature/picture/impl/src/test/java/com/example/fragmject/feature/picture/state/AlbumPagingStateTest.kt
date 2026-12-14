@@ -14,6 +14,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -92,6 +94,27 @@ class AlbumPagingStateTest {
         assertTrue(emittedSizes.contains(2))
         assertTrue(emittedSizes.contains(4))
     }
+
+    @Test
+    fun `evicts least recently used non-current album`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val state = AlbumPagingState(
+            albumRepository = FakeMultiAlbumRepository(albumCount = 5),
+            scope = CoroutineScope(dispatcher + SupervisorJob()),
+            mapDispatcher = dispatcher,
+        )
+
+        state.query(hasPermission = true)
+        advanceUntilIdle()
+        repeat(4) { index ->
+            state.updateAlbum("album-${index + 1}")
+            advanceUntilIdle()
+        }
+
+        assertEquals("album-4", state.currAlbumId.value)
+        assertNull(state.mediaItem("content://media/external/images/media/album-0"))
+        assertNotNull(state.mediaItem("content://media/external/images/media/album-4"))
+    }
 }
 
 private class FakePagedAlbumRepository(
@@ -125,4 +148,32 @@ private class FakePagedAlbumRepository(
             hasMore = end < images.size,
         )
     }
+}
+
+private class FakeMultiAlbumRepository(
+    private val albumCount: Int,
+) : AlbumRepository {
+
+    override suspend fun queryAlbums(): List<AlbumGroup> = (0 until albumCount).map { index ->
+        AlbumGroup(
+            id = "album-$index",
+            name = "album-$index",
+            coverUri = "",
+            count = 1,
+        )
+    }
+
+    override suspend fun queryImages(albumId: String, offset: Int, limit: Int): AlbumPage =
+        AlbumPage(
+            images = listOf(
+                AlbumImage(
+                    name = "$albumId.jpg",
+                    uri = "content://media/external/images/media/$albumId",
+                    width = 1,
+                    height = 1,
+                    mimeType = "image/jpeg",
+                ),
+            ),
+            hasMore = false,
+        )
 }

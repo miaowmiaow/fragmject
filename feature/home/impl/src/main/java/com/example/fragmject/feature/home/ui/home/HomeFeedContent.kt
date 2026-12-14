@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -75,7 +75,7 @@ internal fun HomeFeedContent(
             onRefresh = actions.onRefreshHeader,
             contentPadding = PaddingValues(top = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            key = { it.id },
+            keyWithIndex = { index, item -> "${item.id}_$index" },
             contentType = { "article" },
             headerContent = { homeFeedHeader(spec, actions) },
         ) { item ->
@@ -112,7 +112,11 @@ private fun LazyListScope.homeFeedHeader(
             }
         }
     }
-    items(spec.topArticles, key = { "top_${it.id}" }, contentType = { "top" }) { article ->
+    itemsIndexed(
+        items = spec.topArticles,
+        key = { index, article -> "top_${article.id}_$index" },
+        contentType = { _, _ -> "top" },
+    ) { _, article ->
         HomeFeedCard(article, spec, actions)
     }
 }

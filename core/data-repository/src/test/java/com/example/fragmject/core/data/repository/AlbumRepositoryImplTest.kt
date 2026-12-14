@@ -5,6 +5,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.fragmject.core.domain.repository.AlbumRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -30,5 +32,18 @@ class AlbumRepositoryImplTest {
         assertEquals("所有照片", all.name)
         assertEquals(0, all.count)
         assertEquals("没有图片时封面为空串", "", all.coverUri)
+    }
+
+    @Test
+    fun `empty media store yields empty pages for all photos and a bucket`() = runTest {
+        val repository = AlbumRepositoryImpl(context)
+
+        val all = repository.queryImages(AlbumRepository.ALL_PHOTOS_ID, offset = 0, limit = 10)
+        val bucket = repository.queryImages("bucket-1", offset = 0, limit = 10)
+
+        assertTrue(all.images.isEmpty())
+        assertFalse(all.hasMore)
+        assertTrue(bucket.images.isEmpty())
+        assertFalse(bucket.hasMore)
     }
 }

@@ -58,6 +58,22 @@ abstract class KVDatabase : RoomDatabase() {
             )
             // Room 只提供 vararg 重载，逐个注册以免 `*MIGRATIONS` 展开
             MIGRATIONS.forEach { builder.addMigrations(it) }
+            // 编辑替换关系已改为进程内状态；清理旧版本留下的动态 KV 键。
+            // 每次打开执行一次幂等 DELETE，表很小且 first 有唯一索引。
+            builder.addCallback(
+                object : Callback() {
+                    override suspend fun onOpen(connection: SQLiteConnection) {
+                        runCatching {
+                            executeSql(
+                                connection,
+                                "DELETE FROM kv_table WHERE first LIKE 'picture_edit_replacement:%'",
+                            )
+                        }.onFailure {
+                            Log.w("KVDatabase", "cleanup legacy picture edit mappings failed", it)
+                        }
+                    }
+                },
+            )
             return builder.build()
         }
 

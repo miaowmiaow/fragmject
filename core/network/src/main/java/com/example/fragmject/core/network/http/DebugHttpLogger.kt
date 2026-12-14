@@ -22,8 +22,8 @@ import java.util.concurrent.TimeUnit
  *   将来新增敏感接口也不会漏（这是与「按路径白名单」最重要的区别）；
  * - **凭据提交端点**（[isCredentialSubmission]）额外屏蔽 URL query 与响应体：
  *   登录响应体含用户资料与会话标识，同样不该进日志；
- * - **响应体**只在非凭据端点、且是文本类响应时截断打印（≤ [MAX_BODY_PREVIEW_BYTES]），
- *   保住了实际调试最常用的那部分信息；
+ * - **响应体**只在非凭据端点、且非私有 API（`lg/`、`user/lg/`、`user/logout`）
+ *   的文本类响应时截断打印（≤ [MAX_BODY_PREVIEW_BYTES]），积分/收藏等用户数据不进日志；
  * - **敏感头一律打 `<redacted>`**：`Cookie` / `Set-Cookie` / `Authorization` / `Proxy-Authorization`。
  *
  * ## 挂在应用拦截器上的原因
@@ -60,7 +60,7 @@ internal class DebugHttpLogger(
         val tookMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNs)
         sink("<-- ${response.code} ${request.method} ${displayUrl(request.url, sensitive)} (${tookMs}ms)")
         response.headers.forEach { sink("${it.first}: ${maskedValue(it.first, it.second)}") }
-        if (logResponseBody && !sensitive) {
+        if (logResponseBody && !sensitive && !isPrivateApiPath(request.url.encodedPath)) {
             bodyPreview(response)?.let { sink("<-- body: $it") }
         }
         return response

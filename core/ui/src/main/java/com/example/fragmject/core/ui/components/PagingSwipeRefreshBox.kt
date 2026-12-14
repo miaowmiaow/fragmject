@@ -74,6 +74,11 @@ fun <T : Any> PagingSwipeRefreshBox(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     key: ((item: T) -> Any)? = null,
+    /**
+     * 需要 index 参与 key 的场景（例如服务端 id 可能重复/缺省）。
+     * 优先于 [key]；占位项回退到 index，避免重复 key。
+     */
+    keyWithIndex: ((index: Int, item: T) -> Any)? = null,
     contentType: (item: T) -> Any? = { null },
     headerContent: (LazyListScope.() -> Unit)? = null,
     itemContent: @Composable LazyItemScope.(item: T) -> Unit,
@@ -124,7 +129,15 @@ fun <T : Any> PagingSwipeRefreshBox(
                 headerContent?.invoke(this)
                 items(
                     count = pagingItems.itemCount,
-                    key = pagingItems.itemKey(key),
+                    key = if (keyWithIndex != null) {
+                        { index ->
+                            pagingItems.peek(index)
+                                ?.let { keyWithIndex(index, it) }
+                                ?: index
+                        }
+                    } else {
+                        pagingItems.itemKey(key)
+                    },
                     contentType = pagingItems.itemContentType(contentType),
                 ) { index ->
                     pagingItems[index]?.let { itemContent(it) }

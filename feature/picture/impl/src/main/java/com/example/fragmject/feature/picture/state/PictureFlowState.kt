@@ -280,27 +280,15 @@ class PictureFlowState @Inject constructor(
     }
 
     /**
-     * 编辑保存成功后的收尾：更新内存态 → 持久化替换关系。
+     * 编辑保存成功后的收尾：只更新当前进程的内存态。
      *
-     * 原图保留，不执行删除：编辑图作为新资源写入相册，原图继续存在。
-     * 替换关系用于预览/返回栈继续显示编辑后的图；落库挂在 [flowScope]，
-     * 因为保存成功后编辑器页随即出栈，`rememberCoroutineScope` 会取消，
-     * 不能让落库被中断。
+     * 原图保留，且替换关系不再落库：
+     * - 同进程返回预览时立即显示编辑图；
+     * - 进程重建/返回栈恢复后预览显示原图（原图仍存在，不会出现坏图）；
+     * - 其他页面重新打开原图时也显示原图，不会被历史编辑全局覆盖。
      */
     fun applyEditResult(oldUri: Uri, newUri: Uri) {
-        // 内存态同步更新：预览页在 onFinish 后立刻可见，新图必须当场生效
         updateMediaUri(oldUri, newUri)
-        flowScope.launch {
-            try {
-                // 只落库替换关系；原图保留，不再执行删除
-                editedUriResolver.persist(oldUri.toString(), newUri.toString())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // 内存映射仍生效；原图未删除，进程重建后最多回退到原图。
-                Log.e("PictureFlowState", "Unable to persist edited image URI; keeping original: $oldUri", e)
-            }
-        }
     }
 
     private fun updateMediaUri(oldUri: Uri, newUri: Uri) {

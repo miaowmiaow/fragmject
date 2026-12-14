@@ -11,8 +11,6 @@ import javax.inject.Singleton
  *
  * 编码用换行分隔（URI 取自相册，`content://` 不含换行）：比「一个 uri 一条记录」省一次
  * 全表遍历/清理——清空只需覆盖写入空串，而 KV 端口没有删除能力。
- *
- * @see PictureEditRepositoryImpl 同一张 KV 表里的编辑替换记录
  */
 @Singleton
 class PictureSelectionRepositoryImpl @Inject constructor(

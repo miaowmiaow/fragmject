@@ -41,7 +41,7 @@ fun ArticlePagingList(
         onRefresh = onRefresh,
         contentPadding = contentPadding,
         verticalArrangement = verticalArrangement,
-        key = { it.id },
+        keyWithIndex = { index, item -> "${item.id}_$index" },
         contentType = { "article" },
         headerContent = headerContent,
     ) { item ->

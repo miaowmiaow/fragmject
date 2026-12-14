@@ -7,6 +7,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import com.example.fragmject.feature.picture.model.MediaItem
 
@@ -17,6 +19,8 @@ internal fun PreviewPage(
     zoomState: PageZoomState,
     onToggleBars: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val imageLoader = LocalDetailImageLoader.current ?: SingletonImageLoader.get(context)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -25,6 +29,7 @@ internal fun PreviewPage(
     ) {
         AsyncImage(
             model = media?.uri,
+            imageLoader = imageLoader,
             contentDescription = null,
             contentScale = ContentScale.Fit,
             modifier = Modifier

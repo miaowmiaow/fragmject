@@ -4,7 +4,6 @@ import com.example.fragmject.core.domain.repository.AlbumGroup
 import com.example.fragmject.core.domain.repository.AlbumPage
 import com.example.fragmject.core.domain.repository.AlbumRepository
 import com.example.fragmject.core.domain.repository.MediaRepository
-import com.example.fragmject.core.domain.repository.PictureEditRepository
 import com.example.fragmject.core.domain.repository.PictureSelectionRepository
 import com.example.fragmject.core.domain.result.MediaSaveResult
 import androidx.core.net.toUri
@@ -158,45 +157,23 @@ class PictureFlowStateSelectionTest {
     }
 
     @Test
-    fun `编辑替换关系持久化失败时保留原图`() = runTest {
-        val selection = FakeSelectionRepository()
+    fun `编辑保存后不删除原图`() = runTest {
         val media = FakeMediaRepository()
-        val editRepository = object : PictureEditRepository {
-            override suspend fun recordReplacement(oldUri: String, newUri: String) {
-                error("database unavailable")
-            }
-
-            override suspend fun findReplacement(oldUri: String): String? = null
-        }
-        val flowState = createFlowState(selection, media, editRepository)
+        val flowState = createFlowState(FakeSelectionRepository(), media)
 
         flowState.applyEditResult(URI_A.toUri(), URI_B.toUri())
         advanceUntilIdle()
 
-        assertEquals(emptyList<String>(), media.deletedUris)
-    }
-
-    @Test
-    fun `编辑保存成功后也不删除原图`() = runTest {
-        val media = FakeMediaRepository()
-        val editRepository = RecordingEditRepository()
-        val flowState = createFlowState(FakeSelectionRepository(), media, editRepository)
-
-        flowState.applyEditResult(URI_A.toUri(), URI_B.toUri())
-        advanceUntilIdle()
-
-        assertEquals(listOf(URI_A to URI_B), editRepository.replacements)
         assertEquals(emptyList<String>(), media.deletedUris)
     }
 
     private fun createFlowState(
         selection: PictureSelectionRepository,
         media: FakeMediaRepository = FakeMediaRepository(),
-        editRepository: PictureEditRepository = NoopEditRepository(),
     ) = PictureFlowState(
         mediaRepository = media,
         albumRepository = NoopAlbumRepository(),
-        editedUriResolver = EditedUriResolver(editRepository),
+        editedUriResolver = EditedUriResolver(),
         selectionRepository = selection,
     )
 
@@ -230,22 +207,6 @@ class PictureFlowStateSelectionTest {
             offset: Int,
             limit: Int,
         ): AlbumPage = AlbumPage(emptyList(), false)
-    }
-
-    private class NoopEditRepository : PictureEditRepository {
-        override suspend fun recordReplacement(oldUri: String, newUri: String) = Unit
-
-        override suspend fun findReplacement(oldUri: String): String? = null
-    }
-
-    private class RecordingEditRepository : PictureEditRepository {
-        val replacements = mutableListOf<Pair<String, String>>()
-
-        override suspend fun recordReplacement(oldUri: String, newUri: String) {
-            replacements += oldUri to newUri
-        }
-
-        override suspend fun findReplacement(oldUri: String): String? = null
     }
 
     private class FakeMediaRepository(

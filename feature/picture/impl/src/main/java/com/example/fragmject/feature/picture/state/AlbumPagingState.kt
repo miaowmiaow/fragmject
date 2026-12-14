@@ -23,6 +23,9 @@ private const val TAG = "AlbumPagingState"
 /** 选图网格每页大小：4 列 × 50 行，兼顾首屏速度与滚动连续性。 */
 private const val PAGE_SIZE = 200
 
+/** 已加载相册的缓存上限；超过后淘汰最久未访问的非当前相册，避免切相册无限占内存。 */
+private const val MAX_CACHED_ALBUMS = 4
+
 /**
  * 相册列表与图片分页状态机。
  *
@@ -45,6 +48,7 @@ internal class AlbumPagingState(
     private val mediaMap = HashMap<String, MutableList<MediaItem>>()
     private val mediaIndex = HashMap<String, MediaItem>()
     private val hasMoreMap = HashMap<String, Boolean>()
+    private val albumOrder = ArrayDeque<String>()
 
     private var queryJob: Job? = null
     private var queryVersion = 0
@@ -85,6 +89,7 @@ internal class AlbumPagingState(
                 mediaMap.clear()
                 mediaIndex.clear()
                 hasMoreMap.clear()
+                albumOrder.clear()
                 _hasMore.value = false
                 _isLoadingMore.value = false
                 _loadMoreError.value = false
@@ -143,6 +148,7 @@ internal class AlbumPagingState(
 
         val cached = mediaMap[albumId]
         if (cached != null) {
+            touchAlbum(albumId)
             // 暴露副本：mediaMap 里的 list 会在加载更多时原地 append，
             // 直接把同一个实例赋给 StateFlow 不会触发发射。
             _currAlbumResult.value = cached.toList()
@@ -152,6 +158,7 @@ internal class AlbumPagingState(
         }
         _currAlbumResult.value = emptyList()
         _hasMore.value = false
+        touchAlbum(albumId)
         loadFirstPage(albumId)
     }
 
@@ -223,6 +230,34 @@ internal class AlbumPagingState(
         }
     }
 
+    /**
+     * 记录相册访问顺序，并在超过 [MAX_CACHED_ALBUMS] 时淘汰最久未访问的非当前相册。
+     *
+     * 只淘汰 mediaMap/hasMoreMap 与 mediaIndex 里的条目；当前相册永远保留。
+     * 被淘汰相册的选中图仍可通过 uri 预览，只是退回不带尺寸信息的 MediaItem。
+     */
+    private fun touchAlbum(albumId: String) {
+        albumOrder.remove(albumId)
+        albumOrder.addLast(albumId)
+        while (albumOrder.size > MAX_CACHED_ALBUMS) {
+            val oldest = albumOrder.removeFirst()
+            if (oldest == currentAlbumId) {
+                albumOrder.addLast(oldest)
+                continue
+            }
+            mediaMap.remove(oldest)
+            hasMoreMap.remove(oldest)
+            rebuildMediaIndex()
+        }
+    }
+
+    private fun rebuildMediaIndex() {
+        mediaIndex.clear()
+        mediaMap.values.forEach { list ->
+            list.forEach { item -> mediaIndex[item.uri.toString()] = item }
+        }
+    }
+
     /** 进入图片流程时归零；取消在途查询与分页。 */
     fun reset() {
         queryJob?.cancel()
@@ -233,6 +268,7 @@ internal class AlbumPagingState(
         mediaMap.clear()
         mediaIndex.clear()
         hasMoreMap.clear()
+        albumOrder.clear()
         _albumResult.value = emptyList()
         _currAlbumResult.value = emptyList()
         _currAlbumId.value = ""
@@ -300,6 +336,7 @@ internal class AlbumPagingState(
         }
         beans.forEach { item -> mediaIndex[item.uri.toString()] = item }
         hasMoreMap[albumId] = page.hasMore
+        touchAlbum(albumId)
         if (currentAlbumId == albumId) {
             // 复制快照：append 后仍是同一个 MutableList，直接赋值不会让 StateFlow 发射。
             _currAlbumResult.value = mediaMap[albumId].orEmpty().toList()

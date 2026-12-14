@@ -10,7 +10,9 @@ import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.test.ComposeUiTestConfig
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.example.fragmject.core.designsystem.AppTheme
@@ -49,7 +51,9 @@ private val baselineDir = "src/test/screenshots/" +
 class FontScaleScreenshotTest {
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createComposeRule(
+        config = ComposeUiTestConfig(inputMode = InputMode.Touch),
+    )
 
     @Test
     fun arrowRightItem_at1_0x() = capture(1f, "arrow-right_1.0x")
@@ -101,7 +105,7 @@ class FontScaleScreenshotTest {
                 )
             }
         }
-        composeRule.onRoot().captureRoboImage("$baselineDir/$name.png")
+        captureRoot(name)
     }
 
     /**
@@ -130,7 +134,7 @@ class FontScaleScreenshotTest {
                 }
             }
         }
-        composeRule.onRoot().captureRoboImage("$baselineDir/$name.png")
+        captureRoot(name)
     }
 
     /** 顶栏是最容易出现「标题被省略号截断」的位置，特意用长标题 + 右侧动作。 */
@@ -143,7 +147,7 @@ class FontScaleScreenshotTest {
                 )
             }
         }
-        composeRule.onRoot().captureRoboImage("$baselineDir/$name.png")
+        captureRoot(name)
     }
 
     private fun capture(fontScale: Float, name: String) {
@@ -156,6 +160,12 @@ class FontScaleScreenshotTest {
                 }
             }
         }
+        captureRoot(name)
+    }
+
+    /** v2 默认 StandardTestDispatcher：先 runOnIdle 排空 setContent 后的组合/布局任务。 */
+    private fun captureRoot(name: String) {
+        composeRule.runOnIdle { }
         composeRule.onRoot().captureRoboImage("$baselineDir/$name.png")
     }
 }

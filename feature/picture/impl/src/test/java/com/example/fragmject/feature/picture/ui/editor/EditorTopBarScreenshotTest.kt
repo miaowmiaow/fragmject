@@ -1,6 +1,8 @@
 package com.example.fragmject.feature.picture.ui.editor
 
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.test.ComposeUiTestConfig
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.example.fragmject.core.designsystem.AppTheme
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -27,7 +29,9 @@ private val baselineDir = "src/test/screenshots/" +
 class EditorTopBarScreenshotTest {
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createComposeRule(
+        config = ComposeUiTestConfig(inputMode = InputMode.Touch),
+    )
 
     @Test
     fun editorTopBar_at1_0x() = capture(1f, "editor-topbar_1.0x")
@@ -45,6 +49,7 @@ class EditorTopBarScreenshotTest {
                 )
             }
         }
+        composeRule.runOnIdle { }
         composeRule.onRoot().captureRoboImage("$baselineDir/$name.png")
     }
 }

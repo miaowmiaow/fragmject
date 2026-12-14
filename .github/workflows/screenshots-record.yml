@@ -3,7 +3,7 @@ name: Roborazzi Linux baselines
 # 手动触发：在 Ubuntu 24.04 / Temurin 21 上录制 Linux 视觉基线并上传 artifact。
 # 首次启用或更新 Linux 基线时：
 #   1. Actions -> "Roborazzi Linux baselines" -> Run workflow
-#   2. 下载 roborazzi-linux-baselines artifact
+#   2. 下载 roborazzi-linux-baselines-<run_id> artifact
 #   3. 把 linux/ 目录提交回仓库（与 macos/ 基线并列）
 # 之后主 CI 的 testDebugUnitTest 会在 Linux 上直接 verify 这些基线。
 
@@ -56,16 +56,42 @@ jobs:
             :feature:picture:impl:testDebugUnitTest \
             -ProborazziRecord=true \
             --tests "*ScreenshotTest*" \
-            --stacktrace
+            --stacktrace \
+            --continue
+
+      - name: Verify baseline set
+        run: |
+          set -e
+          for spec in core/ui:10 feature/auth/impl:2 feature/demo/impl:2 feature/picture/impl:2; do
+            dir="${spec%%:*}"
+            expected="${spec##*:}"
+            actual=$(find "$dir/src/test/screenshots/linux" -type f -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
+            echo "$dir: $actual/$expected"
+            if [ "$actual" -ne "$expected" ]; then
+              echo "::error::$dir expected $expected baselines, found $actual"
+              exit 1
+            fi
+          done
 
       - name: Show generated baselines
         run: find . -path '*/src/test/screenshots/linux/*.png' -print | sort
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: roborazzi-linux-test-reports-${{ github.run_id }}
+          path: |
+            **/build/test-results/**
+            **/build/reports/tests/**
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload Linux baselines
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: roborazzi-linux-baselines
+          name: roborazzi-linux-baselines-${{ github.run_id }}
           path: |
             core/ui/src/test/screenshots/linux/
             feature/auth/impl/src/test/screenshots/linux/

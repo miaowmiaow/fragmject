@@ -138,7 +138,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: screenshots
+          name: screenshots-${{ github.run_id }}
           path: |
             **/src/test/screenshots/
             **/build/screenshots/
@@ -153,7 +153,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: test-reports
+          name: test-reports-${{ github.run_id }}
           path: |
             **/build/reports/tests/
             **/build/test-results/

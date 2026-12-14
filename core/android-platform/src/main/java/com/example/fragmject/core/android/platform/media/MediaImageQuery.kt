@@ -8,8 +8,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private const val TAG = "MediaImageQuery"
 
 /**
  * 图库分页查询实现（相册摘要 + 图片分页）。
@@ -118,20 +121,65 @@ internal object MediaImageQuery {
                 null,
             )?.use { it.readMediaRows(uri) } ?: emptyList()
         } else {
-            // API 30 以下不保证支持 LIMIT/OFFSET query args：查完整页后游标跳过 offset。
-            context.contentResolver.query(
-                uri,
-                projection,
-                selection,
-                selectionArgs,
-                "${MediaStore.Images.ImageColumns.DATE_MODIFIED} DESC",
-            )?.use { it.readMediaRows(uri, offset = offset, maxRows = limit + 1) } ?: emptyList()
+            queryLegacyPage(
+                context = context,
+                uri = uri,
+                projection = projection,
+                selection = selection,
+                selectionArgs = selectionArgs,
+                offset = offset,
+                limit = limit,
+            )
         }
         val hasMore = rows.size > limit
         MediaImagePage(
             rows = if (hasMore) rows.take(limit) else rows,
             hasMore = hasMore,
         )
+    }
+
+    /**
+     * API 30 以下的兜底分页。
+     *
+     * 优先使用旧版本 MediaProvider 接受的 sortOrder `LIMIT/OFFSET`；若 OEM 抛异常或
+     * 忽略 LIMIT（返回行数超过请求窗口），再退回「整表查询 + 游标跳过 offset」。
+     */
+    private fun queryLegacyPage(
+        context: Context,
+        uri: Uri,
+        projection: Array<String>,
+        selection: String,
+        selectionArgs: Array<String>?,
+        offset: Int,
+        limit: Int,
+    ): List<MediaRow> {
+        val limitedSortOrder =
+            "${MediaStore.Images.ImageColumns.DATE_MODIFIED} DESC LIMIT ${limit + 1} OFFSET $offset"
+        val limited = try {
+            context.contentResolver.query(
+                uri,
+                projection,
+                selection,
+                selectionArgs,
+                limitedSortOrder,
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Legacy LIMIT/OFFSET unsupported; fallback to cursor skip", e)
+            null
+        }
+        if (limited != null) {
+            val rows = limited.use { cursor ->
+                if (cursor.count <= limit + 1) cursor.readMediaRows(uri) else null
+            }
+            if (rows != null) return rows
+        }
+        return context.contentResolver.query(
+            uri,
+            projection,
+            selection,
+            selectionArgs,
+            "${MediaStore.Images.ImageColumns.DATE_MODIFIED} DESC",
+        )?.use { it.readMediaRows(uri, offset = offset, maxRows = limit + 1) } ?: emptyList()
     }
 
     private fun pagedQueryArgs(

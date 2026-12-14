@@ -3,7 +3,9 @@ package com.example.fragmject.feature.demo.ui.calendar
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.test.ComposeUiTestConfig
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.example.fragmject.core.designsystem.AppTheme
@@ -35,7 +37,9 @@ private val baselineDir = "src/test/screenshots/" +
 class DayContentScreenshotTest {
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createComposeRule(
+        config = ComposeUiTestConfig(inputMode = InputMode.Touch),
+    )
 
     @Test
     fun dayContent_at1_0x() = capture(1f, "calendar-day_1.0x")
@@ -57,6 +61,7 @@ class DayContentScreenshotTest {
                 }
             }
         }
+        composeRule.runOnIdle { }
         composeRule.onRoot().captureRoboImage("$baselineDir/$name.png")
     }
 }

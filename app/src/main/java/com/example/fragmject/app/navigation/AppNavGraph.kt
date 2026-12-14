@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSerializable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,6 +48,7 @@ import com.example.fragmject.core.navigation.runtime.NavContentRegistry
 import com.example.fragmject.core.navigation.runtime.ProvideDetailPaneViewModelStore
 import com.example.fragmject.feature.auth.LoginNavKey
 import com.example.fragmject.feature.home.MainNavKey
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** 导航动作集合；各动作均为 `remember` 稳定引用，可直接用于 `DisposableEffect` 绑定。 */
 @Stable
@@ -133,9 +135,7 @@ fun AppNavGraph(
     )
 
     // 路由变化 → 通知组合根（只观察 key 列表，不订阅页面内容）
-    // 同时观察两条栈：大屏点条目走 placeKey，只改 selectedDetailKeys 而 backStack 不变，
-    // 只看 backStack 会让平板上的"页面切换"漏掉（装饰层就不会穿越）
-    LaunchedEffect(backStack.toList(), selectedDetailKeys.toList()) { onRouteChanged() }
+    ObserveRouteChanges(backStack, selectedDetailKeys, onRouteChanged)
 
     // ---- 副作用：选图结果清理 / 登录态放行 / 深链守卫 ----
     val hasPictureFlow = backStack.any { it is FlowScopedNavKey }
@@ -194,6 +194,24 @@ fun AppNavGraph(
  * （否则大屏会被当成全屏页渲染）。
  */
 @Suppress("SpreadOperator") // rememberNavBackStack 只接受 vararg，无 List 重载
+@Composable
+private fun ObserveRouteChanges(
+    backStack: List<NavKey>,
+    selectedDetailKeys: List<NavKey>,
+    onRouteChanged: () -> Unit,
+) {
+    // 同时观察两条栈：大屏点条目走 placeKey，只改 selectedDetailKeys 而 backStack 不变，
+    // 只看 backStack 会让平板上的"页面切换"漏掉（装饰层就不会穿越）。
+    // snapshotFlow 只在快照真正变化时 toList，避免每次重组都分配两份列表。
+    val currentOnRouteChanged by rememberUpdatedState(onRouteChanged)
+    LaunchedEffect(Unit) {
+        snapshotFlow { backStack.toList() to selectedDetailKeys.toList() }
+            .distinctUntilChanged()
+            .collect { currentOnRouteChanged() }
+    }
+}
+
+@Suppress("SpreadOperator") // rememberNavBackStack 只接受 vararg；初始栈很小，复制成本可忽略
 @Composable
 private fun rememberInitialBackStack(initialBackStack: List<NavKey>): NavBackStack<NavKey> {
     val initialKeys = initialBackStack

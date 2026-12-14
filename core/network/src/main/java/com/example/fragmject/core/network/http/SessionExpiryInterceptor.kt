@@ -16,7 +16,8 @@ import okhttp3.Response
  * 小体（不消费原 body），命中 -1001 时通知导航层清理会话并回登录页。
  *
  * 只检查带身份的路径，避免对公开列表做无意义的 JSON 解析；响应体超过 [MAX_PEEK_BYTES]
- * 时直接跳过——-1001 的错误响应体很小，大响应必然是成功数据。
+ * 时直接跳过——-1001 的错误响应体很小，大响应必然是成功数据。只 peek 1KB，避免积分/收藏
+ * 列表等成功响应每次都复制 64KB 再解析。
  */
 @Singleton
 class SessionExpiryInterceptor @Inject constructor(
@@ -43,7 +44,7 @@ class SessionExpiryInterceptor @Inject constructor(
     }
 
     private companion object {
-        const val MAX_PEEK_BYTES = 64L * 1024L
+        const val MAX_PEEK_BYTES = 1024L
     }
 }
 

@@ -1,6 +1,8 @@
 package com.example.fragmject.feature.auth.components
 
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.test.ComposeUiTestConfig
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.example.fragmject.core.designsystem.AppTheme
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -27,7 +29,9 @@ private val baselineDir = "src/test/screenshots/" +
 class AccountFormScreenshotTest {
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createComposeRule(
+        config = ComposeUiTestConfig(inputMode = InputMode.Touch),
+    )
 
     @Test
     fun accountForm_at1_0x() = capture(1f, "account-form_1.0x")
@@ -54,6 +58,7 @@ class AccountFormScreenshotTest {
                 )
             }
         }
+        composeRule.runOnIdle { }
         composeRule.onRoot().captureRoboImage("$baselineDir/$name.png")
     }
 }

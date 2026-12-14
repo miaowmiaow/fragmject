@@ -95,7 +95,9 @@ jobs:
           fi
 
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        # --continue：某个模块的视觉基线缺失时仍跑完其余 test 任务，
+        # 保证 Roborazzi 的 actual/compare 产物齐全，避免只收集到前半段。
+        run: ./gradlew testDebugUnitTest --stacktrace --continue
 
       # AGP 9 已移除内置覆盖率任务，覆盖率由 build-logic 里的 JaCoCo 配置提供。
       # verifyUnitTestCoverage 自带各模块 unitTestCoverageReport 依赖，一条命令完成生成 + 校验。

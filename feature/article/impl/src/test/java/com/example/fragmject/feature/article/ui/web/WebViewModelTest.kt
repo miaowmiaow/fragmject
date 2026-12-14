@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -89,6 +90,17 @@ class WebViewModelTest {
     }
 
     @Test
+    fun `record browse visit - duplicate title and url is written once`() = runTest {
+        val historyRepo = FakeHistoryRepository()
+        val viewModel = WebViewModel(historyRepo, FakeMediaRepository(), FakeWebLinkOpenSettings())
+
+        viewModel.recordBrowseVisit("标题", "https://a.com")
+        viewModel.recordBrowseVisit("标题", "https://a.com")
+
+        assertEquals(1, historyRepo.visits.size)
+    }
+
+    @Test
     fun `save image with null extra - reports false without touching repository`() = runTest {
         val mediaRepo = FakeMediaRepository()
         val viewModel = WebViewModel(FakeHistoryRepository(), mediaRepo, FakeWebLinkOpenSettings())
@@ -144,6 +156,9 @@ private class FakeHistoryRepository(
 
     override fun observeSearchHistory(): Flow<List<History>> = emptyFlow()
 
+    override fun observeBookmark(url: String): Flow<History?> =
+        bookmarkFlow.map { list -> list.firstOrNull { it.url == url } }
+
     override suspend fun setBookmark(value: String, url: String) {
         setBookmarks += value to url
     }
@@ -170,6 +185,9 @@ private class FakeMediaRepository : MediaRepository {
     }
 
     override suspend fun saveImageToAlbum(imageBytes: ByteArray): MediaSaveResult =
+        MediaSaveResult(success = true)
+
+    override suspend fun saveImageFileToAlbum(filePath: String): MediaSaveResult =
         MediaSaveResult(success = true)
 
     override suspend fun saveBase64ImageToAlbum(base64: String): MediaSaveResult {

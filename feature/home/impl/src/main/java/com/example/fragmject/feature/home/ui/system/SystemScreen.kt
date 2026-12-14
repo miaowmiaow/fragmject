@@ -67,7 +67,7 @@ fun SystemScreen(
         },
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding)) {
-            HorizontalPager(state = pagerState) { page ->
+            HorizontalPager(state = pagerState, beyondViewportPageCount = 1) { page ->
                 val pageCid = treeData.third[page].id
                 val listState = rememberLazyListState()
                 val pagingItems = remember(pageCid) {

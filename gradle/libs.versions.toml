@@ -69,7 +69,6 @@ androidx-biometric-compose = { group = "androidx.biometric", name = "biometric-c
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "androidxComposeBom" }
 androidx-compose-runtime = { group = "androidx.compose.runtime", name = "runtime" }
 androidx-compose-material-icon-core = { group = "androidx.compose.material", name = "material-icons-core" }
-androidx-compose-material-icon-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-compose-material3-window-size = { group = "androidx.compose.material3", name = "material3-window-size-class" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }

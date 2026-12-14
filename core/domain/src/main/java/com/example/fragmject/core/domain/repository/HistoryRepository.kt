@@ -12,6 +12,10 @@ interface HistoryRepository {
     fun observeBookmarks(): Flow<List<History>>
     fun observeBrowseHistory(): Flow<List<History>>
     fun observeSearchHistory(): Flow<List<History>>
+
+    /** 观察指定 URL 是否已收藏；只查一行，避免文章页扫描全部书签。 */
+    fun observeBookmark(url: String): Flow<History?>
+
     suspend fun setBookmark(value: String, url: String)
     suspend fun recordBrowseVisit(value: String, url: String)
     suspend fun recordSearchQuery(value: String)

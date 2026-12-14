@@ -30,16 +30,25 @@ class HistoryLocalDataSourceImpl @Inject constructor(
         // 不能因为浏览历史增长被当成「最旧记录」挤掉。
         const val BROWSE_HISTORY_LIMIT = 10000
         const val SEARCH_HISTORY_LIMIT = 10000
+
+        // 展示上限与存储上限分离：底表仍保留 10000 条供后续扩展/去重，
+        // 但历史页与搜索页只观察最近 200 条，避免每次写入都映射整表。
+        const val HISTORY_DISPLAY_LIMIT = 200
     }
 
     override fun observeBookmarks(): Flow<List<History>> =
         historyDao.getByKey(KEY_BOOKMARK).map { list -> list.map { it.toDomain() } }
 
     override fun observeBrowseHistory(): Flow<List<History>> =
-        historyDao.getByKey(KEY_BROWSE_HISTORY).map { list -> list.map { it.toDomain() } }
+        historyDao.getByKeyLimited(KEY_BROWSE_HISTORY, HISTORY_DISPLAY_LIMIT)
+            .map { list -> list.map { it.toDomain() } }
 
     override fun observeSearchHistory(): Flow<List<History>> =
-        historyDao.getByKey(KEY_SEARCH_HISTORY).map { list -> list.map { it.toDomain() } }
+        historyDao.getByKeyLimited(KEY_SEARCH_HISTORY, HISTORY_DISPLAY_LIMIT)
+            .map { list -> list.map { it.toDomain() } }
+
+    override fun observeBookmark(url: String): Flow<History?> =
+        historyDao.observeByUrl(KEY_BOOKMARK, url).map { it?.toDomain() }
 
     // 「查询 → 删除旧记录 → 插入」的原子性由 DAO 的 @Transaction 方法保证：
     // @Transaction 只在 Room 生成的 DAO 实现中生效，标注在本类方法上无效。

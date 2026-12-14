@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Error
+import com.example.fragmject.core.designsystem.icons.LocalIcons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +47,7 @@ fun ScanStatusIndicator(
         is ScanState.Error -> ScanBubbleStyle(
             background = MaterialTheme.colorScheme.errorContainer,
             contentColor = MaterialTheme.colorScheme.onErrorContainer,
-            icon = Icons.Default.Error,
+            icon = LocalIcons.Error,
             text = state.message,
         )
         is ScanState.Success -> ScanBubbleStyle(

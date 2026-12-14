@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -62,5 +63,9 @@ internal class DefaultImageEditorEngine @Inject constructor(
             bitmap?.takeIf { it.width > 1 && it.height > 1 }
         }
 
-    override suspend fun save(bitmap: Bitmap): SaveResult? = saveCoordinator.save(bitmap)
+    override suspend fun save(bitmap: Bitmap): SaveResult? =
+        saveCoordinator.save(
+            bitmap,
+            File(context.cacheDir, "editor_${System.nanoTime()}.png"),
+        )
 }

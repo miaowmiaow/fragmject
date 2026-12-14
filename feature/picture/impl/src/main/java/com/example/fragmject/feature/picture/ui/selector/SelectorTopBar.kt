@@ -95,7 +95,7 @@ internal fun SelectorTopBar(
                                 color = AppColors.editorOnBackground
                             )
                         },
-                        onClick = { onSelectAlbum(album.name) }
+                        onClick = { onSelectAlbum(album.id) }
                     )
                 }
             }

@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -95,6 +96,8 @@ private class FakeHistoryRepository(
     override fun observeBookmarks(): Flow<List<History>> = bookmarks
     override fun observeBrowseHistory(): Flow<List<History>> = history
     override fun observeSearchHistory(): Flow<List<History>> = flowOf(emptyList())
+    override fun observeBookmark(url: String): Flow<History?> =
+        bookmarks.map { list -> list.firstOrNull { it.url == url } }
     override suspend fun setBookmark(value: String, url: String) = Unit
     override suspend fun recordBrowseVisit(value: String, url: String) {
         recorded += value to url

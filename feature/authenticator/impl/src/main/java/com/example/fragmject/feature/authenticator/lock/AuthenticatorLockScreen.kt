@@ -13,8 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
+import com.example.fragmject.core.designsystem.icons.LocalIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -219,7 +219,7 @@ private fun AuthenticatorLockScreen(
 @Composable
 private fun LockHeader(canAuthenticate: Boolean, errorText: String?) {
     Icon(
-        imageVector = if (canAuthenticate) Icons.Default.Fingerprint else Icons.Default.Lock,
+        imageVector = if (canAuthenticate) LocalIcons.Fingerprint else Icons.Default.Lock,
         contentDescription = null,
         tint = MaterialTheme.colorScheme.primary,
         modifier = Modifier.size(72.dp),

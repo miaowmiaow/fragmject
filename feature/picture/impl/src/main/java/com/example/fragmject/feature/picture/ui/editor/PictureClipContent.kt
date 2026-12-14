@@ -15,8 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.Refresh
+import com.example.fragmject.core.designsystem.icons.LocalIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -125,7 +125,7 @@ private fun BoxScope.ClipTopBar(
             Row {
                 IconButton(onClick = onRotate, enabled = !isBusy) {
                     Icon(
-                        Icons.AutoMirrored.Filled.RotateRight,
+                        LocalIcons.RotateRight,
                         contentDescription = stringResource(R.string.picture_rotate),
                         tint = AppColors.editorOnBackground
                     )

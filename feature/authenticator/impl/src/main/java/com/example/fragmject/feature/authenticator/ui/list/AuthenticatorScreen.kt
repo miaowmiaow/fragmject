@@ -16,9 +16,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Warning
+import com.example.fragmject.core.designsystem.icons.LocalIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -403,7 +403,7 @@ private fun DetailRow(
             )
             IconButton(onClick = { onCopy(value) }) {
                 Icon(
-                    imageVector = Icons.Default.ContentCopy,
+                    imageVector = LocalIcons.ContentCopy,
                     contentDescription = stringResource(R.string.authenticator_copy_code, label),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),

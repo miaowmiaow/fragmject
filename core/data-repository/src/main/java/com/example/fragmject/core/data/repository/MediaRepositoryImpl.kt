@@ -67,6 +67,20 @@ class MediaRepositoryImpl @Inject constructor(
             }
         }
 
+    override suspend fun saveImageFileToAlbum(filePath: String): MediaSaveResult =
+        withContext(Dispatchers.IO) {
+            guardedMediaSave(onFailure = { Log.e(TAG, "saveImageFileToAlbum failed", it) }) {
+                val file = File(filePath)
+                if (!file.isFile) {
+                    MediaSaveResult(success = false)
+                } else {
+                    // 文件由调用方创建；成功后 MediaStoreUtils 负责删除，
+                    // 失败时 handOffImage 会兜底删除。
+                    handOffImage(file)
+                }
+            }
+        }
+
     override suspend fun saveBase64ImageToAlbum(base64: String): MediaSaveResult =
         withContext(Dispatchers.IO) {
             guardedMediaSave(onFailure = { Log.e(TAG, "saveBase64ImageToAlbum failed", it) }) {

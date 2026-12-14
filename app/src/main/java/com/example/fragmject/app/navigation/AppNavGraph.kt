@@ -1,5 +1,6 @@
 package com.example.fragmject.app.navigation
 
+import android.widget.Toast
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -15,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -27,6 +29,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.runtime.serialization.NavKeySerializer
 import androidx.navigation3.ui.NavDisplay
+import com.example.fragmject.app.R
 import com.example.fragmject.core.designsystem.LocalWindowSizeClass
 import com.example.fragmject.core.designsystem.NAV_TRANSITION_DURATION_MS
 import com.example.fragmject.core.domain.AuthStatus
@@ -93,6 +96,31 @@ fun AppNavGraph(
     val selectedDetailKeys = rememberSerializable(
         serializer = NavBackStackSerializer(NavKeySerializer()),
     ) { NavBackStack() }
+
+    // ---- 服务端会话失效：清本地会话 → 回首页 + 登录页 ----
+    // 业务失败仍是 HTTP 200，OkHttp 拦截器识别 -1001 后经 SessionExpiryNotifier 通知到这里。
+    // 用 StateFlow 而不是一次性事件：Activity 在后台时发生的失效，回前台仍会消费。
+    val sessionExpired by navViewModel.sessionExpired.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LaunchedEffect(sessionExpired) {
+        if (!sessionExpired) return@LaunchedEffect
+        val alreadyOnLogin = backStack.lastOrNull() == LoginNavKey
+        navViewModel.clearPendingRedirect()
+        navViewModel.deferredNavigationState.value = null
+        selectedDetailKeys.clear()
+        // 受保护页面已无法工作，回栈里保留它们只会让返回键再次触发 -1001。
+        // 收敛到首页 + 登录页，登录成功后仍可从首页重新进入。
+        while (backStack.size > 1) backStack.removeLastOrNull()
+        if (backStack.firstOrNull() != MainNavKey) {
+            backStack.clear()
+            backStack.add(MainNavKey)
+        }
+        if (!alreadyOnLogin) {
+            Toast.makeText(context, R.string.session_expired_relogin, Toast.LENGTH_SHORT).show()
+        }
+        backStack.add(LoginNavKey)
+        navViewModel.consumeSessionExpired()
+    }
 
     // ---- 导航动作（直接操作 backStack） ----
     val actions = rememberNavActions(

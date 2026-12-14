@@ -42,6 +42,7 @@ fun ArticlePagingList(
         contentPadding = contentPadding,
         verticalArrangement = verticalArrangement,
         key = { it.id },
+        contentType = { "article" },
         headerContent = headerContent,
     ) { item ->
         FeedCard(

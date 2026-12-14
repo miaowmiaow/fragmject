@@ -16,9 +16,10 @@ package com.example.fragmject.core.domain.session
  * 带身份请求并把响应重新写回磁盘。因此 [AuthSessionCoordinator] 的清理顺序是
  * 先撤 Cookie、再清缓存。
  *
- * 实现归属：`core:webview` 的 `WebSessionCacheCleaner`，由该模块的 `WebViewModule`
- * 经 `@Binds` 绑定到本端口。范围只含 WebView 侧残留（磁盘缓存、池化实例、WebStorage）；
- * OkHttp 与 Coil 缓存不参与登出清理。
+ * 实现归属：`core:webview` 的 `WebSessionCacheCleaner`（磁盘缓存、池化实例、WebStorage）
+ * 与 `core:network` 的 `OkHttpSessionCacheCleaner`（HTTP 磁盘缓存）；两者通过 Hilt
+ * `@IntoSet` 多绑定聚合，由 `AuthSessionCoordinator` 注入集合后逐个执行。
+ * Coil 缓存仍不参与登出清理。
  * 清理失败不得抛出取消信号以外的异常类型差异——实现应尽力清理并把失败原样抛出，
  * 由编排方决定优先级。
  */
@@ -31,7 +32,7 @@ interface SessionCacheCleaner {
         /**
          * 空实现：仅用于测试替身，或宿主确实没有本地缓存时。
          *
-         * 生产图必须绑定真实实现（`WebSessionCacheCleaner`），否则登出后磁盘缓存不会被清。
+         * 生产图必须由 app 组合根提供真实实现，否则登出后磁盘缓存不会被清。
          */
         val NoOp: SessionCacheCleaner = object : SessionCacheCleaner {
             override suspend fun clearSessionCaches() = Unit

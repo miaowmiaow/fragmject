@@ -2,9 +2,9 @@ package com.example.fragmject.core.data.repository
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.example.fragmject.core.domain.repository.AlbumRepository
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -26,8 +26,9 @@ class AlbumRepositoryImplTest {
 
         assertEquals(1, groups.size)
         val all = groups.single()
+        assertEquals(AlbumRepository.ALL_PHOTOS_ID, all.id)
         assertEquals("所有照片", all.name)
-        assertTrue(all.images.isEmpty())
+        assertEquals(0, all.count)
         assertEquals("没有图片时封面为空串", "", all.coverUri)
     }
 }

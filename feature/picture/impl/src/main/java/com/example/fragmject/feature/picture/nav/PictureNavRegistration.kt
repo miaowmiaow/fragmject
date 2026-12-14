@@ -78,9 +78,9 @@ object PictureNavContentContributor : NavContentContributor {
             PictureEditorScreen(
                 bitmapUri = oldUri,
                 onFinish = { _, newUri ->
-                    // 防御：仅当保存成功产生有效新 URI 时才替换/删除原图，
-                    // 避免失败路径以空 URI 误删原图。
-                    // 替换关系落库与删原图都在 applyEditResult 内按序完成（进程级 scope）
+                    // 防御：仅当保存成功产生有效新 URI 时才写入替换关系，
+                    // 避免失败路径产生空替换。
+                    // 替换关系落库在 applyEditResult 内完成（原图保留）
                     if (newUri.toString().isNotBlank()) {
                         pictureFlowState.applyEditResult(oldUri, newUri)
                     }

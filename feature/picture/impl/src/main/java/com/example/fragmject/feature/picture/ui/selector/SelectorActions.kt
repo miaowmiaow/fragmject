@@ -3,9 +3,9 @@ package com.example.fragmject.feature.picture.ui.selector
 import androidx.compose.runtime.Stable
 
 /**
- * 选择页对外暴露的全部交互，按用途成组传入。
+ * 选择页顶栏交互：返回、确定、展开相册菜单与切换相册。
  *
- * 单独成类是为了让 [SelectorContent] 的参数表保持在个位数，而不是把六个 lambda 平铺。
+ * 网格内的拍照/勾选/分页动作见 [SelectorGridActions]。
  */
 @Stable
 internal class SelectorActions(
@@ -13,6 +13,4 @@ internal class SelectorActions(
     val onConfirm: () -> Unit,
     val onExpandMenu: (Boolean) -> Unit,
     val onSelectAlbum: (String) -> Unit,
-    val onTakePicture: () -> Unit,
-    val onToggleSelection: (String) -> Unit,
 )

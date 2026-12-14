@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.fragmject.core.android.platform.media.MediaStoreUtils
 import com.example.fragmject.core.domain.repository.AlbumGroup
 import com.example.fragmject.core.domain.repository.AlbumImage
+import com.example.fragmject.core.domain.repository.AlbumPage
 import com.example.fragmject.core.domain.repository.AlbumRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -12,8 +13,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * 相册查询 data 实现：消费 [MediaStoreUtils.queryImages] 的平台行数据，
- * 按 bucket 分组并映射为 domain 纯数据模型，不直接触碰 MediaStore / ContentUris。
+ * 相册查询 data 实现：相册摘要来自 [MediaStoreUtils.queryImageBuckets]，
+ * 图片按页来自 [MediaStoreUtils.queryImages]，不一次性构造整库 MediaItem。
  */
 @Singleton
 class AlbumRepositoryImpl @Inject constructor(
@@ -22,35 +23,54 @@ class AlbumRepositoryImpl @Inject constructor(
 
     companion object {
         private const val DEFAULT_BUCKET_NAME = "所有照片"
+        private const val UNKNOWN_BUCKET_NAME = "未命名相册"
     }
 
     override suspend fun queryAlbums(): List<AlbumGroup> = withContext(Dispatchers.IO) {
-        val rows = MediaStoreUtils.queryImages(context)
+        val buckets = MediaStoreUtils.queryImageBuckets(context)
+        val total = buckets.sumOf { it.count }
 
-        // LinkedHashMap 保持插入顺序，确保「所有照片」始终在第一位。
-        val mediaMap = LinkedHashMap<String, MutableList<AlbumImage>>()
-        mediaMap[DEFAULT_BUCKET_NAME] = ArrayList()
-
-        rows.forEach { row ->
-            val image = AlbumImage(
-                name = row.displayName,
-                uri = row.uri,
-                width = row.width,
-                height = row.height,
-                mimeType = row.mimeType,
+        // 「所有照片」固定第一位；空库也保留该入口，选择器始终有稳定的默认相册。
+        buildList {
+            add(
+                AlbumGroup(
+                    id = AlbumRepository.ALL_PHOTOS_ID,
+                    name = DEFAULT_BUCKET_NAME,
+                    coverUri = buckets.firstOrNull()?.coverUri.orEmpty(),
+                    count = total,
+                ),
             )
-            if (row.bucket.isNotBlank()) {
-                mediaMap.getOrPut(row.bucket) { ArrayList() }.add(image)
+            buckets.forEach { bucket ->
+                add(
+                    AlbumGroup(
+                        id = bucket.id,
+                        name = bucket.name.ifBlank { UNKNOWN_BUCKET_NAME },
+                        coverUri = bucket.coverUri,
+                        count = bucket.count,
+                    ),
+                )
             }
-            mediaMap.getValue(DEFAULT_BUCKET_NAME).add(image)
         }
+    }
 
-        mediaMap.map { (key, value) ->
-            AlbumGroup(
-                name = key,
-                coverUri = value.lastOrNull()?.uri ?: "",
-                images = value.toList(),
-            )
-        }
+    override suspend fun queryImages(
+        albumId: String,
+        offset: Int,
+        limit: Int,
+    ): AlbumPage = withContext(Dispatchers.IO) {
+        val bucketId = albumId.takeUnless { it == AlbumRepository.ALL_PHOTOS_ID }
+        val page = MediaStoreUtils.queryImages(context, bucketId, offset, limit)
+        AlbumPage(
+            images = page.rows.map { row ->
+                AlbumImage(
+                    name = row.displayName,
+                    uri = row.uri,
+                    width = row.width,
+                    height = row.height,
+                    mimeType = row.mimeType,
+                )
+            },
+            hasMore = page.hasMore,
+        )
     }
 }

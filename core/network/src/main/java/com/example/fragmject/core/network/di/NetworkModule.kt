@@ -8,12 +8,15 @@ import com.example.fragmject.core.data.contract.remote.DownloadRemoteDataSource
 import com.example.fragmject.core.data.contract.remote.MyRemoteDataSource
 import com.example.fragmject.core.data.contract.remote.ProjectRemoteDataSource
 import com.example.fragmject.core.data.contract.remote.UserRemoteDataSource
+import com.example.fragmject.core.domain.session.SessionCacheCleaner
 import com.example.fragmject.core.domain.session.SessionHosts
 import com.example.fragmject.core.network.BuildConfig
 import com.example.fragmject.core.network.OkHttpFileDownloader
 import com.example.fragmject.core.network.http.AssetsFallbackInterceptor
 import com.example.fragmject.core.network.http.GsonUtils
 import com.example.fragmject.core.network.http.OkHttpClients
+import com.example.fragmject.core.network.http.OkHttpSessionCacheCleaner
+import com.example.fragmject.core.network.http.SessionExpiryInterceptor
 import com.example.fragmject.core.network.service.ArticleService
 import com.example.fragmject.core.network.service.CommonService
 import com.example.fragmject.core.network.service.MyService
@@ -24,6 +27,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -68,9 +72,22 @@ object NetworkModule {
     fun provideOkHttpClient(
         clients: OkHttpClients,
         fallbackInterceptor: AssetsFallbackInterceptor,
+        sessionExpiryInterceptor: SessionExpiryInterceptor,
     ): OkHttpClient = clients.http().newBuilder()
-        .addInterceptor(fallbackInterceptor)
+        // assets 兜底只在 debug 生效：release 不装这层拦截器，
+        // 避免线上保留「请求失败后读 assets」的分支。
+        .apply { if (BuildConfig.DEBUG) addInterceptor(fallbackInterceptor) }
+        // 业务失败仍是 HTTP 200，会话失效只能从响应体识别；放在应用拦截器链最后，
+        // 保证 Retrofit 拿到的 body 已被 peek 过但不被消费。
+        .addInterceptor(sessionExpiryInterceptor)
         .build()
+
+    /** 把 OkHttp 缓存清理器加入会话清理集合（与 core:webview 的实现一起注入）。 */
+    @Provides
+    @IntoSet
+    fun provideOkHttpSessionCacheCleaner(
+        cleaner: OkHttpSessionCacheCleaner,
+    ): SessionCacheCleaner = cleaner
 
     @Provides
     @Singleton

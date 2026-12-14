@@ -10,8 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PhotoLibrary
+import com.example.fragmject.core.designsystem.icons.LocalIcons
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -181,7 +180,7 @@ private fun AlbumScanButton(
             )
         } else {
             Icon(
-                Icons.Filled.PhotoLibrary,
+                LocalIcons.PhotoLibrary,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )

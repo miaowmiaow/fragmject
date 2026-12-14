@@ -8,8 +8,11 @@ import com.example.fragmject.core.database.model.toDomain
 import com.example.fragmject.core.database.model.toEntity
 import com.example.fragmject.core.data.contract.local.UserLocalDataSource
 import com.example.fragmject.core.model.User
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -30,10 +33,17 @@ class UserLocalDataSourceImpl @Inject constructor(
     private val cipher = UserFieldCipher()
 
     override fun observeCurrentUser(): Flow<User?> =
-        userDao.get().map { entity -> entity?.let { decrypt(it) }?.toDomain() }
+        userDao.get()
+            .map { entity -> entity?.let { decrypt(it) }?.toDomain() }
+            // Room 只把查询切到 IO；map 里的 Keystore 解密在收集者上下文执行，
+            // 消费方多在 Main 收集，这里显式把解密一起切到 IO。
+            .flowOn(Dispatchers.IO)
 
     override suspend fun saveUser(user: User) {
-        userDao.replace(encrypt(user.toEntity()))
+        // 3 个字段的 Keystore 加密是 Binder 往返，放在 IO，避免登录成功时卡主线程。
+        withContext(Dispatchers.IO) {
+            userDao.replace(encrypt(user.toEntity()))
+        }
     }
 
     override suspend fun clearUser() {

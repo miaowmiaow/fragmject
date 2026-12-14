@@ -22,6 +22,16 @@ import com.example.fragmject.core.domain.result.MediaSaveResult
 interface MediaRepository {
     suspend fun saveImageToAlbum(url: String): MediaSaveResult
     suspend fun saveImageToAlbum(imageBytes: ByteArray): MediaSaveResult
+
+    /**
+     * 把已编码好的本地图片文件写入相册。
+     *
+     * 与 ByteArray 版本的区别：调用方可以流式编码到临时文件，避免在内存里同时持有
+     * 位图、编码缓冲与最终字节数组三份大对象。文件由调用方创建；成功后平台会接管并
+     * 删除临时文件，失败时由 data 层兜底删除。
+     */
+    suspend fun saveImageFileToAlbum(filePath: String): MediaSaveResult
+
     suspend fun saveBase64ImageToAlbum(base64: String): MediaSaveResult
     suspend fun saveVideoToAlbum(filePath: String): MediaSaveResult
     suspend fun notifyMediaAdded(filePath: String): MediaSaveResult

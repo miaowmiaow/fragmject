@@ -16,6 +16,7 @@ import dagger.Module
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import javax.inject.Singleton
 
 /**
@@ -23,11 +24,12 @@ import javax.inject.Singleton
  * - 把 [WebViewPoolManager] 单例绑定到 core:webview 的 [WebViewPool] 契约（池生命周期）；
  * - 把 [WebResourceCacheManager] 单例绑定到 [WebResourceCache] 契约（资源缓存与加载优化）；
  * - 同时绑定为 [WebCacheCleaner]（设置页清缓存：取消在途下载 + 删除资源/HTML 缓存）；
- * - 把 [WebSessionCacheCleaner] 绑定为 [SessionCacheCleaner]（登出/换号时清理 WebView 残留）。
+ * - WebSessionCacheCleaner 通过 @IntoSet 加入 SessionCacheCleaner 集合：
+ *   登出清理需要同时覆盖 WebView 与 OkHttp，由 AuthSessionCoordinator 注入的集合聚合。
  * 使消费方只依赖接口而非具体实现。
  *
- * 会话清理只覆盖 WebView 侧的磁盘缓存、池化实例与 WebStorage：这三者是本项目内
- * 唯一会跨会话复用页面内容的载体。OkHttp 与 Coil 缓存不参与登出清理。
+ * 会话清理只覆盖 WebView 侧的磁盘缓存、池化实例与 WebStorage；OkHttp 由
+ * `OkHttpSessionCacheCleaner` 负责，Coil 缓存不参与登出清理。
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -50,6 +52,7 @@ abstract class WebViewModule {
     abstract fun bindWebCacheCleaner(impl: WebResourceCacheManager): WebCacheCleaner
 
     @Binds
+    @IntoSet
     @Singleton
     abstract fun bindSessionCacheCleaner(impl: WebSessionCacheCleaner): SessionCacheCleaner
 

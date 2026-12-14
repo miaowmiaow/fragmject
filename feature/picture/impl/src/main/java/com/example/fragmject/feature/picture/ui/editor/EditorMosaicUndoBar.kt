@@ -4,8 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Undo
+import com.example.fragmject.core.designsystem.icons.LocalIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -26,7 +25,7 @@ internal fun EditorMosaicUndoBar(onUndo: () -> Unit) {
     ) {
         IconButton(onClick = onUndo) {
             Icon(
-                Icons.AutoMirrored.Filled.Undo,
+                LocalIcons.Undo,
                 contentDescription = stringResource(R.string.picture_undo_mosaic),
                 tint = AppColors.editorOnBackground
             )

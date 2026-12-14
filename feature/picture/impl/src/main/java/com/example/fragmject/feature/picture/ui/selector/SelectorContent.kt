@@ -9,16 +9,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.example.fragmject.core.designsystem.AppColors
-import com.example.fragmject.feature.picture.model.MediaItem
 
 /** 选择页正常态：顶栏 + 四列网格。 */
 @Composable
 internal fun SelectorContent(
     topBarState: SelectorTopBarState,
-    items: List<MediaItem>,
-    selectedUriSet: Set<String>,
-    selectPositionMap: Map<String, Int>,
+    gridState: SelectorGridState,
     actions: SelectorActions,
+    gridActions: SelectorGridActions,
 ) {
     Column(
         modifier = Modifier
@@ -34,12 +32,6 @@ internal fun SelectorContent(
             onSelectAlbum = actions.onSelectAlbum,
         )
 
-        SelectorGrid(
-            items = items,
-            selectedUriSet = selectedUriSet,
-            selectPositionMap = selectPositionMap,
-            onTakePicture = actions.onTakePicture,
-            onToggleSelection = actions.onToggleSelection,
-        )
+        SelectorGrid(state = gridState, actions = gridActions)
     }
 }

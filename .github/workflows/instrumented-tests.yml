@@ -41,6 +41,18 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
 
+      # 与 ci.yml 保持一致：compileSdk 37.1 的平台包不在 runner 预装列表中，
+      # 缺失时 checkDebugAarMetadata 会直接失败。sdkmanager 幂等。
+      - name: Install Android 37.1 platform
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::未找到 sdkmanager（$SDKMANAGER），无法安装 platforms;android-37.1"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" "platforms;android-37.1"
+
       # GitHub 的 Linux runner 默认拿不到 /dev/kvm 权限，不放开会退化成纯软件模拟，
       # 一轮测试能跑上 40 分钟。
       - name: Enable KVM

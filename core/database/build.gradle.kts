@@ -9,6 +9,12 @@ android {
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+        // Robolectric + Room in-memory：历史 200 条上限的 JVM 回归测试
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -23,6 +29,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines)
     implementation(libs.androidx.room3.runtime)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 
     // 迁移测试：Room Gradle 插件会把 schemas/ 自动加入 androidTest assets
     androidTestImplementation(libs.androidx.room3.testing)

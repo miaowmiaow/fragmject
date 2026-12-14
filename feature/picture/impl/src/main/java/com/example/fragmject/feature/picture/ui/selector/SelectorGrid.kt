@@ -12,27 +12,35 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.example.fragmject.core.designsystem.AppColors
-import com.example.fragmject.feature.picture.model.MediaItem
-import androidx.compose.ui.res.stringResource
+import com.example.fragmject.core.designsystem.icons.LocalIcons
 import com.example.fragmject.feature.picture.impl.R
+import com.example.fragmject.feature.picture.model.MediaItem
+
+private const val LOAD_MORE_THRESHOLD = 8
 
 /**
  * 四列相册网格：首格是相机入口，其余是媒体缩略图与选中序号。
@@ -41,32 +49,104 @@ import com.example.fragmject.feature.picture.impl.R
  */
 @Composable
 internal fun SelectorGrid(
-    items: List<MediaItem>,
-    selectedUriSet: Set<String>,
-    selectPositionMap: Map<String, Int>,
-    onTakePicture: () -> Unit,
-    onToggleSelection: (String) -> Unit,
+    state: SelectorGridState,
+    actions: SelectorGridActions,
+) {
+    val gridState = rememberLazyGridState()
+
+    // 切相册回到顶部：不同相册长度差异很大，沿用旧滚动位置会出现空白区。
+    LaunchedEffect(state.albumId) {
+        gridState.scrollToItem(0)
+    }
+
+    // 接近底部时触发下一页；items.size/hasMore 变化会重启 effect，
+    // isLoadingMore 期间直接返回，避免同一页重复请求。
+    LaunchedEffect(
+        gridState,
+        state.albumId,
+        state.items.size,
+        state.hasMore,
+        state.isLoadingMore,
+        state.loadMoreError,
+    ) {
+        if (!state.hasMore || state.isLoadingMore || state.loadMoreError) return@LaunchedEffect
+        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
+            .collect { lastVisible ->
+                if (lastVisible >= state.items.size - LOAD_MORE_THRESHOLD) {
+                    actions.onLoadMore()
+                }
+            }
+    }
+
+    SelectorGridContent(state, actions, gridState)
+}
+
+@Composable
+private fun SelectorGridContent(
+    state: SelectorGridState,
+    actions: SelectorGridActions,
+    gridState: LazyGridState,
 ) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(4),
+        state = gridState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         item {
-            CameraEntry(onClick = onTakePicture)
+            CameraEntry(onClick = actions.onTakePicture)
         }
 
-        itemsIndexed(items, key = { _, item -> item.uri }) { _, media ->
+        itemsIndexed(state.items, key = { _, item -> item.uri }) { _, media ->
             val uriStr = media.uri.toString()
             SelectorMediaCell(
                 media = media,
-                isSelected = uriStr in selectedUriSet,
-                selectNum = selectPositionMap[uriStr] ?: 0,
-                onClick = { onToggleSelection(uriStr) },
+                isSelected = uriStr in state.selectedUriSet,
+                selectNum = state.selectPositionMap[uriStr] ?: 0,
+                onClick = { actions.onToggleSelection(uriStr) },
             )
         }
+
+        if (state.isLoadingMore) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                LoadingMoreFooter()
+            }
+        } else if (state.loadMoreError) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                LoadMoreErrorFooter(onRetry = actions.onRetryLoadMore)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoadingMoreFooter() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(20.dp),
+            strokeWidth = 2.dp,
+            color = AppColors.editorOnBackground,
+        )
+    }
+}
+
+@Composable
+private fun LoadMoreErrorFooter(onRetry: () -> Unit) {
+    TextButton(
+        onClick = onRetry,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = stringResource(R.string.picture_load_more_failed),
+            color = AppColors.editorOnBackground,
+        )
     }
 }
 
@@ -82,7 +162,7 @@ private fun CameraEntry(onClick: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            Icons.Filled.CameraAlt,
+            LocalIcons.CameraAlt,
             contentDescription = stringResource(R.string.picture_take_photo),
             tint = AppColors.editorOnBackground,
             modifier = Modifier.size(36.dp)

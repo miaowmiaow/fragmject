@@ -26,7 +26,7 @@ import kotlinx.coroutines.withContext
  * 并发模型：登录/注册/登出共用一把 [Mutex]，避免两次认证交错写 Cookie 与用户表。
  * 必须是 [Singleton]：每个用例各自注入新实例时，Mutex 不共享，锁等于没有。
  *
- * 本地清理包含三段：撤销 Cookie → 清用户 → 清会话残留缓存（[SessionCacheCleaner]）。
+ * 本地清理包含三段：撤销 Cookie → 清用户 → 清会话残留缓存（所有 [SessionCacheCleaner] 绑定）。
  * 顺序固定：缓存必须在 Cookie 撤销之后清，否则清理窗口内仍可能发起带 Cookie 的请求，
  * 把带身份的响应重新写回磁盘缓存。
  */
@@ -34,7 +34,7 @@ import kotlinx.coroutines.withContext
 class AuthSessionCoordinator @Inject constructor(
     private val cookies: CookieStore,
     private val users: UserRepository,
-    private val sessionCaches: SessionCacheCleaner = SessionCacheCleaner.NoOp,
+    private val sessionCaches: Set<@JvmSuppressWildcards SessionCacheCleaner> = emptySet(),
     private val sessionHosts: SessionHosts = SessionHosts.DEFAULT,
 ) {
 
@@ -103,6 +103,16 @@ class AuthSessionCoordinator @Inject constructor(
         if (cleanupFailure != null) LogoutResult.REMOTE_ONLY else LogoutResult.COMPLETE
     }
 
+    /**
+     * 服务端会话已失效时的本地清理入口（业务码 -1001）。
+     *
+     * 不发起远端登出：调用方通常正是在一次失败的业务请求里发现会话失效。
+     * 返回 false 表示本地有清理失败项；调用方仍应把用户送回登录页，残留由下次启动兜底。
+     */
+    suspend fun invalidateSession(): Boolean = mutex.withLock {
+        clearLocalSession() == null
+    }
+
     /** 认证成功后持久化用户；写库失败与取消都要清掉本地会话，避免半登录状态。 */
     private suspend fun persist(exchange: AuthExchange.Success): AuthResult {
         return try {
@@ -149,10 +159,13 @@ class AuthSessionCoordinator @Inject constructor(
             failure = failure.record(e)
         }
         // 最后清残留缓存：先撤 Cookie 才能保证清理窗口内不再产生新的带身份缓存。
-        try {
-            sessionCaches.clearSessionCaches()
-        } catch (e: Exception) {
-            failure = failure.record(e)
+        // 多个实现（WebView / OkHttp）逐个执行，单个失败不阻断其余清理。
+        sessionCaches.forEach { cleaner ->
+            try {
+                cleaner.clearSessionCaches()
+            } catch (e: Exception) {
+                failure = failure.record(e)
+            }
         }
         failure
     }

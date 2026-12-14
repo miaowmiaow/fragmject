@@ -7,6 +7,7 @@
     <string name="picture_grant_permission">授予权限</string>
     <string name="picture_back">返回</string>
     <string name="picture_edit">编辑</string>
+    <string name="picture_load_more_failed">加载失败，点击重试</string>
     <string name="picture_done">完成</string>
     <string name="picture_cancel">取消</string>
     <string name="picture_confirm">确定</string>

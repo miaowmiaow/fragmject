@@ -1,12 +1,14 @@
 package com.example.fragmject.core.webview
 
 import android.content.Context
+import android.util.Log
 import android.webkit.WebStorage
 import android.webkit.WebViewDatabase
 import com.example.fragmject.core.domain.session.SessionCacheCleaner
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -26,7 +28,8 @@ import kotlinx.coroutines.withContext
  * 立刻重新发起加载或重写 localStorage，把带身份的数据又写回。
  *
  * WebView 必须在创建它的主线程销毁（`destroy()` 亦然），因此释放池与平台存储清理切到 Main。
- * 本实现只覆盖 WebView 侧残留；OkHttp 与 Coil 缓存不参与登出清理。
+ * 本实现只覆盖 WebView 侧残留；OkHttp 磁盘缓存由 `OkHttpSessionCacheCleaner` 负责，
+ * Coil 缓存仍不参与登出清理。
  */
 @Singleton
 class WebSessionCacheCleaner @Inject constructor(
@@ -36,11 +39,33 @@ class WebSessionCacheCleaner @Inject constructor(
 ) : SessionCacheCleaner {
 
     override suspend fun clearSessionCaches() {
-        cache.clearAll()
-        withContext(Dispatchers.Main.immediate) {
-            pool.releaseAll()
-            clearWebStorage()
+        try {
+            cache.clearAll()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "web cache clear failed", e)
+            throw e
         }
+        withContext(Dispatchers.Main.immediate) {
+            try {
+                pool.releaseAll()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "webview pool release failed", e)
+                throw e
+            }
+            try {
+                clearWebStorage()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "web storage clear failed", e)
+                throw e
+            }
+        }
+        Log.d(TAG, "web session caches cleared")
     }
 
     /**
@@ -56,5 +81,9 @@ class WebSessionCacheCleaner @Inject constructor(
         val database = WebViewDatabase.getInstance(context)
         database.clearFormData()
         database.clearHttpAuthUsernamePassword()
+    }
+
+    private companion object {
+        const val TAG = "WebSessionCache"
     }
 }

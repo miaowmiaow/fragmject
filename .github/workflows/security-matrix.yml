@@ -42,15 +42,18 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
 
-      # compileSdk=37 对应的平台包在 SDK 仓库里是预览命名（本地实测为 android-37.0），
-      # runner 上默认镜像不一定带。这里容错预装，缺失时交给 AGP 自动下载。
-      - name: Pre-install SDK packages
+      # 与 ci.yml 保持一致：compileSdk 37.1 的平台包不在 runner 预装列表中，
+      # 缺失时 checkDebugAarMetadata 会直接失败。不再用 `|| true` 吞掉安装失败，
+      # 否则缺失会被推迟到 assembleRelease 才暴露，且日志里看不出是平台缺失。
+      - name: Install Android 37.1 platform
         run: |
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-          yes | "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0" >/dev/null 2>&1 || true
-          yes | "$SDKMANAGER" "platforms;android-37"    "build-tools;36.0.0" >/dev/null 2>&1 || true
-          ls "$ANDROID_HOME/platforms" | tail -3
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::未找到 sdkmanager（$SDKMANAGER），无法安装 platforms;android-37.1"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" "platforms;android-37.1"
 
       # GitHub 的 Linux runner 默认拿不到 /dev/kvm，不放开会让模拟器退化成纯软件模拟：
       # 实测 4 个 API 级别的 job 全部 "Timeout waiting for emulator to boot"（10 分钟起不来）。

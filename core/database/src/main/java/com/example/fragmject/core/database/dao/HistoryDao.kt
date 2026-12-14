@@ -22,11 +22,29 @@ interface HistoryDao {
     @Query("SELECT * FROM History WHERE `key` = :key ORDER BY id DESC")
     fun getByKey(key: String): Flow<List<HistoryEntity>>
 
+    /**
+     * 与 [getByKey] 相同，但限制返回条数。
+     *
+     * 浏览/搜索历史用它做展示上限：Room 的失效是表级，每次新增都会重跑查询；
+     * 不加 LIMIT 时用户历史越多，每次写入的实例化与映射成本越高。
+     */
+    @Query("SELECT * FROM History WHERE `key` = :key ORDER BY id DESC LIMIT :limit")
+    fun getByKeyLimited(key: String, limit: Int): Flow<List<HistoryEntity>>
+
     @Query("SELECT * FROM History WHERE `key` = :key And `value` = :value ORDER BY id DESC LIMIT 1")
     suspend fun getByValue(key: String, value: String): HistoryEntity?
 
     @Query("SELECT * FROM History WHERE `key` = :key And `url` = :url ORDER BY id DESC LIMIT 1")
     suspend fun getByUrl(key: String, url: String): HistoryEntity?
+
+    /**
+     * 观察某个 URL 是否已收藏。
+     *
+     * 文章页只需要一行，不能取全部书签再 `firstOrNull`：书签表每写入一次都会
+     * 让所有同表 Flow 重查，文章页每打开一篇就会扫一遍全部书签。
+     */
+    @Query("SELECT * FROM History WHERE `key` = :key And `url` = :url ORDER BY id DESC LIMIT 1")
+    fun observeByUrl(key: String, url: String): Flow<HistoryEntity?>
 
     /**
      * 只裁剪指定 key 的旧记录。

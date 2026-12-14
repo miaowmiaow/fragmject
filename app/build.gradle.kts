@@ -85,6 +85,13 @@ android {
         buildConfig = true
     }
 
+    // 中文单语应用：AndroidX 库自带 84 套翻译，全部打进 release 只增加
+    // resources.arsc 与 APK 体积。只保留默认中文与繁简变体，非中文系统
+    // 回落到各库的默认资源（本工程 app 文案本身只有 values/ 一份中文）。
+    androidResources {
+        localeFilters += listOf("zh", "zh-rCN", "zh-rTW", "zh-rHK")
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -120,8 +127,6 @@ android {
             isDebuggable = true
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("config")
-            //noinspection ChromeOsAbiSupport
-            ndk.abiFilters += "x86"
         }
     }
 }

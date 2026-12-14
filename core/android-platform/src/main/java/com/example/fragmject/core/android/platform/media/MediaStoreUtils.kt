@@ -1,28 +1,26 @@
 package com.example.fragmject.core.android.platform.media
 
 
-import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
-import android.os.FileUtils as OsFileUtils
 import android.provider.MediaStore
 import android.util.Log
-import com.example.fragmject.core.android.platform.file.FileUtils
-import com.example.fragmject.core.android.platform.log.LogSanitizer
 import androidx.annotation.RequiresApi
 import androidx.core.net.toUri
+import com.example.fragmject.core.android.platform.file.FileUtils
+import com.example.fragmject.core.android.platform.log.LogSanitizer
+import com.example.fragmject.core.android.platform.media.MediaStoreUtils.save
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import java.io.FileInputStream
 import java.io.OutputStream
-import kotlinx.coroutines.CancellableContinuation
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
+import android.os.FileUtils as OsFileUtils
 
 /**
  * 纯媒体存储能力：把本地文件写入系统 MediaStore（图片/视频），
@@ -35,61 +33,17 @@ object MediaStoreUtils {
 
     private const val TAG = "MediaStoreUtils"
 
-    /**
-     * 查询系统相册图片的原始行数据，过滤 pending 空记录（如拍照预创建）。
-     * 与 [saveImage] 等写入方法对称：均为对 MediaStore 的平台级访问原语。
-     */
-    suspend fun queryImages(context: Context): List<MediaRow> = withContext(Dispatchers.IO) {
-        val uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-        val projection = arrayOf(
-            MediaStore.Images.ImageColumns._ID,
-            MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME,
-            MediaStore.Images.ImageColumns.DATE_MODIFIED,
-            MediaStore.Images.ImageColumns.DISPLAY_NAME,
-            MediaStore.Images.ImageColumns.HEIGHT,
-            MediaStore.Images.ImageColumns.MIME_TYPE,
-            MediaStore.Images.ImageColumns.SIZE,
-            MediaStore.Images.ImageColumns.WIDTH,
-        )
-        val sortOrder = "${MediaStore.Images.ImageColumns.DATE_MODIFIED} DESC"
+    /** 相册摘要：委托给 [MediaImageQuery]。 */
+    suspend fun queryImageBuckets(context: Context): List<MediaBucketRow> =
+        MediaImageQuery.queryImageBuckets(context)
 
-        val rows = ArrayList<MediaRow>()
-        val cursor = context.contentResolver.query(uri, projection, null, null, sortOrder)
-            ?: return@withContext rows
-        cursor.use {
-            val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.ImageColumns._ID)
-            val bucketCol =
-                cursor.getColumnIndexOrThrow(MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME)
-            val dateModifiedCol =
-                cursor.getColumnIndexOrThrow(MediaStore.Images.ImageColumns.DATE_MODIFIED)
-            val displayNameCol =
-                cursor.getColumnIndexOrThrow(MediaStore.Images.ImageColumns.DISPLAY_NAME)
-            val heightCol = cursor.getColumnIndexOrThrow(MediaStore.Images.ImageColumns.HEIGHT)
-            val mimeTypeCol = cursor.getColumnIndexOrThrow(MediaStore.Images.ImageColumns.MIME_TYPE)
-            val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Images.ImageColumns.SIZE)
-            val widthCol = cursor.getColumnIndexOrThrow(MediaStore.Images.ImageColumns.WIDTH)
-
-            while (cursor.moveToNext()) {
-                val size = cursor.getLong(sizeCol)
-                // 过滤未写入数据的 pending 空记录（如拍照预创建），与系统相册保持一致
-                if (size <= 0L) continue
-                val id = cursor.getLong(idCol)
-                rows.add(
-                    MediaRow(
-                        uri = ContentUris.withAppendedId(uri, id).toString(),
-                        bucket = cursor.getString(bucketCol) ?: "",
-                        displayName = cursor.getString(displayNameCol) ?: "",
-                        size = size,
-                        width = cursor.getInt(widthCol),
-                        height = cursor.getInt(heightCol),
-                        mimeType = cursor.getString(mimeTypeCol) ?: "",
-                        dateModified = cursor.getLong(dateModifiedCol),
-                    )
-                )
-            }
-        }
-        rows
-    }
+    /** 分页查询：委托给 [MediaImageQuery]。 */
+    suspend fun queryImages(
+        context: Context,
+        bucketId: String?,
+        offset: Int,
+        limit: Int,
+    ): MediaImagePage = MediaImageQuery.queryImages(context, bucketId, offset, limit)
 
     suspend fun saveImage(context: Context, file: File): Pair<String, String> =
         save(

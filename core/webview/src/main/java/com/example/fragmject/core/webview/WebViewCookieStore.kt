@@ -112,8 +112,13 @@ class WebViewCookieStore @Inject constructor(
     ): Exception? {
         var current = failure
         val expired = "$name=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=$path; Secure; HttpOnly"
-        val domains = listOf(null, "wanandroid.com") +
-            if (host == "www.wanandroid.com") listOf(host) else emptyList()
+        // 域名从 SessionHosts 派生：换 baseUrl 后这里自动跟随，不再写死 wanandroid.com。
+        // null 表示 host-only Cookie（不带 Domain 属性）。
+        val domains = buildList {
+            add(null)
+            addAll(sessionHosts.hosts.filter { it.isNotBlank() })
+            if (host.isNotBlank()) add(host)
+        }.distinct()
         for (domain in domains) {
             try {
                 writeCookie("https://$host$path", expired + (domain?.let { "; Domain=$it" } ?: ""))

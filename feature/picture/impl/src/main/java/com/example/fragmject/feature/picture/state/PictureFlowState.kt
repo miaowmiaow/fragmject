@@ -13,9 +13,9 @@ import com.example.fragmject.feature.picture.model.MediaItem
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,59 +23,56 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
+
+private const val PICTURE_FLOW_TAG = "PictureFlowState"
 
 /**
  * 图片选择/预览/编辑流程共享状态（进程级单例）。
  *
  * 降级自 navigation-runtime 的通用流程作用域机制（NavFlowScope 三件套）：项目仅 picture
  * 一个流程，通用抽象属过度设计，故收敛为 Hilt @Singleton 由 picture 内部持有。跨流程的
- * 状态残留由 [reset] 在进入选择器时归零；查询挂靠独立 [flowScope]（进程级），
- * 重复查询通过 [queryJob] 取消 + [queryVersion] 校验丢弃过期结果。
+ * 状态残留由 [reset] 在进入选择器时归零；相册查询与分页由 [AlbumPagingState]
+ * 持有独立版本号，重复查询会取消上一次结果。
  */
 @Singleton
 class PictureFlowState @Inject constructor(
     private val mediaRepository: MediaRepository,
-    private val albumRepository: AlbumRepository,
+    // 只用于构造 paging，本类不再持有引用。
+    albumRepository: AlbumRepository,
     private val editedUriResolver: EditedUriResolver,
     private val selectionRepository: PictureSelectionRepository,
 ) {
 
-    // 两者只在 Main.immediate 上访问（flowScope 为 Main.immediate，对外方法也在主线程调用），
-    // 因此用普通 HashMap 即可；若将来引入后台写入，必须先换成 ConcurrentHashMap。
-    private val mediaMap = HashMap<String, MutableList<MediaItem>>()
+    private val flowScope = CoroutineScope(
+        SupervisorJob() +
+            Dispatchers.Main.immediate +
+            CoroutineExceptionHandler { _, e ->
+                // fire-and-forget 的 KV 写入失败不能从 Main scope 逃逸成进程崩溃。
+                Log.e(PICTURE_FLOW_TAG, "picture flow scope failed", e)
+            },
+    )
 
-    /**
-     * 与 [mediaMap] 同步维护的 uri 索引：避免 [startPreview] 在主线程做
-     * `values.flatten()` + `all.find {}` 的 O(N×M) 查找（5000 图 × 9 张选中 ≈ 45000 次比较）。
-     * 所有 [mediaMap] 的写入/清空处都必须同步维护本索引。
-     */
-    private val mediaIndex = HashMap<String, MediaItem>()
+    private val paging = AlbumPagingState(albumRepository, flowScope)
 
-    private val flowScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var queryJob: Job? = null
-    private var queryVersion = 0
-
-    private val _albumResult = MutableStateFlow<List<Album>>(emptyList())
-    val albumResult: StateFlow<List<Album>> = _albumResult.asStateFlow()
-    private val _currAlbumResult = MutableStateFlow<List<MediaItem>>(emptyList())
-    val currAlbumResult: StateFlow<List<MediaItem>> = _currAlbumResult.asStateFlow()
+    val albumResult: StateFlow<List<Album>> = paging.albumResult
+    val currAlbumResult: StateFlow<List<MediaItem>> = paging.currAlbumResult
+    val currAlbumId: StateFlow<String> = paging.currAlbumId
+    val currAlbumName: StateFlow<String> = paging.currAlbumName
+    val hasMore: StateFlow<Boolean> = paging.hasMore
+    val isLoadingMore: StateFlow<Boolean> = paging.isLoadingMore
+    val loadMoreError: StateFlow<Boolean> = paging.loadMoreError
+    val queryAttempted: StateFlow<Boolean> = paging.queryAttempted
+    val queryError: StateFlow<Boolean> = paging.queryError
 
     private val _selectedUris = MutableStateFlow<List<String>>(emptyList())
     val selectedUris: StateFlow<List<String>> = _selectedUris.asStateFlow()
     private val _selectedUriSet = MutableStateFlow<Set<String>>(emptySet())
     val selectedUriSet: StateFlow<Set<String>> = _selectedUriSet.asStateFlow()
 
-    private val _currAlbumName = MutableStateFlow("")
-    val currAlbumName: StateFlow<String> = _currAlbumName.asStateFlow()
     private val _albumMenuExpanded = MutableStateFlow(false)
     val albumMenuExpanded: StateFlow<Boolean> = _albumMenuExpanded.asStateFlow()
     private val _hasPermission = MutableStateFlow(false)
     val hasPermission: StateFlow<Boolean> = _hasPermission.asStateFlow()
-    private val _queryAttempted = MutableStateFlow(false)
-    val queryAttempted: StateFlow<Boolean> = _queryAttempted.asStateFlow()
-    private val _queryError = MutableStateFlow(false)
-    val queryError: StateFlow<Boolean> = _queryError.asStateFlow()
     private val _takePictureUri = MutableStateFlow<Uri?>(null)
     val takePictureUri: StateFlow<Uri?> = _takePictureUri.asStateFlow()
     private var inMemoryCaptureDisposition: CaptureDisposition? = null
@@ -182,16 +179,12 @@ class PictureFlowState @Inject constructor(
         }
         val uri = capture.uri.toUri()
         if (capture.disposition == CaptureDisposition.AWAITING_RESULT) return false
-        val published = if (capture.disposition == CaptureDisposition.PUBLISH) {
-            try {
-                mediaRepository.finishImageUri(capture.uri)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w("PictureFlowState", "Unable to recover pending capture by publishing: $uri", e)
-                false
-            }
-        } else {
+        val published = capture.disposition == CaptureDisposition.PUBLISH && try {
+            mediaRepository.finishImageUri(capture.uri)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("PictureFlowState", "Unable to recover pending capture by publishing: $uri", e)
             false
         }
         val resolved = published || deleteCapture(capture.uri)
@@ -287,50 +280,36 @@ class PictureFlowState @Inject constructor(
     }
 
     /**
-     * 编辑保存成功后的收尾：更新内存态 → 持久化替换关系 → 删除原图。
+     * 编辑保存成功后的收尾：更新内存态 → 持久化替换关系。
      *
-     * 三步顺序不可调换：替换关系必须先落库再删原图。反过来的话，进程若在两者之间被杀，
-     * 重启后返回栈仍带原始 uri、替换关系却已随进程丢失，预览就会指向一张已删除的原图。
-     *
-     * 落库与删除都挂在 [flowScope]：保存成功后编辑器页随即出栈，`rememberCoroutineScope`
-     * 随之取消，删除会被中断、原图残留。
+     * 原图保留，不执行删除：编辑图作为新资源写入相册，原图继续存在。
+     * 替换关系用于预览/返回栈继续显示编辑后的图；落库挂在 [flowScope]，
+     * 因为保存成功后编辑器页随即出栈，`rememberCoroutineScope` 会取消，
+     * 不能让落库被中断。
      */
     fun applyEditResult(oldUri: Uri, newUri: Uri) {
         // 内存态同步更新：预览页在 onFinish 后立刻可见，新图必须当场生效
         updateMediaUri(oldUri, newUri)
         flowScope.launch {
             try {
-                // 先落库（进程重建后仍能解析）再删原图（删除不可逆）
+                // 只落库替换关系；原图保留，不再执行删除
                 editedUriResolver.persist(oldUri.toString(), newUri.toString())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // 替换关系没有可靠落库前必须保留原图，避免进程重建后路由指向已删除 URI。
+                // 内存映射仍生效；原图未删除，进程重建后最多回退到原图。
                 Log.e("PictureFlowState", "Unable to persist edited image URI; keeping original: $oldUri", e)
-                return@launch
             }
-            deleteMedia(oldUri)
         }
     }
 
     private fun updateMediaUri(oldUri: Uri, newUri: Uri) {
         val oldStr = oldUri.toString()
         val newStr = newUri.toString()
-        mediaMap.forEach { (_, list) ->
-            val idx = list.indexOfFirst { it.uri.toString() == oldStr }
-            if (idx >= 0) {
-                list[idx] = list[idx].clone().apply { uri = newUri }
-            }
-        }
-        val list = _currAlbumResult.value.toMutableList()
-        val index = list.indexOfFirst { it.uri.toString() == oldStr }
-        if (index >= 0) {
-            list[index] = list[index].clone().apply { uri = newUri }
-            _currAlbumResult.value = list
-        }
+        paging.updateUri(oldUri, newUri)
         _selectedUris.value = _selectedUris.value.map { if (it == oldStr) newStr else it }
         _selectedUriSet.value = _selectedUriSet.value.map { if (it == oldStr) newStr else it }.toSet()
-        // 选中项也要跟着换成新 uri，否则重建后勾选标记落在已删除的原图上
+        // 选中项也要跟着换成新 uri，否则重建后勾选标记落在旧图上
         persistSelection()
         // 记录替换关系：预览页若因返回栈重建而再次 startPreview，也能解析到新图
         editedUriResolver.remember(oldStr, newStr)
@@ -340,14 +319,11 @@ class PictureFlowState @Inject constructor(
         }
     }
 
-    private suspend fun deleteMedia(uri: Uri) {
-        mediaRepository.deleteImageUri(uri.toString())
-    }
+    fun updateCurrAlbum(albumId: String) = paging.updateAlbum(albumId)
 
-    fun updateCurrAlbum(name: String) {
-        _currAlbumName.value = name
-        _currAlbumResult.value = mediaMap[name] ?: emptyList()
-    }
+    fun loadMore() = paging.loadMore()
+
+    fun retryLoadMore() = paging.retryLoadMore()
 
     /**
      * 进入预览：按 [uris] 顺序解析出 [MediaItem] 快照，预览页只读此快照。
@@ -357,8 +333,8 @@ class PictureFlowState @Inject constructor(
      *   预览页不止用于本地相册，信息流的封面是网络 URL，回退成占位会显示一片空白。
      *   只有确实是空串时才用占位，避免 coil 拿到空 model。
      *
-     * 解析前先沿替换链把原图 uri 换成编辑后的 uri：编辑保存会删掉原图，而返回栈里的
-     * NavKey 始终保留原始 uri（进程重建后尤其如此），不替换就会去解码一张不存在的图。
+     * 解析前先沿替换链把原图 uri 换成编辑后的 uri：返回栈里的 NavKey 始终保留
+     * 编辑前的 uri（进程重建后尤其如此），不替换就会继续显示旧图。
      *
      * @param restoreSelection 选图流程态在**返回栈重建**（进程重建）后传 true：先按持久记录
      *   恢复选中态，避免底部按钮与缩略图勾选退回「未选中」。进程内返回时内存里是最新状态，
@@ -370,89 +346,21 @@ class PictureFlowState @Inject constructor(
         // 走 uri 索引直查（O(M)），不再 flatten 全量后线性查找
         uris.forEachIndexed { index, rawUri ->
             val uriStr = editedUriResolver.resolve(rawUri)
-            resolved += mediaIndex[uriStr]
+            resolved += paging.mediaItem(uriStr)
                 ?: MediaItem("", uriStr.takeIf { it.isNotBlank() }?.toUri() ?: "empty://preview/$index".toUri())
         }
         _previewSource.value = resolved
     }
 
-    fun queryAlbum() {
-        queryJob?.cancel()
-        val version = ++queryVersion
-        queryJob = flowScope.launch {
-            try {
-                val groups = albumRepository.queryAlbums()
-                if (version != queryVersion) return@launch
-                mediaMap.clear()
-                mediaIndex.clear()
-                // 映射放到 Default：flowScope 是 Main.immediate，而这里要为每张图做一次
-                // Uri.parse + MediaItem 分配（5000 张时是 5000 次），留在主线程会明显卡顿
-                val beansByGroup = withContext(Dispatchers.Default) {
-                    groups.associate { group ->
-                        group.name to group.images.map { image ->
-                            MediaItem(
-                                name = image.name,
-                                uri = image.uri.toUri(),
-                                width = image.width,
-                                height = image.height,
-                                mimeType = image.mimeType,
-                            )
-                        }
-                    }
-                }
-                val albumData = mutableListOf<Album>()
-                var totalCount = 0
-                groups.forEach { group ->
-                    val beans = beansByGroup[group.name].orEmpty()
-                    totalCount += beans.size
-                    mediaMap[group.name] = beans.toMutableList()
-                    // 同步 uri 索引（见 [mediaIndex] 注释：写入点必须与 mediaMap 成对维护）
-                    beans.forEach { item -> mediaIndex[item.uri.toString()] = item }
-                    albumData.add(
-                        Album(group.name, group.coverUri.toUri(), beans.size.toString())
-                    )
-                }
-                if (totalCount == 0 && !_hasPermission.value) {
-                    _albumResult.value = emptyList()
-                    _currAlbumResult.value = emptyList()
-                    _currAlbumName.value = ""
-                } else {
-                    _albumResult.value = albumData
-                    val first = albumData.firstOrNull()
-                    if (first != null) {
-                        _currAlbumName.value = first.name
-                        _currAlbumResult.value = mediaMap[first.name] ?: emptyList()
-                    }
-                }
-                _queryError.value = false
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e("PictureFlowState", "loadAlbum failed", e)
-                _queryError.value = true
-            } finally {
-                if (version == queryVersion) {
-                    _queryAttempted.value = true
-                }
-            }
-        }
-    }
+    fun queryAlbum() = paging.query(_hasPermission.value)
 
     /** 进入图片流程时归零跨流程残留状态（等价于原「每次流程新建实例」的语义）。 */
     fun reset() {
-        // 媒体索引是 mediaMap 的派生缓存，必须成对清空：
-        // 只清列表会让下一次 startPreview 命中上一次流程的 MediaItem。
-        mediaMap.clear()
-        mediaIndex.clear()
-        _albumResult.value = emptyList()
-        _currAlbumResult.value = emptyList()
-        _currAlbumName.value = ""
+        paging.reset()
         _selectedUris.value = emptyList()
         _selectedUriSet.value = emptySet()
         _albumMenuExpanded.value = false
         _hasPermission.value = false
-        _queryAttempted.value = false
-        _queryError.value = false
         _takePictureUri.value = null
         _previewSource.value = emptyList()
         // 持久记录一并归零：否则上一次流程的选中态会在下次进程重建时被恢复出来

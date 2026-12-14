@@ -12,7 +12,7 @@ import javax.inject.Singleton
  *
  * 一个旧 uri 一条记录（而不是把整张表塞进一条记录）的好处是查询只走一次按键查询，
  * 不需要序列化/反序列化整表；代价是记录只增不减——本类不做过期清理，因为旧 uri
- * 仍可能来自其它页面的缓存或信息流数据，解析到编辑后的新图也好过解析到已删除的原图。
+ * 仍可能来自其它页面的缓存或信息流数据，解析到编辑后的新图也好过解析到旧图。
  */
 @Singleton
 class PictureEditRepositoryImpl @Inject constructor(

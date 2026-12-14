@@ -23,6 +23,11 @@ object KeystoreSecretCipher {
     private const val KEY_ALIAS = "fragmject_otp_secret_key"
     private const val KEY_SIZE_BITS = 256
 
+    /** 进程内缓存：Keystore load + getKey 是 Binder 往返，不能每次加解密都做一次。 */
+    @Volatile
+    private var cachedKey: SecretKey? = null
+    private val lock = Any()
+
     /** 加密明文字符串（UTF-8），返回 IV||密文 的打包字节。 */
     fun encrypt(plain: String): ByteArray =
         AesGcmCipher.encrypt(getOrCreateKey(), plain.toByteArray(Charsets.UTF_8))
@@ -32,10 +37,18 @@ object KeystoreSecretCipher {
         String(AesGcmCipher.decrypt(getOrCreateKey(), packed), Charsets.UTF_8)
 
     private fun getOrCreateKey(): SecretKey {
-        val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
-        val existing = keyStore.getKey(KEY_ALIAS, null)
-        if (existing is SecretKey) return existing
+        cachedKey?.let { return it }
+        return synchronized(lock) {
+            cachedKey?.let { return it }
+            val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
+            val existing = keyStore.getKey(KEY_ALIAS, null)
+            val key = existing as? SecretKey ?: generateKey()
+            cachedKey = key
+            key
+        }
+    }
 
+    private fun generateKey(): SecretKey {
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEY_STORE)
         generator.init(
             KeyGenParameterSpec.Builder(

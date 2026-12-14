@@ -97,5 +97,10 @@ gradlePlugin {
             id = libs.plugins.fragmject.android.dependency.guard.get().pluginId
             implementationClass = "com.example.fragmject.convention.FragmjectAndroidDependencyGuardPlugin"
         }
+        register("roborazzi") {
+            // 截图基线对比：默认 verify，-ProborazziRecord=true 时更新基线
+            id = "fragmject.test.roborazzi"
+            implementationClass = "com.example.fragmject.convention.FragmjectRoborazziPlugin"
+        }
     }
 }

@@ -2,11 +2,17 @@ package com.example.fragmject.app.navigation
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
 import com.example.fragmject.core.domain.AuthState
 import com.example.fragmject.core.domain.AuthStatus
+import com.example.fragmject.core.domain.session.SessionExpiryNotifier
+import com.example.fragmject.core.domain.usecase.AuthSessionCoordinator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
@@ -20,9 +26,34 @@ import javax.inject.Inject
 @HiltViewModel
 class AppNavViewModel @Inject constructor(
     authState: AuthState,
+    sessionExpiryNotifier: SessionExpiryNotifier,
+    authSessionCoordinator: AuthSessionCoordinator,
 ) : ViewModel() {
 
     val authStatus: StateFlow<AuthStatus> = authState.status
+
+    /**
+     * 服务端会话失效标记。
+     *
+     * 导航层观察到 true 后跳登录页并调用 [consumeSessionExpired] 复位；
+     * 用 StateFlow 而不是一次性事件，保证 Activity 在后台时发生的失效，回到前台仍能被消费。
+     */
+    private val _sessionExpired = MutableStateFlow(false)
+    val sessionExpired: StateFlow<Boolean> = _sessionExpired.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            sessionExpiryNotifier.expired.collect {
+                // 先清本地会话再置位：登录页首帧就不应再看到上一账号的 user 行。
+                authSessionCoordinator.invalidateSession()
+                _sessionExpired.value = true
+            }
+        }
+    }
+
+    internal fun consumeSessionExpired() {
+        _sessionExpired.value = false
+    }
 
     /** 登录态尚未确定（UNKNOWN）时暂存的受保护目标，待登录态确定后放行或转登录。 */
     internal val deferredNavigationState = mutableStateOf<NavKey?>(null)

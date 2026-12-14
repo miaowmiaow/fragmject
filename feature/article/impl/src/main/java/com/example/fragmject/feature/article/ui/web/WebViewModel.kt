@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -44,11 +43,7 @@ class WebViewModel @Inject constructor(
         viewModelScope.launch {
             currentUrl
                 .filter { it.isNotBlank() }
-                .flatMapLatest { url ->
-                    historyRepo.observeBookmarks().map { bookmarks ->
-                        bookmarks.firstOrNull { it.url == url }
-                    }
-                }
+                .flatMapLatest { url -> historyRepo.observeBookmark(url) }
                 .collect { _bookmark.value = it }
         }
     }
@@ -66,7 +61,20 @@ class WebViewModel @Inject constructor(
         }
     }
 
+    private var lastRecordedTitle: String? = null
+    private var lastRecordedUrl: String? = null
+
+    /**
+     * 记录浏览历史。
+     *
+     * WebChromeClient 的 `onReceivedTitle` 在页面加载过程中可能回调多次（SPA 改标题也会再触发）；
+     * 同标题同 URL 的重复写入只会让 History 表整体失效、触发所有历史 Flow 重查，因此在这里去重。
+     * 标题真正变化时仍会覆盖写入，保留最新标题。
+     */
     fun recordBrowseVisit(title: String, url: String) {
+        if (title == lastRecordedTitle && url == lastRecordedUrl) return
+        lastRecordedTitle = title
+        lastRecordedUrl = url
         viewModelScope.launch { historyRepo.recordBrowseVisit(title, url) }
     }
 

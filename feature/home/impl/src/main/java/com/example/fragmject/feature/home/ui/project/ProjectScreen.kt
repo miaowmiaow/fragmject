@@ -65,7 +65,11 @@ fun ProjectScreen(
                 .height(45.dp),
             onClick = { scope.launch { pagerState.animateScrollToPage(it) } },
         )
-        HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
+        HorizontalPager(
+            state = pagerState,
+            beyondViewportPageCount = 1,
+            modifier = Modifier.weight(1f),
+        ) { page ->
             // 全页唯一的状态盒：分类未就绪时这一页还没有 cid，直接呈现分类相位（骨架/错误/空态）；
             // 分类就绪后则由该页列表自己决定首屏。
             val listState = rememberLazyListState()

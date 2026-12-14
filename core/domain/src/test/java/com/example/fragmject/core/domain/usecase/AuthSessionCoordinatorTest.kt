@@ -43,6 +43,20 @@ class AuthSessionCoordinatorTest {
     }
 
     @Test
+    fun `invalidateSession clears local session without remote logout`() = runBlocking {
+        val users = FakeUserRepository().apply { seed(User(id = 1, username = "alice")) }
+        val cookies = FakeCookieStore().apply { session = "session=old" }
+        val coordinator = AuthSessionCoordinator(cookies, users)
+
+        val cleaned = coordinator.invalidateSession()
+
+        assertTrue(cleaned)
+        assertNull(users.current())
+        assertNull(cookies.session)
+        assertEquals(1, cookies.clearCalls)
+    }
+
+    @Test
     fun `snapshot read failure returns error without touching session`() = runBlocking {
         val cookies = FakeCookieStore().apply { readFailure = IOException("cookie read failed") }
         val users = FakeUserRepository()
@@ -252,7 +266,7 @@ class AuthSessionCoordinatorTest {
         val cookies = FakeCookieStore().apply { session = "session=alice" }
         var sessionAtCacheClear: String? = "未调用"
         val caches = FakeSessionCacheCleaner(onClear = { sessionAtCacheClear = cookies.session })
-        val coordinator = AuthSessionCoordinator(cookies, users, caches)
+        val coordinator = AuthSessionCoordinator(cookies, users, setOf(caches))
 
         assertEquals(LogoutResult.COMPLETE, coordinator.logout { })
 
@@ -267,7 +281,7 @@ class AuthSessionCoordinatorTest {
         val users = FakeUserRepository().apply { seed(User(id = 1, username = "alice")) }
         val cookies = FakeCookieStore()
         val caches = FakeSessionCacheCleaner().apply { failure = IOException("cache cleanup failed") }
-        val coordinator = AuthSessionCoordinator(cookies, users, caches)
+        val coordinator = AuthSessionCoordinator(cookies, users, setOf(caches))
 
         // 与 Cookie 清理失败同一口径：远端已登出时不翻转成异常，但返回 REMOTE_ONLY
         assertEquals(LogoutResult.REMOTE_ONLY, coordinator.logout { })
@@ -280,7 +294,7 @@ class AuthSessionCoordinatorTest {
         val users = FakeUserRepository()
         val cookies = FakeCookieStore()
         val caches = FakeSessionCacheCleaner()
-        val coordinator = AuthSessionCoordinator(cookies, users, caches)
+        val coordinator = AuthSessionCoordinator(cookies, users, setOf(caches))
 
         val result = coordinator.authenticate {
             AuthExchange.Failure("用户信息获取失败", sessionTouched = true)
@@ -294,7 +308,7 @@ class AuthSessionCoordinatorTest {
     fun `successful authentication keeps session caches`() = runBlocking {
         val users = FakeUserRepository()
         val caches = FakeSessionCacheCleaner()
-        val coordinator = AuthSessionCoordinator(FakeCookieStore(), users, caches)
+        val coordinator = AuthSessionCoordinator(FakeCookieStore(), users, setOf(caches))
 
         coordinator.authenticate { AuthExchange.Success(User(id = 1, username = "alice"), "登录成功") }
 

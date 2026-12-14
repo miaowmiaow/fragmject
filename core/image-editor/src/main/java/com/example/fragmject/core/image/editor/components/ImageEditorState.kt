@@ -190,7 +190,7 @@ class ImageEditorState {
      * 争用同一份矩阵，画出错位的一帧。
      */
     fun saveBitmap(): Bitmap? {
-        // 原图未加载（mosaicBitmap 为 null）时不产出有效位图，避免保存 1×1 透明图并误删原图。
+        // 原图未加载（mosaicBitmap 为 null）时不产出无效位图，避免保存 1×1 透明图。
         if (mosaicBitmap == null) return null
         val width = max(bitmapRectF.width().toInt(), 1)
         val height = max(bitmapRectF.height().toInt(), 1)

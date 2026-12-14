@@ -110,7 +110,7 @@ fun <T> LoopHorizontalPager(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     indicator: Boolean = false,
     autoScrollEnabled: Boolean = true,
-    content: @Composable (page: Int, pageOffset: Float, item: T) -> Unit,
+    content: @Composable (page: Int, pageOffset: () -> Float, item: T) -> Unit,
 ) {
     if (data.isNullOrEmpty()) {
         return
@@ -138,7 +138,9 @@ fun <T> LoopHorizontalPager(
             val currPage = (page - startIndex).floorMod(pageCount)
             content(
                 currPage,
-                ((state.currentPage - page) + state.currentPageOffsetFraction).absoluteValue,
+                // offset 用 lambda 传给调用方：只在 graphicsLayer / draw 阶段读取，
+                // 轮播动画与手势滑动不再让每个可见页每帧重组。
+                { ((state.currentPage - page) + state.currentPageOffsetFraction).absoluteValue },
                 data[currPage],
             )
         }
@@ -174,7 +176,7 @@ fun <T> LoopVerticalPager(
     indicator: Boolean = false,
     userScrollEnabled: Boolean = true,
     autoScrollEnabled: Boolean = true,
-    content: @Composable (page: Int, pageOffset: Float, item: T) -> Unit,
+    content: @Composable (page: Int, pageOffset: () -> Float, item: T) -> Unit,
 ) {
     if (data.isNullOrEmpty()) {
         return
@@ -201,7 +203,11 @@ fun <T> LoopVerticalPager(
                 .clipToBounds(),
         ) { page ->
             val currPage = (page - startIndex).floorMod(pageCount)
-            content(currPage, page.absoluteValue.toFloat(), data[currPage])
+            content(
+                currPage,
+                { ((state.currentPage - page) + state.currentPageOffsetFraction).absoluteValue },
+                data[currPage],
+            )
         }
         if (indicator) {
             Column(

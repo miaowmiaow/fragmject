@@ -7,9 +7,9 @@ import javax.inject.Singleton
 /**
  * 「旧图 uri → 编辑后新图 uri」解析器。
  *
- * 为什么需要它：编辑保存后原图会被删除，但预览页的路由参数里始终是**编辑前**的 uri
+ * 为什么需要它：编辑保存后原图保留，但预览页的路由参数里始终是**编辑前**的 uri
  * （返回栈由 Navigation 3 在进程重建后原样恢复）。若只把替换关系放在进程内，
- * 进程重建后预览就会去解码一张已被删除的图，表现为空白 / 加载失败。
+ * 进程重建后预览就会继续显示旧图，而不是用户刚保存的编辑结果。
  *
  * 因此替换关系以 [PictureEditRepository] 为准（持久），本类只做两件事：
  * 1. 记住本进程内刚产生的替换（[remember]），避免解析时再查一次库；
@@ -43,7 +43,7 @@ class EditedUriResolver @Inject constructor(
         unreplacedUris -= oldUri
     }
 
-    /** 落库：必须在删除原图**之前**调用，否则两者之间的进程退出会丢掉替换关系。 */
+    /** 落库：必须在预览/返回栈下一次解析前调用，否则进程重建后会回退到原图。 */
     suspend fun persist(oldUri: String, newUri: String) {
         pictureEditRepository.recordReplacement(oldUri, newUri)
     }

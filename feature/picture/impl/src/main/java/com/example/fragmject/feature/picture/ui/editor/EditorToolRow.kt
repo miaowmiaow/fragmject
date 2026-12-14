@@ -9,10 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Create
-import androidx.compose.material.icons.filled.Crop
-import androidx.compose.material.icons.filled.EmojiEmotions
-import androidx.compose.material.icons.filled.GridOn
-import androidx.compose.material.icons.filled.TextFields
+import com.example.fragmject.core.designsystem.icons.LocalIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,10 +24,10 @@ import com.example.fragmject.core.image.editor.components.ImageEditorMode
 /** 工具栏项：名称 + 图标，顺序即 [EditorToolRow] 里的 index 语义。 */
 private val TOOLS: List<Pair<String, ImageVector>> = listOf(
     "涂鸦" to Icons.Filled.Create,
-    "贴纸" to Icons.Filled.EmojiEmotions,
-    "文字" to Icons.Filled.TextFields,
-    "裁剪" to Icons.Filled.Crop,
-    "马赛克" to Icons.Filled.GridOn,
+    "贴纸" to LocalIcons.EmojiEmotions,
+    "文字" to LocalIcons.TextFields,
+    "裁剪" to LocalIcons.Crop,
+    "马赛克" to LocalIcons.GridOn,
 )
 
 /** 工具下标：与 [TOOLS] 顺序一致。文字与裁剪是一次性动作，不占选中态。 */

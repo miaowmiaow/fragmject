@@ -2,6 +2,7 @@ plugins {
     id("fragmject.android.library")
     id("fragmject.android.compose")
     id("fragmject.android.hilt")
+    id("fragmject.test.roborazzi")
 }
 
 android {
@@ -11,8 +12,6 @@ android {
         unitTests.isReturnDefaultValues = true
         // 日历的视觉基线：Robolectric 渲染 Compose 需要 android 资源
         unitTests.isIncludeAndroidResources = true
-        // 当前只出图不入基线对比（与 core:ui 的截图测试一致）
-        unitTests.all { it.systemProperty("roborazzi.test.record", "true") }
     }
 }
 

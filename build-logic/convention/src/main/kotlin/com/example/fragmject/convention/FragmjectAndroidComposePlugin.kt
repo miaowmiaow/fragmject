@@ -29,7 +29,9 @@ class FragmjectAndroidComposePlugin : Plugin<Project> {
             dependencies.apply {
                 add("implementation", libs.findLibrary("androidx-compose-animation").get())
                 add("implementation", libs.findLibrary("androidx-compose-material-icon-core").get())
-                add("implementation", libs.findLibrary("androidx-compose-material-icon-extended").get())
+                // 扩展图标只在个别模块按需使用；项目已把实际用到的 8 个路径复制到
+                // core:designsystem 的 LocalIcons，不再给所有 Compose 模块挂
+                // material-icons-extended（约 6400 个图标类，显著拖慢编译与 debug dex）。
                 add("implementation", libs.findLibrary("androidx-compose-material3").get())
                 add("implementation", libs.findLibrary("androidx-compose-material3-window-size").get())
                 // ui-tooling 只在 debug 预览需要（含 PreviewActivity），不能进 release classpath；

@@ -10,8 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Undo
+import com.example.fragmject.core.designsystem.icons.LocalIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -42,7 +41,7 @@ internal fun EditorColorBar(onUndo: () -> Unit, onSelectColor: (Int) -> Unit) {
     ) {
         IconButton(onClick = onUndo) {
             Icon(
-                Icons.AutoMirrored.Filled.Undo,
+                LocalIcons.Undo,
                 contentDescription = stringResource(R.string.picture_undo),
                 tint = AppColors.editorOnBackground
             )

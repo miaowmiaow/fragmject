@@ -11,6 +11,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+/** 基线图按平台分目录：macOS 本地与 Linux CI 各自维护。 */
+private val baselineDir = "src/test/screenshots/" +
+    System.getProperty("roborazzi.baseline.platform", "linux")
+
 /**
  * 图片编辑器顶栏的视觉基线：验证字号放大后「返回 / 保存」仍完整、没有被挤压。
  *
@@ -41,6 +45,6 @@ class EditorTopBarScreenshotTest {
                 )
             }
         }
-        composeRule.onRoot().captureRoboImage("build/screenshots/$name.png")
+        composeRule.onRoot().captureRoboImage("$baselineDir/$name.png")
     }
 }

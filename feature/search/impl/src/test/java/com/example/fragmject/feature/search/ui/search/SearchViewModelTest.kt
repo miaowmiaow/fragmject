@@ -18,7 +18,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
@@ -209,6 +208,8 @@ private class FakeHistoryRepository(
     override fun observeBrowseHistory(): Flow<List<History>> = emptyFlow()
 
     override fun observeSearchHistory(): Flow<List<History>> = searchFlow
+
+    override fun observeBookmark(url: String): Flow<History?> = emptyFlow()
 
     override suspend fun setBookmark(value: String, url: String) = Unit
 

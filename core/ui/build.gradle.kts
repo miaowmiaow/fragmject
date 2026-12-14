@@ -1,6 +1,7 @@
 plugins {
     id("fragmject.android.library")
     id("fragmject.android.compose")
+    id("fragmject.test.roborazzi")
 }
 
 android {
@@ -12,9 +13,6 @@ android {
         unitTests {
             // Roborazzi 在 JVM 上渲染 Compose 需要 android 资源与 native graphics
             isIncludeAndroidResources = true
-            // 当前阶段只「出图入库」，不接 diff：让 captureRoboImage 无条件写文件。
-            // 接入基线对比时应改成由 -Proborazzi.test.record / verify 控制。
-            all { it.systemProperty("roborazzi.test.record", "true") }
         }
     }
 }

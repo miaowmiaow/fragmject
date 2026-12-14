@@ -53,7 +53,8 @@ jobs:
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ runner.os }}-4.17
+          # 键跟随版本目录：升级 Robolectric 后旧缓存不会命中，新 android-all 才能写入。
+          key: robolectric-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
 
       # 凭据入库兜底：仓库曾把 GitHub PAT 写进 remote URL，一旦同样的手法写进代码/脚本/文档
       # 就会跟着 fork 与 PR 一起扩散。这里只扫工作区（git 历史由 gitleaks 一类工具负责），
@@ -129,14 +130,17 @@ jobs:
       - name: Security public API baseline
         run: ./gradlew :security:apiCheck --stacktrace
 
-      # 字号/布局的视觉基线：Roborazzi 在 JVM 上按 1.0x / 1.28x / 1.43x 渲染关键组件，
-      # 图落在各模块 build/screenshots/。成功时也上传，review 时直接看图判断有没有截断。
+      # 字号/布局的视觉基线：按平台分目录（macos/ 本地、linux/ CI）。
+      # Linux 基线由 screenshots-record.yml 在 Ubuntu 录制后提交；本地 macOS 用 macos/。
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: screenshots
-          path: "**/build/screenshots/"
+          path: |
+            **/src/test/screenshots/
+            **/build/screenshots/
+            **/build/outputs/roborazzi/
           if-no-files-found: ignore
           retention-days: 14
 

@@ -1,6 +1,7 @@
 package com.example.fragmject.feature.picture.state
 
 import com.example.fragmject.core.domain.repository.AlbumGroup
+import com.example.fragmject.core.domain.repository.AlbumPage
 import com.example.fragmject.core.domain.repository.AlbumRepository
 import com.example.fragmject.core.domain.repository.MediaRepository
 import com.example.fragmject.core.domain.repository.PictureEditRepository
@@ -175,6 +176,19 @@ class PictureFlowStateSelectionTest {
         assertEquals(emptyList<String>(), media.deletedUris)
     }
 
+    @Test
+    fun `编辑保存成功后也不删除原图`() = runTest {
+        val media = FakeMediaRepository()
+        val editRepository = RecordingEditRepository()
+        val flowState = createFlowState(FakeSelectionRepository(), media, editRepository)
+
+        flowState.applyEditResult(URI_A.toUri(), URI_B.toUri())
+        advanceUntilIdle()
+
+        assertEquals(listOf(URI_A to URI_B), editRepository.replacements)
+        assertEquals(emptyList<String>(), media.deletedUris)
+    }
+
     private fun createFlowState(
         selection: PictureSelectionRepository,
         media: FakeMediaRepository = FakeMediaRepository(),
@@ -210,10 +224,26 @@ class PictureFlowStateSelectionTest {
 
     private class NoopAlbumRepository : AlbumRepository {
         override suspend fun queryAlbums(): List<AlbumGroup> = emptyList()
+
+        override suspend fun queryImages(
+            albumId: String,
+            offset: Int,
+            limit: Int,
+        ): AlbumPage = AlbumPage(emptyList(), false)
     }
 
     private class NoopEditRepository : PictureEditRepository {
         override suspend fun recordReplacement(oldUri: String, newUri: String) = Unit
+
+        override suspend fun findReplacement(oldUri: String): String? = null
+    }
+
+    private class RecordingEditRepository : PictureEditRepository {
+        val replacements = mutableListOf<Pair<String, String>>()
+
+        override suspend fun recordReplacement(oldUri: String, newUri: String) {
+            replacements += oldUri to newUri
+        }
 
         override suspend fun findReplacement(oldUri: String): String? = null
     }
@@ -227,6 +257,7 @@ class PictureFlowStateSelectionTest {
 
         override suspend fun saveImageToAlbum(url: String) = MediaSaveResult(success = false)
         override suspend fun saveImageToAlbum(imageBytes: ByteArray) = MediaSaveResult(success = false)
+        override suspend fun saveImageFileToAlbum(filePath: String) = MediaSaveResult(success = false)
         override suspend fun saveBase64ImageToAlbum(base64: String) = MediaSaveResult(success = false)
         override suspend fun saveVideoToAlbum(filePath: String) = MediaSaveResult(success = false)
         override suspend fun notifyMediaAdded(filePath: String) = MediaSaveResult(success = false)

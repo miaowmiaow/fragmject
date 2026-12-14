@@ -1,12 +1,13 @@
 package com.example.fragmject.core.ui.components
 
+import android.graphics.BitmapFactory
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,15 +37,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemContentType
@@ -82,8 +85,9 @@ fun <T : Any> PagingSwipeRefreshBox(
     // 仅用户主动下拉刷新时才显示刷新指示器；初始加载/搜索等程序触发的 refresh
     // 由外层 ContentStateBox 的骨架屏表达，二者不应叠加。
     var isPullRefreshing by remember { mutableStateOf(false) }
-    LaunchedEffect(refreshState) {
-        if (refreshState !is LoadState.Loading) {
+    val isRefreshLoading = refreshState is LoadState.Loading
+    LaunchedEffect(isRefreshLoading) {
+        if (!isRefreshLoading) {
             isPullRefreshing = false
         }
     }
@@ -232,48 +236,54 @@ private val RefreshingResIds by lazy {
 fun RefreshIndicator(
     isRefreshing: Boolean,
     threshold: Dp = PullToRefreshDefaults.PositionalThreshold,
-    distanceFraction: () -> Float
+    distanceFraction: () -> Float,
 ) {
-    val loadingHeightPx = with(LocalDensity.current) {
-        threshold.toPx()
-    }
-    val position = distanceFraction() * loadingHeightPx
+    val loadingHeightPx = with(LocalDensity.current) { threshold.toPx() }
+    // LocalResources 会随 Configuration（密度/语言等）变化而更新，作为 remember 的 key
+    // 保证配置变更后重新解码，而不是继续复用旧密度下解码出的位图。
+    val resources = LocalResources.current
 
-    // 帧资源一次性解码并复用：painterResource 以 resId 为 remember key，
-    // 若按 id 现取现用，拖动时 id 每帧变化会触发「每帧一次 webp 解码（主线程同步）」；
-    // 刷新中的 infinite 动画也有约 25 次/秒换帧。这里一次性建好 37 个 Painter 后只做索引切换。
-    // 代价：首个使用该指示器的页面一次性解码 37 张小图（约几十 ms），之后恒定 O(1)。
-    val painters = ArrayList<Painter>(RefreshingResIds.size)
-    for (resId in RefreshingResIds) {
-        painters.add(painterResource(resId))
+    // 帧资源一次性解码并复用；inSampleSize=2 把 xxhdpi 的 550×550 webp 降到约 275×275，
+    // 37 帧的解码内存从约 45MB 降到约 11MB，仍覆盖 100dp 的显示尺寸。
+    val frames = remember(resources) {
+        val options = BitmapFactory.Options().apply { inSampleSize = 2 }
+        RefreshingResIds.mapNotNull { resId ->
+            BitmapFactory.decodeResource(resources, resId, options)?.asImageBitmap()
+        }
     }
+    if (frames.isEmpty()) return
 
-    // 仅在下拉刷新进行中才启动无限循环动画；列表空闲时（isRefreshing=false）不创建动画，
-    // 避免无限动画每帧 tick 造成的无效 CPU 开销与潜在重组。
-    val id = if (isRefreshing) {
+    // 仅在下拉刷新进行中才创建无限动画；动画值只在 Canvas 的 draw 阶段读取，
+    // 拖动/刷新期间不再触发组合。
+    val frame: State<Float>? = if (isRefreshing) {
         val infiniteTransition = rememberInfiniteTransition(label = "SwipeRefresh")
-        val loadingAnimate by infiniteTransition.animateFloat(
+        infiniteTransition.animateFloat(
             initialValue = 0f,
-            targetValue = RefreshingResIds.size.toFloat(),
+            targetValue = frames.size.toFloat(),
             animationSpec = infiniteRepeatable(
                 animation = tween(1500, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
+                repeatMode = RepeatMode.Reverse,
             ),
-            label = "loadingAnimate"
+            label = "loadingAnimate",
         )
-        loadingAnimate.toInt() % RefreshingResIds.size
     } else {
-        ((position * 0.5f) % RefreshingResIds.size).toInt()
+        null
     }
 
-    Image(
-        painter = painters[id],
-        contentDescription = null,
+    Canvas(
         modifier = Modifier
             .graphicsLayer {
+                val position = distanceFraction() * loadingHeightPx
                 translationY = (-position - loadingHeightPx) * 0.5f
             }
-            .size(threshold, threshold),
-        contentScale = ContentScale.Crop,
-    )
+            .size(threshold),
+    ) {
+        val position = distanceFraction() * loadingHeightPx
+        val index = frame?.value?.toInt()?.mod(frames.size)
+            ?: (position * 0.5f).toInt().mod(frames.size)
+        drawImage(
+            image = frames[index],
+            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+        )
+    }
 }

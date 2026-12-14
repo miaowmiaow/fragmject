@@ -19,12 +19,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -47,7 +50,6 @@ import com.example.fragmject.core.ui.components.contentPhase
 import com.example.fragmject.core.ui.components.rememberCollapsingHeaderState
 import com.example.fragmject.feature.user.impl.R
 import kotlin.math.roundToInt
-import androidx.compose.ui.res.stringResource
 
 @Composable
 fun MyCoinScreen(
@@ -131,6 +133,14 @@ private fun BoxScope.MyCoinCollapsingTitle(
     state: CollapsingHeaderState,
 ) {
     val textColor = MaterialTheme.colorScheme.onPrimaryContainer
+    // 字号按 5% 量化：折叠动画每帧变化约 60 次，直接读 Animatable 会让这段
+    // 64sp 文本每帧重新 measure；量化后只在跨越 5% 步进时重组。
+    val fontSizeScale by remember(state) {
+        derivedStateOf {
+            val raw = state.targetPercent.value.coerceIn(0.25f, 1f)
+            (raw * 20f).roundToInt() / 20f
+        }
+    }
     Layout(
         content = {
             Text(
@@ -143,7 +153,7 @@ private fun BoxScope.MyCoinCollapsingTitle(
                 text = coinCount,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                fontSize = 64.sp * state.targetPercent.value.coerceAtLeast(0.25f),
+                fontSize = 64.sp * fontSizeScale,
                 color = textColor,
             )
         },

@@ -76,6 +76,7 @@ internal fun HomeFeedContent(
             contentPadding = PaddingValues(top = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             key = { it.id },
+            contentType = { "article" },
             headerContent = { homeFeedHeader(spec, actions) },
         ) { item ->
             HomeFeedCard(item, spec, actions)
@@ -92,7 +93,7 @@ private fun LazyListScope.homeFeedHeader(
     actions: HomeFeedActions,
 ) {
     if (spec.banners.isNotEmpty()) {
-        item(key = "banner") {
+        item(key = "banner", contentType = "banner") {
             BannerPager(
                 data = spec.banners,
                 pathMapping = { it.imagePath },
@@ -105,13 +106,13 @@ private fun LazyListScope.homeFeedHeader(
     } else if (spec.hasHeaderError) {
         // 头部失败且列表可见时给出提示：整页失败/空态已由 ContentStateBox 覆盖，
         // 这里只补「列表正常、头部静默失败」这一情形
-        item(key = "header_error") {
+        item(key = "header_error", contentType = "header_error") {
             TextButton(onClick = actions.onRefreshHeader) {
                 Text(stringResource(R.string.home_header_load_failed_retry))
             }
         }
     }
-    items(spec.topArticles, key = { "top_${it.id}" }) { article ->
+    items(spec.topArticles, key = { "top_${it.id}" }, contentType = { "top" }) { article ->
         HomeFeedCard(article, spec, actions)
     }
 }

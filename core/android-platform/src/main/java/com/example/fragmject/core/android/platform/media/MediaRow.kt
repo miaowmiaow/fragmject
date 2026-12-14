@@ -18,3 +18,21 @@ data class MediaRow(
     val mimeType: String,
     val dateModified: Long,
 )
+
+/**
+ * 相册摘要：只含分组与封面，不含图片列表。
+ *
+ * [id] 为 MediaStore 的 BUCKET_ID，用于分页时过滤该相册；[count] 为有效图片总数。
+ */
+data class MediaBucketRow(
+    val id: String,
+    val name: String,
+    val coverUri: String,
+    val count: Int,
+)
+
+/** 一页图片及其后是否还有更多。 */
+data class MediaImagePage(
+    val rows: List<MediaRow>,
+    val hasMore: Boolean,
+)

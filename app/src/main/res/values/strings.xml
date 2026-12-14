@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_expired_relogin">登录已过期，请重新登录</string>
+</resources>

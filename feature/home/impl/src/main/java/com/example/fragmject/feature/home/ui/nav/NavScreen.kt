@@ -212,7 +212,8 @@ private fun NavArticleGrid(
     ) {
         items(
             items = articles,
-            key = { item -> item.link }
+            key = { item -> item.link },
+            contentType = { "article" },
         ) { item ->
             NavArticleChip(
                 title = item.title,
@@ -304,7 +305,7 @@ fun NavSystemContent(
             state = listState
         ) {
             treeState.dataOrEmpty().forEach { data ->
-                stickyHeader {
+                stickyHeader(key = "header_${data.id}") {
                     Text(
                         text = data.name,
                         modifier = Modifier
@@ -314,7 +315,7 @@ fun NavSystemContent(
                         fontSize = 13.sp
                     )
                 }
-                item {
+                item(key = "body_${data.id}", contentType = "body") {
                     FlexBox(
                         modifier = Modifier
                             .background(MaterialTheme.colorScheme.background)

@@ -3,12 +3,12 @@ plugins {
     id("fragmject.android.compose")
     id("fragmject.kotlin.parcelize")
     id("fragmject.android.hilt")
+    id("fragmject.test.roborazzi")
 }
 
 android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        unitTests.all { it.systemProperty("roborazzi.test.record", "true") }
     }
 }
 

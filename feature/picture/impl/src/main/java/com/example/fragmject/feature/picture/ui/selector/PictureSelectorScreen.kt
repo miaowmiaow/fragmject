@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +35,10 @@ fun PictureSelectorScreen(
 ) {
     val albumResult by flowState.albumResult.collectAsStateWithLifecycle()
     val currAlbumResult by flowState.currAlbumResult.collectAsStateWithLifecycle()
+    val currAlbumId by flowState.currAlbumId.collectAsStateWithLifecycle()
+    val hasMore by flowState.hasMore.collectAsStateWithLifecycle()
+    val isLoadingMore by flowState.isLoadingMore.collectAsStateWithLifecycle()
+    val loadMoreError by flowState.loadMoreError.collectAsStateWithLifecycle()
     val selectedUris by flowState.selectedUris.collectAsStateWithLifecycle()
     val selectedUriSet by flowState.selectedUriSet.collectAsStateWithLifecycle()
     val currAlbumName by flowState.currAlbumName.collectAsStateWithLifecycle()
@@ -66,12 +71,25 @@ fun PictureSelectorScreen(
         onBack = onDismiss,
         onConfirm = onConfirm,
         onExpandMenu = flowState::setAlbumMenuExpanded,
-        onSelectAlbum = { albumName ->
-            flowState.updateCurrAlbum(albumName)
+        onSelectAlbum = { albumId ->
+            flowState.updateCurrAlbum(albumId)
             flowState.setAlbumMenuExpanded(false)
         },
+    )
+    val gridActions = SelectorGridActions(
         onTakePicture = onTakePicture,
         onToggleSelection = flowState::toggleSelection,
+        onLoadMore = flowState::loadMore,
+        onRetryLoadMore = flowState::retryLoadMore,
+    )
+    val gridState = SelectorGridState(
+        albumId = currAlbumId,
+        items = currAlbumResult,
+        hasMore = hasMore,
+        isLoadingMore = isLoadingMore,
+        loadMoreError = loadMoreError,
+        selectedUriSet = selectedUriSet,
+        selectPositionMap = selectPositionMap,
     )
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -92,25 +110,35 @@ fun PictureSelectorScreen(
                     menuExpanded = expanded,
                     selectedCount = selectedUris.size,
                 ),
-                items = currAlbumResult,
-                selectedUriSet = selectedUriSet,
-                selectPositionMap = selectPositionMap,
+                gridState = gridState,
                 actions = actions,
+                gridActions = gridActions,
             )
         }
 
         // 预览按钮
-        if (selectedUris.isNotEmpty()) {
-            TextButton(
-                onClick = { onPreview(selectedUris) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(AppColors.editorBackground.copy(alpha = 0.6f))
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .align(Alignment.BottomCenter)
-            ) {
-                Text(stringResource(R.string.picture_preview), color = AppColors.editorOnBackground, fontSize = 14.sp)
-            }
-        }
+        SelectorPreviewButton(selectedUris = selectedUris, onPreview = onPreview)
+    }
+}
+
+@Composable
+private fun BoxScope.SelectorPreviewButton(
+    selectedUris: List<String>,
+    onPreview: (List<String>) -> Unit,
+) {
+    if (selectedUris.isEmpty()) return
+    TextButton(
+        onClick = { onPreview(selectedUris) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AppColors.editorBackground.copy(alpha = 0.6f))
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .align(Alignment.BottomCenter),
+    ) {
+        Text(
+            text = stringResource(R.string.picture_preview),
+            color = AppColors.editorOnBackground,
+            fontSize = 14.sp,
+        )
     }
 }

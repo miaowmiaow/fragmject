@@ -28,6 +28,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+/** 基线图按平台分目录：macOS 本地与 Linux CI 各自维护，避免跨 OS 像素差异误报。 */
+private val baselineDir = "src/test/screenshots/" +
+    System.getProperty("roborazzi.baseline.platform", "linux")
+
 /**
  * 字号倍率下的布局基线（JVM 渲染，不需要模拟器）。
  *
@@ -35,8 +39,9 @@ import org.robolectric.annotation.GraphicsMode
  * 只有渲染出来才看得见，静态扫描只能覆盖显式 `height(dp)`，漏掉 `aspectRatio`、
  * `clip`、`Spacer` 组合出来的隐式固定高度。
  *
- * 当前只做「出图 + 入库」：图放在 `core/ui/build/screenshots/`，review 时人工比对。
- * 还没接 diff（Roborazzi 的 compare 模式需要基线目录与 CI 开关），下一步再做。
+ * 基线图放在 `src/test/screenshots/<platform>/` 并随仓库提交，默认由
+ * `fragmject.test.roborazzi` 约定插件执行 verify 对比；需要更新基线时执行带
+ * `-ProborazziRecord=true` 的单测。macOS 与 Linux 各自维护基线，避免跨 OS 像素差异。
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -96,7 +101,7 @@ class FontScaleScreenshotTest {
                 )
             }
         }
-        composeRule.onRoot().captureRoboImage("build/screenshots/$name.png")
+        composeRule.onRoot().captureRoboImage("$baselineDir/$name.png")
     }
 
     /**
@@ -125,7 +130,7 @@ class FontScaleScreenshotTest {
                 }
             }
         }
-        composeRule.onRoot().captureRoboImage("build/screenshots/$name.png")
+        composeRule.onRoot().captureRoboImage("$baselineDir/$name.png")
     }
 
     /** 顶栏是最容易出现「标题被省略号截断」的位置，特意用长标题 + 右侧动作。 */
@@ -138,7 +143,7 @@ class FontScaleScreenshotTest {
                 )
             }
         }
-        composeRule.onRoot().captureRoboImage("build/screenshots/$name.png")
+        composeRule.onRoot().captureRoboImage("$baselineDir/$name.png")
     }
 
     private fun capture(fontScale: Float, name: String) {
@@ -151,6 +156,6 @@ class FontScaleScreenshotTest {
                 }
             }
         }
-        composeRule.onRoot().captureRoboImage("build/screenshots/$name.png")
+        composeRule.onRoot().captureRoboImage("$baselineDir/$name.png")
     }
 }

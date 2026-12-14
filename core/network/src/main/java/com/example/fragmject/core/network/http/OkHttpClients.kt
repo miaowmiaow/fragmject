@@ -37,7 +37,9 @@ class OkHttpClients internal constructor(
         @ApplicationContext context: Context,
         cookieJar: CookieJar,
     ) : this(
-        { Cache(CacheUtils.getDirFile(context, CacheDirs.OKHTTP), CACHE_SIZE_BYTES) },
+        // 固定 internal cache：外置 cache 在部分 ROM 上 evictAll 可能失败，
+        // 且对 shell/备份工具可读；HTTP 缓存不应落在外部存储。
+        { Cache(CacheUtils.getInternalDirFile(context, CacheDirs.OKHTTP), CACHE_SIZE_BYTES) },
         cookieJar,
     )
 
@@ -45,9 +47,11 @@ class OkHttpClients internal constructor(
         .connectionPool(ConnectionPool(MAX_IDLE_CONNECTIONS, KEEP_ALIVE_MINUTES, TimeUnit.MINUTES))
         .build()
     private val sharedCache by lazy(cacheFactory)
+    private val privateApiCacheInterceptor = PrivateApiCacheInterceptor()
     private val defaultHttpClient by lazy {
         baseBuilder(null)
             .cache(sharedCache)
+            .addInterceptor(privateApiCacheInterceptor)
             .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build()
     }
@@ -97,6 +101,7 @@ class OkHttpClients internal constructor(
         } else {
             baseBuilder(ssl)
                 .cache(sharedCache)
+                .addInterceptor(privateApiCacheInterceptor)
                 // 只给 API 调用加总超时；下载/图片走 noCache，大文件不能被 30s 误杀
                 .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 .build()
@@ -119,6 +124,15 @@ class OkHttpClients internal constructor(
         .newBuilder()
         .cookieJar(okhttp3.CookieJar.NO_COOKIES)
         .build()
+
+    /**
+     * 清空共享磁盘缓存；登出 / 换号时由 [OkHttpSessionCacheCleaner] 调用。
+     *
+     * 只清条目，不关闭也不删除目录：client 是进程级单例，登出后仍要能继续发请求。
+     */
+    internal fun clearCache() {
+        sharedCache.evictAll()
+    }
 
     /** 流式下载 / 图片加载：只保留请求行与头部日志，不取响应体预览（大文件会刷屏）。 */
     private fun buildNoCache(ssl: SslConfig?): OkHttpClient =

@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -52,5 +53,45 @@ class HistoryDaoTest {
         )
         // 书签不受浏览历史裁剪影响
         assertEquals(1, dao.getByKey("bookmark").first().size)
+    }
+
+    @Test
+    fun getByKeyLimited_returns_newest_rows_only() = runBlocking {
+        val dao = db.historyDao()
+        repeat(5) { index ->
+            dao.insert(
+                HistoryEntity(id = 0, key = "browse_history", value = "h$index", url = "u$index"),
+            )
+        }
+
+        assertEquals(
+            listOf("u4", "u3"),
+            dao.getByKeyLimited("browse_history", limit = 2).first().map { it.url },
+        )
+    }
+
+    @Test
+    fun getByKeyLimited_capsHistoryAtTwoHundredRows() = runBlocking {
+        val dao = db.historyDao()
+        repeat(250) { index ->
+            dao.insert(
+                HistoryEntity(id = 0, key = "browse_history", value = "h$index", url = "u$index"),
+            )
+        }
+
+        val newest = dao.getByKeyLimited("browse_history", limit = 200).first()
+
+        assertEquals(200, newest.size)
+        assertEquals("u249", newest.first().url)
+        assertEquals("u50", newest.last().url)
+    }
+
+    @Test
+    fun observeByUrl_returns_only_the_matching_bookmark() = runBlocking {
+        val dao = db.historyDao()
+        dao.insert(HistoryEntity(id = 0, key = "bookmark", value = "书签", url = "u1"))
+
+        assertEquals("书签", dao.observeByUrl("bookmark", "u1").first()?.value)
+        assertNull(dao.observeByUrl("bookmark", "missing").first())
     }
 }

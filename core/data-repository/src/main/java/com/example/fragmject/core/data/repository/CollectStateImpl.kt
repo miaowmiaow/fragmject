@@ -2,7 +2,7 @@ package com.example.fragmject.core.data.repository
 
 import com.example.fragmject.core.android.platform.app.AppCoroutineScope
 import com.example.fragmject.core.domain.CollectState
-import com.example.fragmject.core.domain.usecase.CollectArticleUseCase
+import com.example.fragmject.core.domain.repository.MyRepository
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -42,7 +42,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class CollectStateImpl @Inject constructor(
-    private val collectArticle: CollectArticleUseCase,
+    private val myRepository: MyRepository,
     private val appScope: AppCoroutineScope,
 ) : CollectState {
 
@@ -102,7 +102,11 @@ class CollectStateImpl @Inject constructor(
             return null
         }
 
-        val result = collectArticle(id, intent.collect)
+        val result = if (intent.collect) {
+            myRepository.collectArticle(id)
+        } else {
+            myRepository.uncollectArticle(id)
+        }
         if (!result.success) {
             // 仅失败的 revision 仍是最新意图时才回滚；值相同的后续点按也必须保留并补发。
             val intentWasCurrent = synchronized(intentLock) {

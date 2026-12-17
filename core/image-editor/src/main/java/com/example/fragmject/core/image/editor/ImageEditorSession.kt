@@ -11,7 +11,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.example.fragmject.core.android.platform.media.getBitmapFromUri
 import com.example.fragmject.core.image.editor.components.ImageClipState
 import com.example.fragmject.core.image.editor.components.ImageEditorState
 import com.example.fragmject.core.image.editor.model.StickerAttrs
@@ -28,7 +30,7 @@ import kotlinx.coroutines.withContext
  * - 离开页面时要 `release()`（本类在 `DisposableEffect` 里自动做）；
  * - 进裁剪前要合成全尺寸位图、且必须离开主线程（[requestClip] 内部处理）；
  * - 保存要防重复、合成与编码要离开主线程（[ImageEditorSaveRunner] 内部处理）；
- * - 贴纸解码要走引擎的 IO 线程（[addStickerFromUri] 内部处理）。
+ * - 贴纸解码离开主线程（[addStickerFromUri] 内部处理）。
  *
  * 保留给调用方的只剩产品外壳：工具栏、文案、Toast、导航。
  *
@@ -37,8 +39,8 @@ import kotlinx.coroutines.withContext
  */
 @Stable
 class ImageEditorSession internal constructor(
-    context: Context,
-    private val engine: ImageEditorEngine,
+    private val context: Context,
+    saveBitmap: suspend (Bitmap) -> SaveResult?,
     private val scope: CoroutineScope,
 ) {
 
@@ -48,7 +50,7 @@ class ImageEditorSession internal constructor(
     /** 裁剪画布与旋转/重置使用的状态。 */
     val clipState = ImageClipState()
 
-    private val saver = ImageEditorSaveRunner(engine, scope)
+    private val saver = ImageEditorSaveRunner(scope, saveBitmap)
 
     /** 保存中（防重复点击、遮罩、顶栏置灰）。 */
     val isSaving: Boolean get() = saver.isSaving
@@ -110,12 +112,15 @@ class ImageEditorSession internal constructor(
     }
 
     /**
-     * 从图库选中的 Uri 添加贴纸：解码在引擎的 IO 线程完成后直接写入编辑态，
+     * 从图库选中的 Uri 添加贴纸：在 IO 线程解码完成后直接写入编辑态，
      * [onAdded] 只用于调用方重置工具栏选中态。
      */
     fun addStickerFromUri(uri: String, onAdded: () -> Unit) {
         stickerJob = scope.launch {
-            engine.loadBitmap(null, uri, STICKER_TARGET_WIDTH)?.let { bitmap ->
+            val bitmap = withContext(Dispatchers.IO) {
+                context.getBitmapFromUri(uri.toUri(), STICKER_TARGET_WIDTH)
+            }?.takeIf { it.width > 1 && it.height > 1 }
+            if (bitmap != null) {
                 editorState.setSticker(StickerAttrs(bitmap))
                 onAdded()
             }
@@ -141,7 +146,7 @@ class ImageEditorSession internal constructor(
 }
 
 /**
- * 创建编辑会话：内部通过 [ImageEditorSessionViewModel] 拿到引擎与跨重建作用域，
+ * 创建编辑会话：内部通过 [ImageEditorSessionViewModel] 拿到保存能力与跨重建作用域，
  * 并在离开组合时自动调用 [ImageEditorSession.release]。
  *
  * 这是 `core:image-editor` 对编辑页的唯一入口；`ImageEditorCanvas` / `ImageClipCanvas`
@@ -160,7 +165,7 @@ fun rememberImageEditorSession(): ImageEditorSession {
     val session = remember(viewModel, context) {
         ImageEditorSession(
             context = context,
-            engine = viewModel.engine,
+            saveBitmap = viewModel.saveBitmap,
             scope = viewModel.sessionScope,
         )
     }

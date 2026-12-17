@@ -1,5 +1,6 @@
 import com.example.fragmject.convention.FragmjectSecurityConfigExtension
 import com.example.fragmject.convention.FRAGMJECT_JAVA_VERSION
+import com.example.fragmject.convention.configureUnitTestCoverage
 import com.example.fragmject.convention.loadConfigProperties
 import com.example.fragmject.convention.loadKeystoreProperties
 import com.example.fragmject.convention.resolveSecurityCertDigest
@@ -152,6 +153,15 @@ android {
         unitTests.isReturnDefaultValues = true
     }
 }
+
+// 单测覆盖率：复用 build-logic 的统一口径（过滤规则与其它模块一致），
+// 供根任务 verifyUnitTestCoverage 校验检测链/策略层的 JVM 覆盖率。
+// StringFog 默认对 debug 也插桩，测试运行时加载的是 ASM 改写后的类，报告必须读同一份产物。
+configureUnitTestCoverage(
+    classDirectoriesOverride = layout.buildDirectory.dir(
+        "intermediates/classes/debug/transformDebugClassesWithAsm/dirs",
+    ),
+)
 
 dependencies {
     // 库只依赖 Android 框架；检测项通过 SecurityFacts 抽象，可在纯 JVM 上测试

@@ -1,3 +1,5 @@
+@file:Suppress("UnstableApiUsage")
+
 import com.example.fragmject.convention.FragmjectSecurityConfigExtension
 import com.example.fragmject.convention.loadConfigProperties
 import com.example.fragmject.convention.loadKeystoreProperties
@@ -203,6 +205,10 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.konsist)
+    // 架构测试读取 config/architecture-policy.json（单一数据源）
+    testImplementation(libs.kotlinx.serialization.json)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.kotlinx.coroutines.test)
 
     // AppNavGraph.stableEntryContentKey 使用 KClass.objectInstance（kotlin-reflect），
     // 不是未使用依赖：删除后编译warning、运行时 object NavKey 会缺反射实现

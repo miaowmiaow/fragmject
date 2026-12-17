@@ -3,7 +3,6 @@ package com.example.fragmject.feature.user.ui.setting
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.fragmject.core.ui.utils.updateSuccessFrom
 import com.example.fragmject.core.domain.repository.FontScaleRepository
 import com.example.fragmject.core.domain.repository.ThemeRepository
 import com.example.fragmject.core.domain.repository.UserRepository
@@ -75,17 +74,17 @@ class SettingViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             userRepo.observeCurrentUser().collect { user ->
-                _uiState.updateSuccessFrom({ SettingUiState.Success() }) { it.copy(user = user) }
+                _uiState.updateSuccess { it.copy(user = user) }
             }
         }
         viewModelScope.launch {
             themeRepo.observeDarkTheme().collect { dark ->
-                _uiState.updateSuccessFrom({ SettingUiState.Success() }) { it.copy(darkTheme = dark) }
+                _uiState.updateSuccess { it.copy(darkTheme = dark) }
             }
         }
         viewModelScope.launch {
             fontScaleRepo.observeBodyFontSp().collect { sp ->
-                _uiState.updateSuccessFrom({ SettingUiState.Success() }) { it.copy(bodyFontSp = sp) }
+                _uiState.updateSuccess { it.copy(bodyFontSp = sp) }
             }
         }
         viewModelScope.launch { systemStorage.refreshCacheSize() }
@@ -148,10 +147,17 @@ class SettingViewModel @Inject constructor(
     }
 
     private fun restoreSuccessState() {
-        _uiState.updateSuccessFrom({ SettingUiState.Success() }) { it }
+        _uiState.updateSuccess { it }
     }
 
     private companion object {
         const val TAG = "SettingViewModel"
     }
+}
+
+/** 仅服务本 ViewModel 的状态更新：Loading 时先回退到空 Success 再执行 block。 */
+private inline fun MutableStateFlow<SettingUiState>.updateSuccess(
+    block: (SettingUiState.Success) -> SettingUiState.Success,
+) {
+    update { block(it as? SettingUiState.Success ?: SettingUiState.Success()) }
 }

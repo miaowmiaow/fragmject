@@ -4,6 +4,12 @@ plugins {
     id("fragmject.android.hilt")
 }
 
+android {
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+}
+
 dependencies {
     // JSR-330 注解（@Inject/@Singleton）显式声明，禁止依赖传递
     implementation(libs.javax.inject)
@@ -21,4 +27,5 @@ dependencies {
     implementation(libs.androidx.activity.compose)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }

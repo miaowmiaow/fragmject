@@ -74,7 +74,7 @@ object MediaStoreUtils {
                     arrayOf(file.absolutePath),
                     arrayOf(mimeType),
                 ) { path, uri ->
-                    if (cont.isActive) cont.resume((path ?: "") to (uri?.toString() ?: ""))
+                    if (cont.isActive) cont.resume(path.orEmpty() to uri?.toString().orEmpty())
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "notifyAdded failed: ${LogSanitizer.path(file.absolutePath)}", e)
@@ -255,7 +255,7 @@ object MediaStoreUtils {
             arrayOf(target.absolutePath),
             arrayOf(mimeType),
         ) { path, uri ->
-            if (cont.isActive) cont.resume((path ?: "") to (uri?.toString() ?: ""))
+            if (cont.isActive) cont.resume(path.orEmpty() to uri?.toString().orEmpty())
         }
     }
 
@@ -283,7 +283,7 @@ object MediaStoreUtils {
             context.contentResolver
                 .insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                 ?.toString()
-                ?: ""
+                .orEmpty()
         } catch (e: Exception) {
             Log.e(TAG, "createImageUri failed", e)
             ""

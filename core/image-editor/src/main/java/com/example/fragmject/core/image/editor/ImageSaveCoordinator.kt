@@ -4,9 +4,6 @@ import android.graphics.Bitmap
 import com.example.fragmject.core.domain.repository.MediaRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
@@ -23,15 +20,12 @@ import javax.inject.Singleton
  * PNG 直接流式写入调用方提供的临时文件，不再经过 ByteArrayOutputStream：
  * 4K 级图片可少两份完整字节数组，显著降低保存峰值内存。
  *
- * 仅由同模块 [ImageEditorEngine] 注入使用；对外经 [ImageEditorSession] 暴露，业务方不应直接依赖本类。
+ * 仅由同模块 [ImageEditorSessionViewModel] 注入使用；对外经 [ImageEditorSession] 暴露，业务方不应直接依赖本类。
  */
 @Singleton
 internal class ImageSaveCoordinator @Inject constructor(
     private val mediaRepository: MediaRepository,
 ) {
-
-    private val _saveProgress = MutableStateFlow(0f)
-    val saveProgress: Flow<Float> = _saveProgress.asStateFlow()
 
     /**
      * 保存位图；成功返回 [SaveResult]，失败返回 null。
@@ -68,24 +62,18 @@ internal class ImageSaveCoordinator @Inject constructor(
         targetFile: File,
         encode: (File) -> Boolean,
     ): SaveResult? {
-        _saveProgress.value = 0f
-        return try {
-            if (width <= 1 || height <= 1) return null
-            targetFile.parentFile?.mkdirs()
-            if (!encode(targetFile)) {
-                targetFile.delete()
-                return null
-            }
-            _saveProgress.value = 0.6f
-            val result = mediaRepository.saveImageFileToAlbum(targetFile.absolutePath)
-            if (result.success && result.uri.isNotBlank()) {
-                SaveResult(result.path, result.uri)
-            } else {
-                targetFile.delete()
-                null
-            }
-        } finally {
-            _saveProgress.value = 1f
+        if (width <= 1 || height <= 1) return null
+        targetFile.parentFile?.mkdirs()
+        if (!encode(targetFile)) {
+            targetFile.delete()
+            return null
+        }
+        val result = mediaRepository.saveImageFileToAlbum(targetFile.absolutePath)
+        return if (result.success && result.uri.isNotBlank()) {
+            SaveResult(result.path, result.uri)
+        } else {
+            targetFile.delete()
+            null
         }
     }
 }

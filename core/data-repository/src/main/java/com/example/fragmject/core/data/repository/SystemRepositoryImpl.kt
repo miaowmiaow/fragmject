@@ -1,12 +1,11 @@
 package com.example.fragmject.core.data.repository
 
-import androidx.paging.Pager
 import androidx.paging.PagingData
 import com.example.fragmject.core.data.contract.local.SystemTreeLocalDataSource
 import com.example.fragmject.core.data.contract.remote.ArticleRemoteDataSource
 import com.example.fragmject.core.data.contract.remote.CommonRemoteDataSource
-import com.example.fragmject.core.data.repository.paging.DEFAULT_PAGING_CONFIG
-import com.example.fragmject.core.data.repository.paging.SystemPagingSource
+import com.example.fragmject.core.data.repository.paging.pagingFlow
+import com.example.fragmject.core.data.repository.paging.systemPagingSource
 import com.example.fragmject.core.data.repository.util.fetchAsDomainResult
 import com.example.fragmject.core.domain.repository.SystemRepository
 import com.example.fragmject.core.domain.result.DomainResult
@@ -40,8 +39,6 @@ class SystemRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun getSystemPagingData(cid: String): Flow<PagingData<Article>> = Pager(
-        config = DEFAULT_PAGING_CONFIG,
-        pagingSourceFactory = { SystemPagingSource(cid, remote) },
-    ).flow
+    override fun getSystemPagingData(cid: String): Flow<PagingData<Article>> =
+        pagingFlow { systemPagingSource(cid, remote) }
 }

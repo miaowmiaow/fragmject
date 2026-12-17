@@ -18,7 +18,7 @@ dependencies {
     // 会话 ViewModel：提供跨 Activity 重建的保存作用域（viewModelScope）
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
-    // hiltViewModel()：rememberPictureEditorSession 内部注入引擎与作用域
+    // hiltViewModel()：rememberImageEditorSession 内部注入保存能力与作用域
     implementation(libs.hilt.lifecycle.viewmodel.compose)
 
     testImplementation(libs.junit)

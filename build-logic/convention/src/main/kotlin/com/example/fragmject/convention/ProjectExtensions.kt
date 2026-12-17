@@ -4,6 +4,8 @@ import com.android.build.api.dsl.Lint
 import org.gradle.api.Project
 import org.gradle.api.artifacts.VersionCatalog
 import org.gradle.api.artifacts.VersionCatalogsExtension
+import org.gradle.api.file.Directory
+import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
@@ -89,7 +91,14 @@ fun Project.loadKeystoreProperties(): Properties = Properties().apply {
 /** 全工程统一的 Java 编译目标（shell / security / benchmark 共用，不再各自硬编码）。 */
 val FRAGMJECT_JAVA_VERSION: org.gradle.api.JavaVersion = org.gradle.api.JavaVersion.VERSION_21
 
-internal fun Project.configureUnitTestCoverage() {
+/**
+ * @param classDirectoriesOverride 覆盖默认 class 产物目录。`:security` 的 StringFog 插桩属于
+ *   默认开启的构建期字节码改写，测试运行时加载的是改写后的类，而默认产物目录是改写前的类，
+ *   JaCoCo 会因 class id 对不上而全部计为 0%，此时需指向改写后的目录。
+ */
+fun Project.configureUnitTestCoverage(
+    classDirectoriesOverride: Provider<Directory>? = null,
+) {
     pluginManager.apply("jacoco")
 
     tasks.withType(Test::class.java).configureEach {
@@ -100,6 +109,18 @@ internal fun Project.configureUnitTestCoverage() {
             isIncludeNoLocationClasses = true
             excludes = listOf("jdk.internal.*")
         }
+    }
+
+    val classRoots: List<Provider<Directory>> = if (classDirectoriesOverride != null) {
+        listOf(classDirectoriesOverride)
+    } else {
+        listOf(
+            // AGP 9 起 Kotlin 编译产物在 built_in_kotlinc 下（不再是 tmp/kotlin-classes）；
+            // 旧路径一并保留，兼容后续切换与混合产物。
+            layout.buildDirectory.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes"),
+            layout.buildDirectory.dir("tmp/kotlin-classes/debug"),
+            layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes"),
+        )
     }
 
     tasks.register<JacocoReport>("unitTestCoverageReport") {
@@ -113,19 +134,20 @@ internal fun Project.configureUnitTestCoverage() {
         }
 
         classDirectories.setFrom(
-            files(
-                // AGP 9 起 Kotlin 编译产物在 built_in_kotlinc 下（不再是 tmp/kotlin-classes）；
-                // 旧路径一并保留，兼容后续切换与混合产物。
-                layout.buildDirectory.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes"),
-                layout.buildDirectory.dir("tmp/kotlin-classes/debug"),
-                layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes"),
-            ).asFileTree.matching {
+            files(classRoots).asFileTree.matching {
                 // 覆盖率口径 = 可在 JVM 单测执行的逻辑层。
                 // Compose 组件需要 Robolectric/设备才能执行，纳入分母只会让数字永久失真，
                 // 因此按后缀排除 UI 文件；Hilt/注解处理器生成的类同样不计入。
                 exclude(
                     "**/*Screen*.class",
-                    "**/*Content*.class",
+                    // 不能写成 *Content*.class：那会把 NavContentRegistry / ParsedContentType
+                    // 这类名字含 Content 的逻辑类一起排除（纯 UI 的 Content 文件按后缀/前缀匹配）。
+                    "**/*Content.class",
+                    "**/*Content$*.class",
+                    "**/*ContentKt.class",
+                    "**/*ContentKt$*.class",
+                    "**/Content*.class",
+                    "**/ComposableSingletons\$Content*.class",
                     "**/*Sheet*.class",
                     "**/*Card*.class",
                     "**/*Bar*.class",
@@ -159,6 +181,10 @@ internal fun Project.configureUnitTestCoverage() {
                     "**/*_Factory*.class",
                     "**/*_Impl*.class",
                     "**/*HiltModules*.class",
+                    // Hilt 生成的入口类（Hilt_MainActivity / HiltWrapper_*）同样属于注解处理器产物，
+                    // 不计入可测逻辑分母
+                    "**/Hilt_*.class",
+                    "**/HiltWrapper_*.class",
                     "**/_com_*.class",
                 )
             },

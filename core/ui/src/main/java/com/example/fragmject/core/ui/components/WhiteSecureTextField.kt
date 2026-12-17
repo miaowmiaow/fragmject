@@ -5,12 +5,9 @@ import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecureTextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 
 /**
@@ -58,17 +55,6 @@ fun WhiteSecureTextField(
         onKeyboardAction = onKeyboardAction ?: KeyboardActionHandler { performDefaultAction ->
             performDefaultAction()
         },
-        colors = TextFieldDefaults.colors(
-            focusedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            unfocusedTextColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            cursorColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            errorCursorColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            focusedIndicatorColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            unfocusedIndicatorColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            focusedPlaceholderColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            unfocusedPlaceholderColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
+        colors = whiteTextFieldColors(),
     )
 }

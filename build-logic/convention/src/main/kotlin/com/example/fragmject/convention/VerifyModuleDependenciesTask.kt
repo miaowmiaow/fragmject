@@ -5,8 +5,10 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.FileVisitDetails
+import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -27,6 +29,10 @@ import org.gradle.api.tasks.TaskAction
  * - [sourceFiles]：全部模块 `src/main` 下的 Kotlin 源码，按相对路径参与指纹（可重定位）。
  */
 abstract class VerifyModuleDependenciesTask : DefaultTask() {
+
+    /** 单一数据源：模块依赖矩阵与白名单（config/architecture-policy.json）。 */
+    @get:InputFile
+    abstract val architecturePolicyFile: RegularFileProperty
 
     /** 模块路径 -> 直接依赖的模块路径。 */
     @get:Input
@@ -56,9 +62,10 @@ abstract class VerifyModuleDependenciesTask : DefaultTask() {
         if (edges.isEmpty()) {
             throw GradleException("依赖图采集为空：配置阶段未收集到任何模块依赖边")
         }
+        val policy = ArchitecturePolicyLoader.load(architecturePolicyFile.get().asFile)
 
         val violations = mutableListOf<String>()
-        violations.addAll(collectGraphViolations(edges))
+        violations.addAll(collectGraphViolations(edges, policy))
         violations.addAll(collectImplicitExternalDeps())
         if (violations.isNotEmpty()) {
             throw GradleException(
@@ -68,7 +75,10 @@ abstract class VerifyModuleDependenciesTask : DefaultTask() {
     }
 
     /** 依赖图（声明的边）层面的违规：环、app 聚合、单条边方向。 */
-    private fun collectGraphViolations(edges: Map<String, Set<String>>): List<String> {
+    private fun collectGraphViolations(
+        edges: Map<String, Set<String>>,
+        policy: ArchitecturePolicy,
+    ): List<String> {
         val violations = mutableListOf<String>()
 
         // 环检测：模块依赖图必须是无环 DAG，任何依赖环都属架构违规
@@ -88,7 +98,7 @@ abstract class VerifyModuleDependenciesTask : DefaultTask() {
 
         for ((from, toSet) in edges) {
             for (to in toSet) {
-                checkRule(from, to)?.let { violations.add(it) }
+                checkRule(from, to, policy)?.let { violations.add(it) }
             }
         }
         return violations

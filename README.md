@@ -68,7 +68,7 @@
 
 ## 截图展示
 | ![1.jpg](https://raw.githubusercontent.com/miaowmiaow/fragmject/master/screenshot/1.png) | ![2.jpg](https://raw.githubusercontent.com/miaowmiaow/fragmject/master/screenshot/2.png) | ![3.jpg](https://raw.githubusercontent.com/miaowmiaow/fragmject/master/screenshot/3.png) |
-| ------------------------------------------------------------ |------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+|------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
 
 ## 项目目录结构
 ```
@@ -139,11 +139,11 @@
 项目基于 `material3-window-size-class` 实现了完整的大屏/折叠屏自适应布局。
 
 ### 布局策略
-| 窗口尺寸 | 宽度 | 导航组件 | 详情展示 |
-|---------|------|---------|---------|
-| **Compact** | < 600dp | `NavigationBar`（底部导航栏） | 全屏推入 |
-| **Medium** | 600–840dp | `NavigationDrawerItem` + `Surface`（左侧导航） | 全屏推入 |
-| **Expanded** | ≥ 840dp | `PermanentNavigationDrawer`（常驻侧栏） | 右侧面板同屏 |
+| 窗口尺寸     | 宽度      | 导航组件                                       | 详情展示     |
+|--------------|-----------|------------------------------------------------|--------------|
+| **Compact**  | < 600dp   | `NavigationBar`（底部导航栏）                  | 全屏推入     |
+| **Medium**   | 600–840dp | `NavigationDrawerItem` + `Surface`（左侧导航） | 全屏推入     |
+| **Expanded** | ≥ 840dp   | `PermanentNavigationDrawer`（常驻侧栏）        | 右侧面板同屏 |
 
 ### 列表-详情同屏（List-Detail）
 Expanded 模式下（平板横屏/桌面），点击文章、用户主页、系统设置等页面不再全屏跳转，而是在右侧面板渲染：
@@ -317,7 +317,7 @@ plugins {
 
 ### 模块结构
 - **`core:image-editor`**：图片编辑引擎，不依赖业务。
-  - `ImageEditorEngine`（internal）：模块内部的加载/保存实现，不对外暴露；业务经 `ImageEditorSession` 使用。
+  - 保存由 `ImageSaveCoordinator` + `ImageEditorSaveRunner` 承担；业务经 `ImageEditorSession` 使用。
   - `ImageEditorSession` / `rememberImageEditorSession()`：编辑页唯一入口，内部管理编辑器/裁剪状态、保存、裁剪合成、贴纸解码与页面离开时的释放。
   - `components`：Compose 画布。`ImageEditorCanvas`（涂鸦 / 马赛克 / 贴纸）与 `ImageClipCanvas`（裁剪），状态由会话提供。
 - **`feature/picture`**：页面与路由，`api` 只含路由（NavKey），`impl` 含页面实现。
@@ -327,18 +327,19 @@ plugins {
 
 ```
 core/image-editor/src/main/java/com/example/fragmject/core/image/editor
-├── ImageEditorEngine.kt      引擎接口与默认实现（加载 / 保存）
+├── ImageSaveCoordinator.kt   保存规则（校验 / 编码 / 落盘）
+├── ImageEditorSaveRunner.kt  保存编排（串行化 / 状态 / 异常收敛）
 ├── components                Compose 画布（编辑 / 裁剪）与各图层
 └── model                     贴纸、涂鸦路径等数据模型
 ```
 
 ### 编辑工具
-| 工具 | 模式 | 说明 |
-|---|---|---|
-| 涂鸦 | `ImageEditorMode.GRAFFITI` | 可设置画笔颜色，支持撤销 |
-| 马赛克 | `ImageEditorMode.MOSAIC` | 支持撤销 |
-| 贴纸 | `ImageEditorMode.STICKER` | 添加、拖动，拖到回收站删除 |
-| 裁剪 | `ImageClipCanvas` | 旋转、重置，保存裁剪框内的图片 |
+| 工具   | 模式                       | 说明                           |
+|--------|----------------------------|--------------------------------|
+| 涂鸦   | `ImageEditorMode.GRAFFITI` | 可设置画笔颜色，支持撤销       |
+| 马赛克 | `ImageEditorMode.MOSAIC`   | 支持撤销                       |
+| 贴纸   | `ImageEditorMode.STICKER`  | 添加、拖动，拖到回收站删除     |
+| 裁剪   | `ImageClipCanvas`          | 旋转、重置，保存裁剪框内的图片 |
 
 ### 快速使用（Compose）
 ```kotlin
@@ -379,7 +380,7 @@ if (session.clipSource != null) {
     ImageClipCanvas(state = session.clipState, modifier = Modifier.fillMaxSize())
     session.clipState.rotate()   // suspend，需在协程中调用
     session.clipState.reset()
-    session.saveClip(onSuccess = { ... }, onError = { ... })
+    session.saveClip(onSuccess = { /* 成功回调 */ }, onError = { /* 失败回调 */ })
     session.dismissClip()        // 关闭裁剪页并释放位图
 }
 ```

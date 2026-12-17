@@ -3,6 +3,8 @@
 # 策略与 lint 一致：不做"每模块一份基线"，优先用低噪音规则集 + 少量有意关闭，
 # 让 `./gradlew detekt` 在存量代码上可执行、新增问题可暴露。
 # 默认规则集通过 buildUponDefaultConfig = true 继承，这里只覆盖差异项。
+# 根 detekt 任务已注入各模块编译产物 classpath，需要类型解析的规则（coroutines /
+# potential-bugs / style 中的类型感知规则）会真正参与分析，不再被静默跳过。
 build:
   maxIssues: 0
 
@@ -35,7 +37,30 @@ exceptions:
   TooGenericExceptionCaught:
     active: false
 
+coroutines:
+  # 类型解析开启后暴露的存量设计取舍：各模块统一直接使用 Dispatchers.IO/Default
+  # （由平台层或 Repository 持有），全面改为注入 Dispatcher 属于跨模块重构，先保留现状。
+  InjectDispatcher:
+    active: false
+
+potential-bugs:
+  # 误报：Kotlin 2.5（K2）编译产物下，detekt 1.23.8 把 `?: return` 之后的语句判为不可达
+  # （如 OtpAuthUri / SessionHosts），升级 detekt 后再恢复。
+  UnreachableCode:
+    active: false
+  # 误报：互不继承的 catch 分支（Exception + LinkageError、IOException + IllegalStateException）
+  # 被错误标记为不可达，升级 detekt 后再恢复。
+  UnreachableCatchBlock:
+    active: false
+  # 误报：Flow 操作符（如 map）表达式体 lambda 的返回值被当成被忽略的返回值。
+  IgnoredReturnValue:
+    active: false
+
 style:
+  # Hilt @Module 以 abstract class + @Binds 为惯用写法（无 concrete member 但由 Dagger 注解），
+  # 改成 interface 会改变装配形态，故关闭该规则。
+  UnnecessaryAbstractClass:
+    active: false
   # detekt 1.23.8 的 UnusedParameter 在解构声明（val (a, b) = ...）上会抛
   # IllegalStateException: not identifier: <no name provided>（CI 的 JDK 21 必现，
   # 本地 JDK 25 不触发），且该规则无法按文件/语法关闭。Kotlin 编译器本身会对未使用

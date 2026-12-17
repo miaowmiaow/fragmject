@@ -17,10 +17,14 @@ plugins {
     alias(libs.plugins.room3) apply false
     alias(libs.plugins.fragmject.android.stability.check)
     alias(libs.plugins.fragmject.android.dependency.guard)
+    // 覆盖率门槛：任务注册与模块自动接线在 build-logic 中完成，
+    // 门槛 / 实测基准 / 汇总规则统一读取 config/coverage-gates.json。
+    alias(libs.plugins.fragmject.android.coverage.gate)
 }
 
 // detekt 在根项目统一扫描所有模块的 main 源码（build-logic 是独立构建，不在此范围）。
-// 只做纯语法分析、不接类型解析：够用来抓长方法/复杂度过高/坏味道，且不需要各模块先编译。
+// 通过 classpath 接入各模块编译产物后启用类型解析：默认配置中的类型感知规则
+// （coroutines 规则集、UnnecessarySafeCall / UselessCallOnNotNull 等）不再被静默跳过。
 detekt {
     buildUponDefaultConfig = true
     parallel = true
@@ -37,183 +41,54 @@ detekt {
     )
 }
 
-// 报告里统一使用相对路径：否则本地（/Users/...）与 CI（/home/runner/...）
-// 的绝对路径不同，定位告警时要额外换算。
-tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
-    basePath = rootDir.absolutePath
+// 报告里统一使用相对路径：否则本地（/Users/...）与 CI（/home/runner/...）的
+// 绝对路径不同，定位告警时要额外换算。
+//
+// 类型解析：根 detekt 任务扫描全部模块源码，classpath 需汇总各 Android 模块的
+// debugCompileClasspath 以及本模块 Kotlin/Java 编译输出（类型解析需要解析跨文件类型）。
+// 在 projectsEvaluated 阶段收集，避免根项目脚本早于子项目评估拿不到 configurations。
+gradle.projectsEvaluated {
+    val compileTasks = rootProject.subprojects.mapNotNull { sub ->
+        sub.tasks.findByName("compileDebugKotlin")
+    }
+    // 复用 Android 编译 classpath 的变体视图（显式指定 android-classes-jar，避免同项目下
+    // jar / r-class-jar / lint 等变体歧义），再并入各模块 Kotlin/Java 编译输出。
+    val dependencyClasspath = rootProject.subprojects.mapNotNull { sub ->
+        val configuration = sub.configurations.findByName("debugCompileClasspath") ?: return@mapNotNull null
+        configuration.incoming.artifactView {
+            attributes {
+                attribute(
+                    org.gradle.api.attributes.Attribute.of("artifactType", String::class.java),
+                    "android-classes-jar",
+                )
+            }
+        }.files
+    }
+    val compileOutputs = compileTasks.map { it.outputs.files }
+    val typeResolutionClasspath = rootProject.provider {
+        dependencyClasspath.flatMap { it.files } + compileOutputs.flatMap { it.files }
+    }
+    rootProject.tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+        basePath = rootDir.absolutePath
+        jvmTarget = "21"
+        classpath.setFrom(typeResolutionClasspath)
+        dependsOn(compileTasks)
+    }
 }
 
-// 将架构守卫任务挂载到 check，确保本地/CI 全量构建时强制校验依赖方向与稳定性配置。
+// 将架构守卫任务挂载到 check，确保本地/CI 全量构建时强制校验依赖方向、文档新鲜度与稳定性配置。
 // 两个守卫都与 Configuration Cache 兼容：verifyModuleDependencies 的依赖图与源码范围
 // 在配置阶段采集为任务输入，执行期不访问 Project（见 FragmjectAndroidDependencyGuardPlugin）。
 tasks.matching { it.name == "check" }.configureEach {
-    dependsOn("verifyModuleDependencies", "verifyComposeStabilityConfig")
-}
-
-// ====== 单元测试覆盖率门槛（T-04）======
-// 口径与 build-logic 中 unitTestCoverageReport 的 classDirectories 过滤一致：
-// 只统计可在 JVM 单测执行的逻辑层，已排除 Compose UI 与 Hilt/注解处理器生成类。
-// 任务自带各模块报告依赖：直接执行 `./gradlew verifyUnitTestCoverage` 即可。
-//
-// 定标规则（2026-12-01 重校）：门槛 = 实测值 - 约 2pt 缓冲，**涨上去就抬**。
-// 本次实测：feature 汇总 71.9、data-repository 76.9、domain 83.7、network 31.0、
-// database 1.4、webview 13.4。data-repository 与 feature 汇总原先分别停在 65 / 50，
-// 与实测脱节 12pt / 22pt，已抬到 74 / 70；feature 还从「仅汇总」改为「每模块下限 + 汇总」，
-// 单个模块接近 0 不再能被其他模块拉高。
-// 每次重校把实测值记在门槛旁，避免下一次评审再问"为什么是这个数"。
-//
-// 不挂到 check：覆盖率报告需要跑全模块单测 + JaCoCo，挂上去会让本地每次 build 都付出
-// 这份成本。本任务自带报告依赖，`./gradlew verifyUnitTestCoverage` 一条命令即可完成；
-// CI 显式执行它，门禁不会漏。
-tasks.register("verifyUnitTestCoverage") {
-    group = "verification"
-    description = "校验单元测试行覆盖率门槛（逻辑层口径）；任务自带各模块报告依赖"
-
-    // 自带报告依赖：本地/CI 只跑这一条命令即可完成「生成 + 校验」，
-    // 不再依赖调用方先执行 unitTestCoverageReport。
     dependsOn(
-        ":core:data-repository:unitTestCoverageReport",
-        ":core:domain:unitTestCoverageReport",
-        ":core:network:unitTestCoverageReport",
-        ":core:database:unitTestCoverageReport",
-        ":core:webview:unitTestCoverageReport",
-        ":core:image-editor:unitTestCoverageReport",
-        ":core:qrscanner:unitTestCoverageReport",
-        ":feature:article:impl:unitTestCoverageReport",
-        ":feature:auth:impl:unitTestCoverageReport",
-        ":feature:authenticator:impl:unitTestCoverageReport",
-        ":feature:collection:impl:unitTestCoverageReport",
-        ":feature:demo:impl:unitTestCoverageReport",
-        ":feature:home:impl:unitTestCoverageReport",
-        ":feature:picture:impl:unitTestCoverageReport",
-        ":feature:search:impl:unitTestCoverageReport",
-        ":feature:user:impl:unitTestCoverageReport",
+        "verifyModuleDependencies",
+        "verifyComposeStabilityConfig",
+        "checkArchitectureDocs",
     )
-
-    // 在配置期取值并让 doLast 闭包捕获局部变量：脚本对象在任务执行时已不可用。
-    val coverageRoot = rootDir
-
-    doLast {
-        fun lineRatio(moduleDir: File): Pair<Int, Int>? {
-            val xml = File(
-                moduleDir,
-                "build/reports/jacoco/unitTestCoverageReport/unitTestCoverageReport.xml",
-            )
-            if (!xml.isFile) return null
-            val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply {
-                isNamespaceAware = false
-                // JaCoCo 的 DOCTYPE 指向 report.dtd；不联网、不校验，直接忽略外部实体
-                setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
-            }
-            val root = factory.newDocumentBuilder()
-                .parse(xml)
-                .documentElement
-            var node: org.w3c.dom.Node? = root.firstChild
-            while (node != null) {
-                if (node is org.w3c.dom.Element &&
-                    node.tagName == "counter" &&
-                    node.getAttribute("type") == "LINE"
-                ) {
-                    return node.getAttribute("covered").toInt() to node.getAttribute("missed").toInt()
-                }
-                node = node.nextSibling
-            }
-            return null
-        }
-
-        fun check(label: String, covered: Int, missed: Int, gate: Double) {
-            val total = covered + missed
-            val pct = if (total == 0) 100.0 else covered * 100.0 / total
-            logger.lifecycle("%-26s %5.1f%% (%d/%d)，门槛 %.0f%%".format(label, pct, covered, total, gate))
-            if (pct < gate) {
-                throw GradleException("覆盖率未达门槛：$label ${"%.1f".format(pct)}% < $gate%")
-            }
-        }
-
-        // 静默跳过的修复：feature 实现模块必须全部有报告。缺失即失败并列出路径，
-        // 避免因聚合遗漏而只统计到部分模块，表现为一个不可信的百分比。
-        val featureImpls = File(coverageRoot, "feature").listFiles()
-            ?.filter { it.isDirectory }
-            ?.map { File(it, "impl") }
-            ?.filter { File(it, "build.gradle.kts").isFile }
-            ?.sortedBy { it.path }
-            .orEmpty()
-        if (featureImpls.isEmpty()) {
-            throw GradleException("未找到任何 feature/*/impl 模块，覆盖率门槛无法校验")
-        }
-        val missingFeatureReports = featureImpls.filter { lineRatio(it) == null }
-        if (missingFeatureReports.isNotEmpty()) {
-            throw GradleException(
-                "以下 feature 实现模块缺少覆盖率报告（请先执行 ./gradlew unitTestCoverageReport）：\n" +
-                    missingFeatureReports.joinToString("\n") { "  - ${it.relativeTo(coverageRoot).path}" },
-            )
-        }
-        // 每模块下限 = 2026-12-01 实测 - 约 2pt。新增 feature 必须在此登记，
-        // 否则下面的一致性检查会失败，避免新模块悄悄绕过门槛。
-        val featureGates = linkedMapOf(
-            "article" to 50.0,
-            "auth" to 98.0,
-            "authenticator" to 70.0,
-            "collection" to 98.0,
-            "demo" to 78.0,
-            "home" to 82.0,
-            "picture" to 42.0,
-            "search" to 94.0,
-            "user" to 90.0,
-        )
-        val unregistered = featureImpls
-            .map { it.parentFile.name }
-            .filter { it !in featureGates }
-        if (unregistered.isNotEmpty()) {
-            throw GradleException(
-                "以下 feature 未登记覆盖率门槛（请在 featureGates 中补）：\n" +
-                    unregistered.joinToString("\n") { "  - $it" },
-            )
-        }
-        featureGates.forEach { (name, gate) ->
-            val ratio = lineRatio(File(coverageRoot, "feature/$name/impl"))
-                ?: throw GradleException("缺少 feature:$name:impl 覆盖率报告")
-            check("feature:$name:impl", ratio.first, ratio.second, gate)
-        }
-
-        val featureCovered = featureImpls.sumOf { lineRatio(it)!!.first }
-        val featureMissed = featureImpls.sumOf { lineRatio(it)!!.second }
-        check("feature 逻辑层（汇总）", featureCovered, featureMissed, gate = 70.0)
-
-        lineRatio(File(coverageRoot, "core/data-repository"))
-            ?.let { check("core:data-repository", it.first, it.second, gate = 74.0) }
-            ?: throw GradleException("缺少 core:data-repository 覆盖率报告")
-
-        lineRatio(File(coverageRoot, "core/domain"))
-            ?.let { check("core:domain", it.first, it.second, gate = 82.0) }
-            ?: throw GradleException("缺少 core:domain 覆盖率报告")
-
-        // core:network 是协议与 HTTP 适配层，Retrofit 接口与拦截器的大部分分支需要真实服务端；
-        // 2026-12-01 实测 31.0%，门槛锁 29% 防倒退，补 fake 驱动测试后再抬。
-        lineRatio(File(coverageRoot, "core/network"))
-            ?.let { check("core:network", it.first, it.second, gate = 29.0) }
-            ?: throw GradleException("缺少 core:network 覆盖率报告")
-
-        // core:database / core:webview 的主体依赖 Room / WebView，JVM 覆盖率天然低
-        // （2026-12-01 实测 1.4% / 13.4%）。先按现状锁值，禁止继续倒退；
-        // 补 JVM 可测部分（加密、KV、缓存策略等）后再抬。
-        lineRatio(File(coverageRoot, "core/database"))
-            ?.let { check("core:database", it.first, it.second, gate = 1.0) }
-            ?: throw GradleException("缺少 core:database 覆盖率报告")
-
-        lineRatio(File(coverageRoot, "core/webview"))
-            ?.let { check("core:webview", it.first, it.second, gate = 11.0) }
-            ?: throw GradleException("缺少 core:webview 覆盖率报告")
-
-        // 引擎会话化后新增的门槛：只统计 JVM 可测部分（保存管线、权限/会话状态、内容解析）。
-        // 2026-12-09 实测 image-editor 25.7%、qrscanner 16.0%；门槛锁「实测 - 2pt」防倒退，
-        // 补 Compose 会话测试后再抬。
-        lineRatio(File(coverageRoot, "core/image-editor"))
-            ?.let { check("core:image-editor", it.first, it.second, gate = 24.0) }
-            ?: throw GradleException("缺少 core:image-editor 覆盖率报告")
-
-        lineRatio(File(coverageRoot, "core/qrscanner"))
-            ?.let { check("core:qrscanner", it.first, it.second, gate = 15.0) }
-            ?: throw GradleException("缺少 core:qrscanner 覆盖率报告")
-    }
 }
+
+// 覆盖率门槛任务 `verifyUnitTestCoverage` 由 `fragmject.android.coverage-gate` 插件注册：
+// 模块清单由 Gradle 模型自动收集（不再手工维护 dependsOn 列表），门槛读取
+// config/coverage-gates.json。任务自带各模块报告依赖，直接执行
+// `./gradlew verifyUnitTestCoverage` 即可完成「生成 + 校验」；不挂到 check
+// （全模块单测 + JaCoCo 成本高，CI 显式执行它，门禁不会漏）。

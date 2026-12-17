@@ -338,18 +338,17 @@ internal fun authErrorMessage(
     BiometricPrompt.ERROR_LOCKOUT,
     BiometricPrompt.ERROR_LOCKOUT_PERMANENT -> lockoutText
 
-    BiometricPrompt.ERROR_HW_NOT_PRESENT,
-    BiometricPrompt.ERROR_NO_BIOMETRICS,
-    BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL -> unavailableText
+    in UNAVAILABLE_ERROR_CODES -> unavailableText
 
     else -> errString.toString()
 }
 
 /** 设备已没有任何可用认证方式：需要切到「关闭锁」出口，而不是让用户无限重试。 */
-internal fun isAuthenticatorUnavailable(errorCode: Int): Boolean = when (errorCode) {
+internal fun isAuthenticatorUnavailable(errorCode: Int): Boolean =
+    errorCode in UNAVAILABLE_ERROR_CODES
+
+private val UNAVAILABLE_ERROR_CODES = setOf(
     BiometricPrompt.ERROR_HW_NOT_PRESENT,
     BiometricPrompt.ERROR_NO_BIOMETRICS,
-    BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL -> true
-
-    else -> false
-}
+    BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL,
+)

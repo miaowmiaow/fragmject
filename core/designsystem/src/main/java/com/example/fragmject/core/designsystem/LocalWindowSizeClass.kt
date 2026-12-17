@@ -23,8 +23,6 @@ val LocalWindowSizeClass = compositionLocalOf<WindowSizeClass> {
 /**
  * 便捷扩展属性，可直接用于 when/if 判断。
  */
-val WindowSizeClass.isCompact get() = widthSizeClass == WindowWidthSizeClass.Compact
-val WindowSizeClass.isMedium get() = widthSizeClass == WindowWidthSizeClass.Medium
 val WindowSizeClass.isExpanded get() = widthSizeClass == WindowWidthSizeClass.Expanded
 
 /**

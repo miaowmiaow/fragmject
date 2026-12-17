@@ -141,9 +141,9 @@ fun Sun(
             .width(starDiameter)
             .height(starDiameter),
     ) {
-        drawSunTopShadow(progressX.toPx(), starRadius.toPx(), offset)
+        drawOrbTopShadow(sunTopShadowColor, progressX.toPx(), starRadius.toPx(), offset)
         drawSunBody(progress, animationOffsetSun, progressX.toPx(), starRadius.toPx(), offset)
-        drawSunBottomShadow(progressX.toPx(), starRadius.toPx(), offset)
+        drawOrbBottomShadow(sunBottomShadowColor, progressX.toPx(), starRadius.toPx(), offset)
     }
 }
 
@@ -173,11 +173,17 @@ private fun DrawScope.orbCenter(
     )
 }
 
-private fun DrawScope.drawSunTopShadow(progressXPx: Float, starRadiusPx: Float, offset: Float) {
+/** 日月圆盘上侧阴影：整圆着色后以 Clear 挖出偏移圆盘。 */
+private fun DrawScope.drawOrbTopShadow(
+    color: Color,
+    progressXPx: Float,
+    starRadiusPx: Float,
+    offset: Float,
+) {
     with(drawContext.canvas.nativeCanvas) {
         val checkPoint = saveLayer(null, null)
         drawCircle(
-            color = sunTopShadowColor,
+            color = color,
             radius = starRadiusPx + starRadiusPx * 0.1f,
             center = Offset(size.width / 2f + progressXPx, size.height / 2f),
         )
@@ -190,6 +196,7 @@ private fun DrawScope.drawSunTopShadow(progressXPx: Float, starRadiusPx: Float, 
         restoreToCount(checkPoint)
     }
 }
+
 
 private fun DrawScope.drawSunBody(
     progress: Float,
@@ -206,23 +213,6 @@ private fun DrawScope.drawSunBody(
     )
 }
 
-private fun DrawScope.drawSunBottomShadow(progressXPx: Float, starRadiusPx: Float, offset: Float) {
-    with(drawContext.canvas.nativeCanvas) {
-        val checkPoint = saveLayer(null, null)
-        drawCircle(
-            color = sunBottomShadowColor,
-            radius = starRadiusPx + starRadiusPx * 0.1f,
-            center = Offset(size.width / 2f + progressXPx, size.height / 2f),
-        )
-        drawCircle(
-            color = Color.Transparent,
-            radius = starRadiusPx,
-            center = orbCenter(starRadiusPx, offset, progressXPx, -1f, -1f),
-            blendMode = BlendMode.SrcIn,
-        )
-        restoreToCount(checkPoint)
-    }
-}
 
 /**
  * Moon
@@ -283,10 +273,10 @@ fun Moon(
             .width(starDiameter)
             .height(starDiameter)
     ) {
-        drawMoonTopShadow(progressX.toPx(), starRadius.toPx(), offset)
+        drawOrbTopShadow(moonTopShadowColor, progressX.toPx(), starRadius.toPx(), offset)
         drawMoonBody(progressX.toPx(), starRadius.toPx(), offset)
         drawMoonCraters(offsetMoonDown, starRadius.toPx(), progressX.toPx(), offset)
-        drawMoonBottomShadow(progressX.toPx(), starRadius.toPx(), offset)
+        drawOrbBottomShadow(moonBottomShadowColor, progressX.toPx(), starRadius.toPx(), offset)
     }
 }
 
@@ -300,23 +290,6 @@ private fun moonProgressX(progress: Float, reversal: Boolean, starRadius: Dp): D
     }
 }
 
-private fun DrawScope.drawMoonTopShadow(progressXPx: Float, starRadiusPx: Float, offset: Float) {
-    with(drawContext.canvas.nativeCanvas) {
-        val checkPoint = saveLayer(null, null)
-        drawCircle(
-            color = moonTopShadowColor,
-            radius = starRadiusPx + starRadiusPx * 0.1f,
-            center = Offset(size.width / 2f + progressXPx, size.height / 2f),
-        )
-        drawCircle(
-            color = Color.Transparent,
-            radius = starRadiusPx * 1.05f,
-            center = orbCenter(starRadiusPx, offset, progressXPx, 1f, 1f),
-            blendMode = BlendMode.Clear,
-        )
-        restoreToCount(checkPoint)
-    }
-}
 
 private fun DrawScope.drawMoonBody(progressXPx: Float, starRadiusPx: Float, offset: Float) {
     drawCircle(
@@ -368,11 +341,17 @@ private fun DrawScope.drawCraterPair(radiusPx: Float, x: Float, y: Float) {
     )
 }
 
-private fun DrawScope.drawMoonBottomShadow(progressXPx: Float, starRadiusPx: Float, offset: Float) {
+/** 日月圆盘下侧阴影：整圆着色后以 SrcIn 保留偏移圆盘重叠区。 */
+private fun DrawScope.drawOrbBottomShadow(
+    color: Color,
+    progressXPx: Float,
+    starRadiusPx: Float,
+    offset: Float,
+) {
     with(drawContext.canvas.nativeCanvas) {
         val checkPoint = saveLayer(null, null)
         drawCircle(
-            color = moonBottomShadowColor,
+            color = color,
             radius = starRadiusPx + starRadiusPx * 0.1f,
             center = Offset(size.width / 2f + progressXPx, size.height / 2f),
         )

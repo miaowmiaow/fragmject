@@ -15,7 +15,7 @@ import coil3.serviceLoaderEnabled
 import coil3.svg.SvgDecoder
 import coil3.video.VideoFrameDecoder
 import com.example.fragmject.core.domain.system.SystemStorage
-import com.example.fragmject.core.network.di.ImageOkHttpClient
+import com.example.fragmject.core.network.di.NoCacheOkHttpClient
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Singleton
 import okhttp3.OkHttpClient
@@ -121,7 +121,7 @@ class FragmjectApplication : Application(), SingletonImageLoader.Factory {
 class AppImageLoaders @Inject constructor(
     @ApplicationContext private val context: Context,
     systemStorage: SystemStorage,
-    @ImageOkHttpClient private val imageClient: OkHttpClient,
+    @NoCacheOkHttpClient private val imageClient: OkHttpClient,
 ) {
 
     private val memoryCache = MemoryCache.Builder()

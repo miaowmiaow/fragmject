@@ -4,7 +4,6 @@ import androidx.paging.PagingData
 import com.example.fragmject.core.android.platform.app.AppCoroutineScope
 import com.example.fragmject.core.domain.repository.MyRepository
 import com.example.fragmject.core.domain.result.SimpleResult
-import com.example.fragmject.core.domain.usecase.CollectArticleUseCase
 import com.example.fragmject.core.model.Article
 import com.example.fragmject.core.model.Coin
 import com.example.fragmject.core.model.MyCoin
@@ -44,7 +43,7 @@ class CollectStateImplTest {
     private fun <T> withState(repo: MyRepository, block: suspend CoroutineScope.(CollectStateImpl) -> T): T {
         val scope = AppCoroutineScope()
         try {
-            return runBlocking { block(CollectStateImpl(CollectArticleUseCase(repo), scope)) }
+            return runBlocking { block(CollectStateImpl(repo, scope)) }
         } finally {
             scope.cancel()
         }

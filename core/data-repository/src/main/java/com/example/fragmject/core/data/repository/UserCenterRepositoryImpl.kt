@@ -1,9 +1,8 @@
 package com.example.fragmject.core.data.repository
 
-import androidx.paging.Pager
 import androidx.paging.PagingData
-import com.example.fragmject.core.data.repository.paging.DEFAULT_PAGING_CONFIG
-import com.example.fragmject.core.data.repository.paging.UserSharePagingSource
+import com.example.fragmject.core.data.repository.paging.pagingFlow
+import com.example.fragmject.core.data.repository.paging.userSharePagingSource
 import com.example.fragmject.core.data.repository.util.fetchAsDomainResult
 import com.example.fragmject.core.domain.repository.UserCenterRepository
 import com.example.fragmject.core.domain.result.getOrNull
@@ -28,8 +27,6 @@ class UserCenterRepositoryImpl @Inject constructor(
             it.data?.coinInfo
         }.getOrNull()
 
-    override fun getUserSharePagingData(userId: String): Flow<PagingData<Article>> = Pager(
-        config = DEFAULT_PAGING_CONFIG,
-        pagingSourceFactory = { UserSharePagingSource(userId, userRemoteDataSource) },
-    ).flow
+    override fun getUserSharePagingData(userId: String): Flow<PagingData<Article>> =
+        pagingFlow { userSharePagingSource(userId, userRemoteDataSource) }
 }

@@ -34,15 +34,10 @@ import retrofit2.converter.gson.GsonConverterFactory
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
-/** 下载专用 OkHttpClient 的 qualifier。 */
+/** 下载与图片加载共用的无磁盘缓存 OkHttpClient qualifier。 */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
-annotation class DownloadOkHttpClient
-
-/** 图片加载（Coil）专用 OkHttpClient 的 qualifier。 */
-@Qualifier
-@Retention(AnnotationRetention.BINARY)
-annotation class ImageOkHttpClient
+annotation class NoCacheOkHttpClient
 
 /**
  * 网络层 Hilt 模块：集中提供 OkHttpClient、Retrofit、下载器与各数据源。
@@ -89,11 +84,6 @@ object NetworkModule {
         cleaner: OkHttpSessionCacheCleaner,
     ): SessionCacheCleaner = cleaner
 
-    @Provides
-    @Singleton
-    @DownloadOkHttpClient
-    fun provideDownloadClient(clients: OkHttpClients): OkHttpClient = clients.noCache()
-
     /**
      * 缓存填充专用下载器：client 不挂 CookieJar。
      *
@@ -108,8 +98,8 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    @ImageOkHttpClient
-    fun provideImageClient(clients: OkHttpClients): OkHttpClient = clients.noCache()
+    @NoCacheOkHttpClient
+    fun provideNoCacheClient(clients: OkHttpClients): OkHttpClient = clients.noCache()
 
     @Provides
     @Singleton
@@ -122,7 +112,7 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideDownloader(
-        @DownloadOkHttpClient client: OkHttpClient,
+        @NoCacheOkHttpClient client: OkHttpClient,
     ): DownloadRemoteDataSource = OkHttpFileDownloader(client)
 
     @Provides

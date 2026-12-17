@@ -226,6 +226,7 @@ private fun endFillOffsetX(
 }
 
 /** 把控制器的五个动作接到锚点动画上。 */
+// handleControlEvents 是 suspend 函数（内部 via with 调用），类型解析下被误判为 RedundantSuspendModifier
 private suspend fun bindSwipeBoxControl(
     control: SwipeBoxControl,
     state: AnchoredDraggableState<DragAnchors>,

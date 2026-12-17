@@ -21,7 +21,7 @@ class CalendarModel(
 ) {
 
     var firstStartup: Boolean = true
-    var dayNames: MutableList<Pair<String, String>> = arrayListOf()
+    val dayNames: MutableList<Pair<String, String>> = arrayListOf()
     var localYear: Int = 0
     var localMonth: Int = 0
     private var localDay: Int = 0
@@ -184,12 +184,10 @@ class CalendarModel(
 
     /** 根据 [LocalDate] 反查日历日期对象，供组件按选中日期获取展示信息。 */
     fun calendarDate(date: LocalDate): CalendarDate? {
-        return monthModeByDate(date.year, date.monthValue)?.days?.getOrNull(date.dayOfMonth - 1)
+        return calendarDate(date.year, date.monthValue, date.dayOfMonth)
     }
 
-    fun localCalendarDate(): CalendarDate? {
-        return monthModeByDate(localYear, localMonth)?.days?.getOrNull(localDay - 1)
-    }
+    fun localCalendarDate(): CalendarDate? = calendarDate(localYear, localMonth, localDay)
 
     fun monthModeCount(): Int {
         return monthCount

@@ -1,9 +1,8 @@
 package com.example.fragmject.core.data.repository
 
-import androidx.paging.Pager
 import androidx.paging.PagingData
-import com.example.fragmject.core.data.repository.paging.DEFAULT_PAGING_CONFIG
-import com.example.fragmject.core.data.repository.paging.MyCollectPagingSource
+import com.example.fragmject.core.data.repository.paging.pagingFlow
+import com.example.fragmject.core.data.repository.paging.myCollectPagingSource
 import com.example.fragmject.core.domain.repository.MyCollectRepository
 import com.example.fragmject.core.model.Article
 import com.example.fragmject.core.data.contract.remote.ArticleRemoteDataSource
@@ -21,8 +20,6 @@ class MyCollectRepositoryImpl @Inject constructor(
     private val remote: ArticleRemoteDataSource,
 ) : MyCollectRepository {
 
-    override fun getMyCollectPagingData(): Flow<PagingData<Article>> = Pager(
-        config = DEFAULT_PAGING_CONFIG,
-        pagingSourceFactory = { MyCollectPagingSource(remote) },
-    ).flow
+    override fun getMyCollectPagingData(): Flow<PagingData<Article>> =
+        pagingFlow { myCollectPagingSource(remote) }
 }

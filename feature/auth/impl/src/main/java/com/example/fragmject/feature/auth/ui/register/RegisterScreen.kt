@@ -1,6 +1,5 @@
 package com.example.fragmject.feature.auth.ui.register
 
-import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +20,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -46,7 +44,6 @@ import com.example.fragmject.feature.auth.impl.R
 fun RegisterScreen(
     viewModel: RegisterViewModel = hiltViewModel(),
 ) {
-    val context = LocalContext.current
     val onNavigateUp = LocalOnNavigateUp.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -100,11 +97,8 @@ fun RegisterScreen(
                 ),
                 onBack = onNavigateUp,
                 onSubmit = submit,
-                onBottomLinkClick = {
-                    if (context is ComponentActivity) {
-                        context.onBackPressedDispatcher.onBackPressed()
-                    }
-                },
+                // 注册页由登录页入栈，返回上一级即回到登录页
+                onBottomLinkClick = onNavigateUp,
                 contentPadding = innerPadding,
             ) {
                 RegisterFields(

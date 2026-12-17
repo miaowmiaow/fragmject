@@ -37,6 +37,24 @@ data class PageData<T : Any>(
 )
 
 /**
+ * 纯网络分页源工厂：以起始页 + 单页加载 lambda 构造 [BasePagingSource]，
+ * 各接口不再声明独立子类。
+ */
+internal fun <T : Any> pagingSource(
+    startPage: Int,
+    loadPage: suspend (page: Int) -> PageData<T>,
+): BasePagingSource<T> = object : BasePagingSource<T>(startPage) {
+    override suspend fun fetchPage(page: Int): PageData<T> = loadPage(page)
+}
+
+/** 解包分页列表字段；字段缺失时抛出与 [requirePagingData] 一致的异常。 */
+internal fun <T : Any> pageData(
+    items: List<T>?,
+    over: Boolean,
+    fieldName: String = "data.datas",
+): PageData<T> = PageData(items = items.requirePagingField(fieldName), over = over)
+
+/**
  * 基于 page 的 [PagingSource] 基类，收敛所有「纯网络分页源」的重复逻辑：
  * - 起始页、prev/next key 计算、空列表兜底；
  * - [CancellationException] 原样向上抛出，避免吞掉协程取消信号。

@@ -1,11 +1,8 @@
 package com.example.fragmject.core.image.editor
 
-import android.graphics.Bitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -27,7 +24,7 @@ class ImageEditorSaveRunnerTest {
 
     @Test
     fun `save success delivers the result and resets isSaving`() = runTest {
-        val runner = ImageEditorSaveRunner(NoopEngine(), this)
+        val runner = ImageEditorSaveRunner(this) { null }
         var delivered: SaveResult? = null
         var failed = false
 
@@ -46,7 +43,7 @@ class ImageEditorSaveRunnerTest {
 
     @Test
     fun `save failure reports error and resets isSaving`() = runTest {
-        val runner = ImageEditorSaveRunner(NoopEngine(), this)
+        val runner = ImageEditorSaveRunner(this) { null }
         var delivered: SaveResult? = null
         var failed = false
 
@@ -64,7 +61,7 @@ class ImageEditorSaveRunnerTest {
 
     @Test
     fun `repeated taps while saving are ignored`() = runTest {
-        val runner = ImageEditorSaveRunner(NoopEngine(), this)
+        val runner = ImageEditorSaveRunner(this) { null }
         val gate = CompletableDeferred<Unit>()
         var calls = 0
         var delivered: SaveResult? = null
@@ -99,7 +96,7 @@ class ImageEditorSaveRunnerTest {
 
     @Test
     fun `exception is mapped to error instead of crashing`() = runTest {
-        val runner = ImageEditorSaveRunner(NoopEngine(), this)
+        val runner = ImageEditorSaveRunner(this) { null }
         var failed = false
 
         runner.save(
@@ -115,7 +112,7 @@ class ImageEditorSaveRunnerTest {
 
     @Test
     fun `saveBitmap 在后台线程合成位图`() = runTest {
-        val runner = ImageEditorSaveRunner(NoopEngine(), this)
+        val runner = ImageEditorSaveRunner(this) { null }
         val callerThread = Thread.currentThread()
         var produceThread: Thread? = null
 
@@ -130,7 +127,7 @@ class ImageEditorSaveRunnerTest {
 
     @Test
     fun `cancellation is rethrown without reporting an error`() = runTest {
-        val runner = ImageEditorSaveRunner(NoopEngine(), this)
+        val runner = ImageEditorSaveRunner(this) { null }
         var failed = false
 
         runner.save(
@@ -143,11 +140,4 @@ class ImageEditorSaveRunnerTest {
         assertFalse("取消不能降级成保存失败", failed)
         assertFalse(runner.isSaving)
     }
-}
-
-/** 保存动作全部由测试 lambda 提供，引擎只需满足构造签名。 */
-private class NoopEngine : ImageEditorEngine {
-    override val saveProgress: Flow<Float> = emptyFlow()
-    override suspend fun loadBitmap(path: String?, uri: String?, targetWidth: Int): Bitmap? = null
-    override suspend fun save(bitmap: Bitmap): SaveResult? = null
 }

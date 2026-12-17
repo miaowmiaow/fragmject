@@ -50,8 +50,8 @@ class StickerLayer(
     private var bitmapHeight = 0
     private val parentMatrix = Matrix()
     private val stickerRectF = RectF()
-    private var stickerWidth = attrs.bitmap.width
-    private var stickerHeight = attrs.bitmap.height
+    private val stickerWidth = attrs.bitmap.width
+    private val stickerHeight = attrs.bitmap.height
     private var currRotation = attrs.rotation
     private var currScale = attrs.scale
     private var currTranslateX = attrs.translateX
@@ -119,8 +119,6 @@ class StickerLayer(
         }
     }
 
-    fun isSelected(): Boolean = inBorder
-
     fun inStickerBounds(x: Float, y: Float): Boolean {
         return inRectWithRotation(x, y, borderRectF) ||
                 inRectWithRotation(x, y, flipHandleRectF) ||
@@ -132,7 +130,10 @@ class StickerLayer(
     override fun onTouchEvent(event: MotionEvent): Boolean = when (event.actionMasked) {
         MotionEvent.ACTION_DOWN -> handleActionDown(event)
         MotionEvent.ACTION_MOVE -> handleActionMove(event)
-        MotionEvent.ACTION_UP -> handleActionUp()
+        MotionEvent.ACTION_UP -> {
+            handleActionUp()
+            false
+        }
         else -> false
     }
 
@@ -185,8 +186,8 @@ class StickerLayer(
         return touchTarget != TouchTarget.NONE
     }
 
-    private fun handleActionUp(): Boolean {
-        if (!isEnabled) return false
+    private fun handleActionUp() {
+        if (!isEnabled) return
         val isClick = System.currentTimeMillis() - touchTime < CLICK_TIME_MS && !movedDuringTouch
         when (touchTarget) {
             TouchTarget.FLIP -> toggleFlip()
@@ -207,7 +208,6 @@ class StickerLayer(
         touchTarget = TouchTarget.NONE
         showDeleteBin = false
         state.invalidate()
-        return false
     }
 
     private fun notifyClick() {

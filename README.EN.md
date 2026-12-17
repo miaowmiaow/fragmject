@@ -51,7 +51,7 @@ If you prefer a codebase with less abstraction and more straightforward code to 
 
 ## Screenshot display
 | ![1.jpg](https://raw.githubusercontent.com/miaowmiaow/fragmject/master/screenshot/1.png) | ![2.jpg](https://raw.githubusercontent.com/miaowmiaow/fragmject/master/screenshot/2.png) | ![3.jpg](https://raw.githubusercontent.com/miaowmiaow/fragmject/master/screenshot/3.png) |
-| ------------------------------------------------------------ |------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
+|------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
 
 ## Project Directory Structure
 ```
@@ -122,11 +122,11 @@ If you prefer a codebase with less abstraction and more straightforward code to 
 The project implements full adaptive layout for tablets and foldables using `material3-window-size-class`.
 
 ### Layout Strategy
-| Window Size | Width | Navigation Component | Detail Display |
-|-------------|-------|---------------------|----------------|
-| **Compact** | < 600dp | `NavigationBar` (bottom bar) | full-screen push |
-| **Medium** | 600–840dp | `NavigationDrawerItem` + `Surface` (left nav) | full-screen push |
-| **Expanded** | ≥ 840dp | `PermanentNavigationDrawer` (persistent rail) | side-by-side panel |
+| Window Size  | Width     | Navigation Component                          | Detail Display     |
+|--------------|-----------|-----------------------------------------------|--------------------|
+| **Compact**  | < 600dp   | `NavigationBar` (bottom bar)                  | full-screen push   |
+| **Medium**   | 600–840dp | `NavigationDrawerItem` + `Surface` (left nav) | full-screen push   |
+| **Expanded** | ≥ 840dp   | `PermanentNavigationDrawer` (persistent rail) | side-by-side panel |
 
 ### List-Detail
 In Expanded mode (tablet landscape / desktop), tapping articles, user profiles, settings, etc. renders in the right-side panel instead of full-screen navigation:
@@ -202,7 +202,7 @@ SharedFlowBus.onSticky(objectKey: Class<T>).observe(owner){ it ->
 
 ### Module structure
 - **`core:image-editor`**: the image editing engine, with no business dependencies.
-  - `ImageEditorEngine` (internal): the module's load/save implementation; business code goes through `ImageEditorSession`.
+  - Saving is handled by `ImageSaveCoordinator` + `ImageEditorSaveRunner`; business code goes through `ImageEditorSession`.
   - `ImageEditorSession` / `rememberImageEditorSession()`: the single entry point; it owns editor/crop state, saving, crop composition, sticker decoding and release.
   - `components`: Compose canvases. `ImageEditorCanvas` (graffiti / mosaic / sticker) and `ImageClipCanvas` (crop); their state comes from the session.
 - **`feature/picture`**: screens and routes. `api` holds the routes (NavKey), `impl` holds the implementation.
@@ -212,18 +212,19 @@ SharedFlowBus.onSticky(objectKey: Class<T>).observe(owner){ it ->
 
 ```
 core/image-editor/src/main/java/com/example/fragmject/core/image/editor
-├── ImageEditorEngine.kt      engine interface and default implementation (load / save)
+├── ImageSaveCoordinator.kt   save rules (validation / encoding / persisting)
+├── ImageEditorSaveRunner.kt  save orchestration (serialization / state / error mapping)
 ├── components                Compose canvases (editing / crop) and layers
 └── model                     data models such as stickers and graffiti paths
 ```
 
 ### Editing tools
-| Tool | Mode | Notes |
-|---|---|---|
-| Graffiti | `ImageEditorMode.GRAFFITI` | Brush color can be set; supports undo |
-| Mosaic | `ImageEditorMode.MOSAIC` | Supports undo |
-| Sticker | `ImageEditorMode.STICKER` | Add and drag; drop on the bin to delete |
-| Crop | `ImageClipCanvas` | Rotate, reset, and save the area inside the crop box |
+| Tool     | Mode                       | Notes                                                |
+|----------|----------------------------|------------------------------------------------------|
+| Graffiti | `ImageEditorMode.GRAFFITI` | Brush color can be set; supports undo                |
+| Mosaic   | `ImageEditorMode.MOSAIC`   | Supports undo                                        |
+| Sticker  | `ImageEditorMode.STICKER`  | Add and drag; drop on the bin to delete              |
+| Crop     | `ImageClipCanvas`          | Rotate, reset, and save the area inside the crop box |
 
 ### Quick access (Compose)
 ```kotlin
@@ -264,7 +265,7 @@ if (session.clipSource != null) {
     ImageClipCanvas(state = session.clipState, modifier = Modifier.fillMaxSize())
     session.clipState.rotate()   // suspend, call it from a coroutine
     session.clipState.reset()
-    session.saveClip(onSuccess = { ... }, onError = { ... })
+    session.saveClip(onSuccess = { /* on success */ }, onError = { /* on error */ })
     session.dismissClip()        // close crop and release the bitmap
 }
 ```

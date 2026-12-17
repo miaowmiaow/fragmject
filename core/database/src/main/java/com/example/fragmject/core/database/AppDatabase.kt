@@ -431,10 +431,8 @@ abstract class AppDatabase : RoomDatabase() {
             if (isNull(index)) null else getText(index)
 
         private fun executeSql(connection: SQLiteConnection, sql: String) {
-            val statement = connection.prepare(sql)
-            statement.use { statement ->
-                statement.step()
-            }
+            val stmt = connection.prepare(sql)
+            stmt.use { it.step() }
         }
 
         /**

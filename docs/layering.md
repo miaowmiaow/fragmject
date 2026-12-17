@@ -29,26 +29,75 @@
 > 全量模块依赖图见 [graphs/dependencies.md](./graphs/dependencies.md)——由 `./gradlew graphUpdate` 生成，
 > CI 会校验其与代码是否一致；上面的分层图只表达方向，不含具体边。
 
-### core 模块按职责分组（共 16 个）
+### core 模块按职责分组
 
-| 类别 | 模块 | 职责 | 可依赖的 core |
-|---|---|---|---|
-| **数据模型** | `core:model` | 跨模块共享的纯数据类（零依赖叶子） | — |
-| **领域契约** | `core:domain` | Repository 端口、UseCase、领域结果模型、平台能力契约 | model |
-| **数据契约** | `core:data-contract` | **适配器侧**端口（Remote/Local DataSource）+ HTTP 响应模型 | model |
-| **数据实现** | `core:data-repository` | 领域端口的实现（Hilt `@Binds`） | domain / data-contract / android-platform / model |
-| | `core:database` | KV + Room；**登记例外**：直接实现 4 个 domain 端口 | domain / data-contract / android-platform / model |
-| | `core:network` | OkHttp + Retrofit；`CookieStore` 只注入不实现 | domain / data-contract / android-platform / model |
-| **平台能力** | `core:android-platform` | Android 原语（零依赖叶子，**仅 core 内部消费**） | — |
-| **引擎模块** | `core:webview` / `qrscanner` / `image-editor` | 平台 UI 能力（详见 §四） | 见矩阵 |
-| **导航** | `core:navigation-contract` | NavKey 标记、语义 Navigator 接口（纯契约） | — |
-| | `core:navigation-runtime` | 注册机制、DetailPane 渲染、ViewModelStore | — |
-| **设计系统** | `core:designsystem` | 颜色 / 间距 / 主题（**不含组件**） | — |
-| **通用 UI** | `core:ui` | 通用 Compose 组件（含业务 UI 映射，登记例外） | designsystem / model / domain |
-| **全局装饰层** | `core:pet` | 漂浮宠物（跨全部页面的绘制层，**仅组合根挂载，feature 不得使用**） | designsystem |
-| **测试工具** | `core:testing` | 共享测试 fake 与 JUnit 规则（仅 `testImplementation` 消费，不进生产包） | domain（fake 需要端口类型） |
+| 类别 | 模块 | 职责 |
+|---|---|---|
+| **数据模型** | `core:model` | 跨模块共享的纯数据类（零依赖叶子） |
+| **领域契约** | `core:domain` | Repository 端口、UseCase、领域结果模型、平台能力契约 |
+| **数据契约** | `core:data-contract` | **适配器侧**端口（Remote/Local DataSource）+ HTTP 响应模型 |
+| **数据实现** | `core:data-repository` | 领域端口的实现（Hilt `@Binds`） |
+| | `core:database` | KV + Room；**登记例外**：直接实现 4 个 domain 端口 |
+| | `core:network` | OkHttp + Retrofit；`CookieStore` 只注入不实现 |
+| **平台能力** | `core:android-platform` | Android 原语（零依赖叶子，**仅 core 内部消费**） |
+| **引擎模块** | `core:webview` / `qrscanner` / `image-editor` | 平台 UI 能力（详见 §四） |
+| **导航** | `core:navigation-contract` | NavKey 标记、语义 Navigator 接口（纯契约） |
+| | `core:navigation-runtime` | 注册机制、DetailPane 渲染、ViewModelStore |
+| **设计系统** | `core:designsystem` | 颜色 / 间距 / 主题（**不含组件**） |
+| **通用 UI** | `core:ui` | 通用 Compose 组件（含业务 UI 映射，登记例外） |
+| **全局装饰层** | `core:pet` | 漂浮宠物（跨全部页面的绘制层，**仅组合根挂载，feature 不得使用**） |
+| **测试工具** | `core:testing` | 共享测试 fake 与 JUnit 规则（仅 `testImplementation` 消费，不进生产包） |
 
-> `core:ui` 的依赖边一共三条：`designsystem` 属**常规边**，`model` / `domain` 两条属**登记例外**（`CORE_EXCEPTION_EDGES`，见 `dependencies-policy.md` §6.6）——`ArticleFeedMapper`、`CollectInteraction` 需要这两个零 Android 依赖的契约层（此前仅依赖 designsystem 时，4 个 feature 各复制了一份映射）。业务文案/图标必须参数化可覆盖，且不得下探 data/network/database（规则 23）。
+> 各模块允许依赖的 core 模块由 `config/architecture-policy.json` 统一声明，下表为生成结果（完整矩阵与规则清单见 [`dependencies-policy.md`](./dependencies-policy.md) §6.5）：
+
+<!-- BEGIN:GENERATED dependency-matrix -->
+> 本区段由 `config/architecture-policy.json` 生成，**请勿手工编辑**；修改后运行 `./gradlew updateArchitectureDocs`。
+
+**`:app` 允许依赖（`appAllowed`）**
+
+| 分组 | 模块 |
+|---|---|
+| core 聚合（`appAggregates`） | `:core:data-repository`、`:core:database`、`:core:designsystem`、`:core:domain`、`:core:navigation-contract`、`:core:navigation-runtime`、`:core:network` |
+| core 能力型（§6.6 登记） | `:core:pet`、`:core:webview` |
+| feature impl | `:feature:article:impl`、`:feature:auth:impl`、`:feature:authenticator:impl`、`:feature:collection:impl`、`:feature:demo:impl`、`:feature:home:impl`、`:feature:picture:impl`、`:feature:search:impl`、`:feature:user:impl` |
+| feature api | `:feature:article:api`、`:feature:auth:api`、`:feature:authenticator:api`、`:feature:collection:api`、`:feature:demo:api`、`:feature:home:api`、`:feature:picture:api`、`:feature:search:api`、`:feature:user:api` |
+| 其他 | `:security` |
+
+**`feature:*:impl` → `core:*` 白名单（`featureAllowedCore`）**
+
+`:core:designsystem`、`:core:domain`、`:core:image-editor`、`:core:model`、`:core:navigation-contract`、`:core:navigation-runtime`、`:core:qrscanner`、`:core:ui`、`:core:webview`
+
+**`feature:*:api` → `core:*` 白名单（`featureApiAllowedCore`）**
+
+`:core:navigation-contract`
+
+**`core:*` → `core:*` 允许矩阵（`coreBase` ∪ `coreExceptions`）**
+
+| 模块 | 允许依赖的 core 模块 | 备注 |
+|---|---|---|
+| `:core:android-platform` | — | — |
+| `:core:data-contract` | `:core:model` | — |
+| `:core:data-repository` | `:core:android-platform`、`:core:data-contract`、`:core:domain`、`:core:model` | — |
+| `:core:database` | `:core:android-platform`、`:core:data-contract`、`:core:domain`（登记例外）、`:core:model` | 含 1 条登记例外，见 §6.6 |
+| `:core:designsystem` | — | — |
+| `:core:domain` | `:core:model` | — |
+| `:core:image-editor` | `:core:android-platform`、`:core:domain` | — |
+| `:core:model` | — | — |
+| `:core:navigation-contract` | — | — |
+| `:core:navigation-runtime` | — | — |
+| `:core:network` | `:core:android-platform`、`:core:data-contract`、`:core:domain`（登记例外）、`:core:model` | 含 1 条登记例外，见 §6.6 |
+| `:core:pet` | `:core:designsystem` | — |
+| `:core:qrscanner` | — | — |
+| `:core:testing` | `:core:domain`（登记例外） | 含 1 条登记例外，见 §6.6 |
+| `:core:ui` | `:core:designsystem`、`:core:domain`（登记例外）、`:core:model`（登记例外） | 含 2 条登记例外，见 §6.6 |
+| `:core:webview` | `:core:android-platform`、`:core:domain` | — |
+
+**`:app` 聚合白名单（`appAggregates`，上限 7 条）**
+
+`:core:data-repository`、`:core:database`、`:core:designsystem`、`:core:domain`、`:core:navigation-contract`、`:core:navigation-runtime`、`:core:network`
+<!-- END:GENERATED dependency-matrix -->
+
+> `core:ui` 的依赖边一共三条：`designsystem` 属**常规边**，`model` / `domain` 两条属**登记例外**（`coreExceptions`，见 `dependencies-policy.md` §6.6）——`ArticleFeedMapper`、`CollectInteraction` 需要这两个零 Android 依赖的契约层（此前仅依赖 designsystem 时，4 个 feature 各复制了一份映射）。业务文案/图标必须参数化可覆盖，且不得下探 data/network/database（规则 23）。
 >
 > 公开签名白名单：`core:ui` 对外暴露的类型只允许是 `Article`/`Banner` 等 model、`*State` 与 `DomainResult` 一类结果类型；**不得**把 `repository` / `usecase` 类型带进组件签名（新增导出类型需在此登记）。`core:pet` 的公开类型登记见 §四。
 >
@@ -72,19 +121,19 @@
 
 | 从 → 到 | 是否允许 | 强制方式 |
 |---|---|---|
-| `:app` → `feature:*:impl` / `core:*` | 白名单内允许（`APP_ALLOWED_DEPENDENCIES`） | Gradle R-聚合 |
+| `:app` → `feature:*:impl` / `core:*` | 白名单内允许（`appAllowed`） | Gradle R-聚合 |
 | `:app` → `core:android-platform` | ❌ 禁止（平台能力须经 domain 端口） | 白名单未声明 |
-| `:app` → `core:pet` | ✅ 允许（**登记例外**：全局装饰层「漂浮宠物」只有组合根能挂，feature 之间又禁止互相依赖） | `APP_ALLOWED_DEPENDENCIES` |
-| `:app` → `:security` | ✅ 允许（顶层运行期安全库，独立交付；不经 core 层） | `APP_ALLOWED_DEPENDENCIES` |
+| `:app` → `core:pet` | ✅ 允许（**登记例外**：全局装饰层「漂浮宠物」只有组合根能挂，feature 之间又禁止互相依赖） | `appAllowed` |
+| `:app` → `:security` | ✅ 允许（顶层运行期安全库，独立交付；不经 core 层） | `appAllowed` |
 | `:app` → `:benchmark` | ✅ 仅 `baselineProfile` 配置，不进入运行时 classpath | Gradle `baselineProfile` |
 | `feature:*:impl` → `feature:*:impl` / 其他 `api` | ❌ 禁止 | Gradle R2/R3 + 规则 3/4 |
 | `feature:*:api` → `feature:*:impl` / 其他 `api` | ❌ 禁止 | Gradle R6/R10 |
 | `feature:*:api` → `core:*` | 仅 `core:navigation-contract` | Gradle R9 + 规则 16 |
-| `feature:*:impl` → `core:*` | 白名单内（9 个，不含任何数据实现模块） | Gradle R8 |
+| `feature:*:impl` → `core:*` | 白名单内（见上方生成矩阵，不含任何数据实现模块） | Gradle R8 |
 | `feature:*` → `core:pet` | ❌ 禁止（宠物是全局装饰层，只能由组合根挂一次；白名单不含 `:core:pet`） | Gradle R8 |
 | `core:*` → `feature:*` / `:app` | ❌ 禁止 | Gradle R4/R7 + 规则 5/8 |
 | `core:domain` → 任何数据模块 | ❌ 禁止 | Gradle R1 + 规则 1 |
-| `core:*` → `core:*` | 正向矩阵 `CORE_ALLOWED_DEPENDENCIES`，未声明即失败 | Gradle R-core |
+| `core:*` → `core:*` | 正向矩阵 `coreBase ∪ coreExceptions`（见上方生成矩阵），未声明即失败 | Gradle R-core |
 
 **关键的禁止组合（源码层二次拦截）**：feature 不得 import 数据实现层 / `core:android-platform`（规则 12）；
 `android.webkit.*` 仅限 `core:webview`（规则 13）；`:app` 不得引用数据实现层（规则 21，白名单登记制）。
@@ -169,9 +218,8 @@ CameraX / ML Kit 的独占由规则 34 强制（只允许出现在本模块）�
 | `ImageEditorCanvas` / `ImageClipCanvas` | 画布（由调用方决定布局位置） |
 | `SaveResult` / `ImageEditorMode` / `StickerAttrs` | 引擎输出与 UI 参数 |
 
-`ImageSaveCoordinator`、`ImageEditorEngine` / `DefaultImageEditorEngine`、`ImageEditorModule` 与
-`ImageEditorSessionViewModel` 均已收为 `internal`；保存作用域由内部的 `ImageEditorSessionViewModel` 提供
-（跟随 ViewModel，Activity 重建不会取消在途保存）。
+`ImageSaveCoordinator`、`ImageEditorSaveRunner` 与 `ImageEditorSessionViewModel` 均已收为 `internal`；
+保存作用域由内部的 `ImageEditorSessionViewModel` 提供（跟随 ViewModel，Activity 重建不会取消在途保存）。
 
 使用约束：`rememberImageEditorSession()` 依赖宿主提供 `ViewModelStoreOwner`（Hilt 的 `hiltViewModel`）
 与 Compose 组合；纯 Preview / 截图测试或非 Hilt 宿主不要构造会话，直接用
@@ -182,9 +230,9 @@ CameraX / ML Kit 的独占由规则 34 强制（只允许出现在本模块）�
 
 | | `core:designsystem` | `core:ui` |
 |---|---|---|
-| 内容 | `AppColors` / `AppSpacing` / `AppTheme` / `LocalWindowSizeClass` | `components/` / `mapper/` / `utils/` |
+| 内容 | `AppColors` / `AppTheme` / `LocalWindowSizeClass` | `components/` / `mapper/` / `utils/` |
 | 禁止 | import 任何项目内模块；出现 Composable 组件 | 下探 data / network / database |
-| 新增色值/间距 | 一律入 `AppColors` / `AppSpacing` | 组件内不得出现 `Color(0xFF...)` |
+| 新增色值/间距 | 色值一律入 `AppColors`；间距/圆角就地使用 dp（不做全局间距令牌） | 组件内不得出现 `Color(0xFF...)` |
 
 业务语义在 `core:ui` 里必须**参数化**：文案走 `ArticleFeedLabels`，图标走 `FeedCard` 的 `toggleCheckedIconRes` / `toggleUncheckedIconRes`；默认值只为兼容现有调用方，不代表固定语义。
 
@@ -194,7 +242,7 @@ CameraX / ML Kit 的独占由规则 34 强制（只允许出现在本模块）�
 行为逻辑（游动/打盹/受惊/跃起/穿越）只在 UI 层成立，因此不适合下沉到 domain。
 
 **成模块依据**是 `dependencies-policy.md` §6.2 条件②（需要 Gradle 层可执行的约束）：
-「只有组合根能用、feature 不得使用」靠包名无法强制，只能靠模块边界 + `FEATURE_ALLOWED_CORE_DEPENDENCIES`
+「只有组合根能用、feature 不得使用」靠包名无法强制，只能靠模块边界 + `featureAllowedCore`
 不收录来实现。它**不是引擎模块**——§6.10 的准入要求「需被 feature 直接调用」，而宠物恰恰相反，
 也不持有平台 API 或第三方 SDK。允许依赖只有 `core:designsystem`（颜色令牌）。
 
@@ -245,6 +293,8 @@ CameraX / ML Kit 的独占由规则 34 强制（只允许出现在本模块）�
 ```bash
 ./gradlew verifyModuleDependencies                             # Gradle 守卫（配置缓存兼容）
 ./gradlew :app:testDebugUnitTest --tests "*Architecture*"      # Konsist 守卫
+./gradlew checkArchitectureDocs                                # 文档生成区段新鲜度校验
+./gradlew updateArchitectureDocs                               # 修改 config/*.json 后同步生成文档
 ```
 
 两个守卫都可与 `check` 同批执行，不需要 `--no-configuration-cache`：依赖图在配置阶段采集成任务输入，
@@ -266,16 +316,46 @@ python3 scripts/verify-splash-avd.py     # 退出码 0=通过
 
 ### Gradle 守卫（`FragmjectAndroidDependencyGuardPlugin.kt`）
 
-| 规则 | 内容 |
-|---|---|
-| 环检测 | 模块依赖图必须是 DAG |
-| app 聚合 | 所有 `feature:*:impl` 必须被 `:app` 依赖 |
-| app 白名单 | `APP_ALLOWED_DEPENDENCIES` 正向声明 |
-| R1/R5 | `domain` 不依赖数据模块；`data-repository` 不依赖 network/database |
-| R2/R3/R6 | feature impl 不依赖其他 feature 的 impl/api；feature api 不依赖 feature impl |
-| **R10** | `feature:*:api` 不得依赖其他 `feature:*:api`（补 R2/R3 与规则 3 的交叉盲区） |
-| R8/R9 | feature → core 白名单；`feature:*:api` → core 仅 `navigation-contract` |
-| core→core | `CORE_ALLOWED_DEPENDENCIES` 正向矩阵 |
+规则清单与依赖矩阵统一见 [`dependencies-policy.md`](./dependencies-policy.md) §6.5；矩阵数据源为 `config/architecture-policy.json`，
+由 `./gradlew verifyModuleDependencies` 校验，文档生成区段由 `./gradlew checkArchitectureDocs` 校验。
+
+### 覆盖率门槛（`verifyUnitTestCoverage`）
+
+门槛数据源为 `config/coverage-gates.json`，模块清单由 Gradle 模型自动接线（无需在根脚本登记）。
+任务自带各模块 `unitTestCoverageReport` 依赖，直接执行 `./gradlew verifyUnitTestCoverage` 即可完成生成 + 校验。
+
+<!-- BEGIN:GENERATED coverage-gates -->
+> 本区段由 `config/coverage-gates.json` 生成，**请勿手工编辑**；修改后运行 `./gradlew updateArchitectureDocs`。
+
+定标规则：门槛 = 实测值 - 约 2pt 缓冲，涨上去就抬；每次重校把实测值记在 measured 字段。
+
+| 模块 / 汇总 | 门槛 | 实测基准 | 说明 |
+|---|---|---|---|
+| `:app` | 20% | 23.0% | JVM 逻辑（深链匹配 / 语义导航 / 导航分发 / 会话失效）可测；其余为 Activity / Compose 导航骨架 |
+| `:core:android-platform` | 32% | 34.1% | 文件 IO / 缓存 / 摘要 / Uri 转换可测；MediaStore 主体仍依赖设备 |
+| `:core:data-contract` | 64% | 66.7% | 其余为 Retrofit / DataSource 接口，无实现逻辑 |
+| `:core:data-repository` | 79% | 81.5% | 2026-12-17 补测后实测 |
+| `:core:database` | 58% | 60.1% | 映射 / LocalDataSource / KV 可测；Keystore 与迁移属设备 / 长链 |
+| `:core:domain` | 94% | 96.5% | 2026-12-17 补测后实测 |
+| `:core:image-editor` | 24% | 25.7% | 只统计 JVM 可测部分（保存管线、权限 / 会话状态、内容解析） |
+| `:core:navigation-runtime` | 10% | 12.2% | NavContentRegistry 的 inline register 只能在调用方计覆盖 |
+| `:core:network` | 68% | 70.2% | 拦截器 / 日志 / 下载器 / 反序列化适配已覆盖 |
+| `:core:pet` | 26% | 28.1% | 物理 / 行为逻辑可测；绘制与 Compose 宿主天然在 JVM 外 |
+| `:core:qrscanner` | 15% | 16.0% | 只统计 JVM 可测部分 |
+| `:core:ui` | 86% | 88.9% | 映射 / 文案 / 头像 / 状态工具可测 |
+| `:core:webview` | 19% | 21.9% | 权限 / 缓存设置 / 旁注 / 会话状态可测；WebView 容器与池主体仍依赖设备 |
+| `:feature:article:impl` | 63% | 65.4% | 2026-12-17 补测重校 |
+| `:feature:auth:impl` | 98% | — | 2026-12-17 重校后锁定 |
+| `:feature:authenticator:impl` | 83% | 85.4% | 2026-12-17 补测重校 |
+| `:feature:collection:impl` | 98% | — | 2026-12-17 重校后锁定 |
+| `:feature:demo:impl` | 88% | 90.7% | 2026-12-17 补测重校 |
+| `:feature:home:impl` | 82% | — | 2026-12-17 重校后锁定 |
+| `:feature:picture:impl` | 79% | 81.1% | 2026-12-17 补测重校 |
+| `:feature:search:impl` | 94% | — | 2026-12-17 重校后锁定 |
+| `:feature:user:impl` | 95% | 97.6% | 2026-12-17 补测重校 |
+| `:security` | 37% | 39.7% | StringFog 插桩后的产物；检测链 / 策略层可测 |
+| feature 逻辑层（汇总）（`:feature:*:impl`） | 85% | 87.3% | 2026-12-17 补测后 feature 汇总实测 87.3% |
+<!-- END:GENERATED coverage-gates -->
 
 ### Konsist 守卫（`app/src/test/.../architecture/`）
 
@@ -297,7 +377,7 @@ python3 scripts/verify-splash-avd.py     # 退出码 0=通过
 - 规则 28：单个生产文件不超过 500 行
 - 规则 29：禁止新增 `*Dto` / `*DTO` 类（ADR-0001：`core:model` 为共享协议模型唯一落点）
 - 规则 30：`core:model` 之外不得声明同名模型类（拦「原样复制」，与规则 29 拦「加后缀」互补）
-- 规则 31：`CORE_EXCEPTION_EDGES` 与 `dependencies-policy.md` §6.6 双向一致（新增 core 例外未登记即失败；已删除的例外残留在文档里也失败）
+- 规则 31：`coreExceptions`（`config/architecture-policy.json`）与 `dependencies-policy.md` §6.6 双向一致（新增 core 例外未登记即失败；已删除的例外残留在文档里也失败）
 - 规则 31b：`app` → `core:*` 的能力型边（非数据/Hilt 聚合）必须在 §6.6 登记，防止 app 侧新增例外只写在守卫注释里
 - 规则 32：认证屏幕（`feature:auth:impl` 的 `*Screen.kt`）不得使用 `rememberSaveable` / `rememberTextFieldState`（密码会经 `onSaveInstanceState` 进入 saved-state）
 - 规则 33：密码输入不得使用已废弃的 `PasswordVisualTransformation`（统一走 `core:ui` 的 `WhiteSecureTextField`）
@@ -325,6 +405,6 @@ python3 scripts/verify-splash-avd.py     # 退出码 0=通过
    - **跨 feature** 跳转（其他 feature 要跳进来）：必须走语义接口，不得 import 目标 feature 的 NavKey（R3）；
    - **本 feature 内部**跳转：现阶段同样走语义接口——`NavigationDispatcher` 在 `:app`，feature 唯一可用的导航手段就是 `LocalNavigators`，没有第二条路。
    - 后续方向：若把「按 NavKey 导航」的能力下沉到 `core:navigation-*`，内部跳转改为直接用本 feature 的 NavKey，语义接口只保留跨域动作（届时同步本节）。
-6. `app/build.gradle.kts` 加 `:feature:{name}:impl` 依赖（`APP_ALLOWED_DEPENDENCIES` 同步）
-7. 跑 §五的两条命令 + `./gradlew :app:assembleDebug`
-8. 对照 `dependencies-policy.md` §6.11 变更 checklist 逐项确认
+6. `app/build.gradle.kts` 加 `:feature:{name}:impl` 依赖（并在 `config/architecture-policy.json` 的 `modules` / `appAllowed` 登记，运行 `./gradlew updateArchitectureDocs` 同步文档）
+7. `config/architecture-policy.json` 登记模块后运行 `./gradlew updateArchitectureDocs`；跑 §五的两条命令 + `./gradlew checkArchitectureDocs` + `./gradlew :app:assembleDebug`
+8. 对照 `dependencies-policy.md` §6.11 变更 checklist 逐项确认（含 `config/coverage-gates.json` 登记新模块门槛）

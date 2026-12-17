@@ -1,8 +1,7 @@
 package com.example.fragmject.core.data.repository
 
-import androidx.paging.Pager
 import androidx.paging.PagingData
-import com.example.fragmject.core.data.repository.paging.DEFAULT_PAGING_CONFIG
+import com.example.fragmject.core.data.repository.paging.pagingFlow
 import com.example.fragmject.core.data.repository.paging.HomeFirstPagePrefetcher
 import com.example.fragmject.core.data.repository.paging.HomePagingSource
 import com.example.fragmject.core.data.repository.util.fetchAsDomainResult
@@ -28,10 +27,8 @@ class HomeRepositoryImpl @Inject constructor(
     private val firstPagePrefetcher: HomeFirstPagePrefetcher,
 ) : HomeRepository {
 
-    override fun getHomePagingData(): Flow<PagingData<Article>> = Pager(
-        config = DEFAULT_PAGING_CONFIG,
-        pagingSourceFactory = { HomePagingSource(remote, firstPagePrefetcher) },
-    ).flow
+    override fun getHomePagingData(): Flow<PagingData<Article>> =
+        pagingFlow { HomePagingSource(remote, firstPagePrefetcher) }
 
     override fun warmUpFirstPage() {
         firstPagePrefetcher.warmUp()

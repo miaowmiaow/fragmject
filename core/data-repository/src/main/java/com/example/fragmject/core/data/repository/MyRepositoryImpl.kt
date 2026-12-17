@@ -1,10 +1,9 @@
 package com.example.fragmject.core.data.repository
 
-import androidx.paging.Pager
 import androidx.paging.PagingData
-import com.example.fragmject.core.data.repository.paging.DEFAULT_PAGING_CONFIG
-import com.example.fragmject.core.data.repository.paging.MyCoinPagingSource
-import com.example.fragmject.core.data.repository.paging.MySharePagingSource
+import com.example.fragmject.core.data.repository.paging.pagingFlow
+import com.example.fragmject.core.data.repository.paging.myCoinPagingSource
+import com.example.fragmject.core.data.repository.paging.mySharePagingSource
 import com.example.fragmject.core.data.repository.util.fetchAsDomainResult
 import com.example.fragmject.core.data.repository.util.fetchAsSimpleResult
 import com.example.fragmject.core.domain.repository.MyRepository
@@ -33,15 +32,11 @@ class MyRepositoryImpl @Inject constructor(
     override suspend fun getUserCoin(): Coin? =
         fetchAsDomainResult(call = { remote.getUserCoin() }) { it.data }.getOrNull()
 
-    override fun getMyCoinPagingData(): Flow<PagingData<MyCoin>> = Pager(
-        config = DEFAULT_PAGING_CONFIG,
-        pagingSourceFactory = { MyCoinPagingSource(remote) },
-    ).flow
+    override fun getMyCoinPagingData(): Flow<PagingData<MyCoin>> =
+        pagingFlow { myCoinPagingSource(remote) }
 
-    override fun getMySharePagingData(): Flow<PagingData<Article>> = Pager(
-        config = DEFAULT_PAGING_CONFIG,
-        pagingSourceFactory = { MySharePagingSource(remote) },
-    ).flow
+    override fun getMySharePagingData(): Flow<PagingData<Article>> =
+        pagingFlow { mySharePagingSource(remote) }
 
     override suspend fun shareArticle(title: String, link: String): SimpleResult =
         fetchAsSimpleResult(failureMessage = "分享失败") { remote.shareArticle(title, link) }

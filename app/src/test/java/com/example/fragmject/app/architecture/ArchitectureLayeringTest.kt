@@ -1,6 +1,8 @@
 package com.example.fragmject.app.architecture
 
 import com.example.fragmject.app.architecture.ArchitectureSupport.APP_DATA_IMPORT_ALLOWLIST
+import com.example.fragmject.app.architecture.ArchitectureSupport.featureName
+import com.example.fragmject.app.architecture.ArchitectureSupport.findProjectFqnReferences
 import com.example.fragmject.app.architecture.ArchitectureSupport.hasFeatureImplImport
 import com.example.fragmject.app.architecture.ArchitectureSupport.hasOtherFeatureApiImport
 import com.example.fragmject.app.architecture.ArchitectureSupport.hasOtherFeatureImplImport
@@ -9,7 +11,10 @@ import com.example.fragmject.app.architecture.ArchitectureSupport.isFeatureImpl
 import com.example.fragmject.app.architecture.ArchitectureSupport.isUiLayerFile
 import com.example.fragmject.app.architecture.ArchitectureSupport.productionFiles
 import com.example.fragmject.app.architecture.ArchitectureSupport.readSource
+import com.example.fragmject.app.architecture.ArchitectureSupport.fullyQualifiedAndroidReferences
+import com.example.fragmject.app.architecture.ArchitectureSupport.fullyQualifiedProjectReferences
 import com.lemonappdev.konsist.api.verify.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -270,7 +275,7 @@ class ArchitectureLayeringTest {
     /**
      * 规则 22：`core:designsystem` 只允许是「设计令牌 + 主题」层，不得依赖其它业务/UI 模块。
      *
-     * 2026-10 边界评审后，designsystem 只剩 `AppColors` / `AppSpacing` / `AppTheme` /
+     * 2026-10 边界评审后，designsystem 只剩 `AppColors` / `AppTheme` /
      * `LocalWindowSizeClass`；`TitleBar` / `BackIcon` / `BottomNavItem` / `NightSwitchButton`
      * 已迁入 `core:ui`。本规则锁定该边界，防止组件再被塞回设计令牌层（曾有一个 890 行的
      * 动画控件放在这里）。
@@ -315,5 +320,145 @@ class ArchitectureLayeringTest {
                         imp.name.startsWith("com.example.fragmject.core.database.")
                 }
             }
+    }
+
+    /**
+     * 规则 35：分层守卫同样覆盖「不写 import、直接用全限定名」的跨文件引用。
+     *
+     * 规则 1/2/3/4/7/12/16/21/22/23 都基于 Konsist 的 import 声明；如果代码写成
+     * `com.example.fragmject.core.data.repository.Xxx()`，Gradle 依赖边和 import 检查都会被绕过。
+     * 本规则用源码级 FQN 扫描补齐「类型引用」层面的约束，并排除注释、字符串与 import/package 行。
+     */
+    @Test
+    fun `layer boundaries also hold for fully qualified references`() {
+        val scanned = productionFiles
+        assertTrue("productionFiles 选择器匹配 0 文件，规则 35 选择器失效", scanned.isNotEmpty())
+
+        // 自检：FQN 扫描必须能命中真实代码引用，同时忽略注释/字符串与 import 行
+        val sample = """
+            package demo
+            import com.example.fragmject.core.data.repository.UserRepositoryImpl
+            // com.example.fragmject.core.network.Http
+            val s = "com.example.fragmject.core.database.AppDatabase"
+            val sneaky = com.example.fragmject.core.data.repository.Hidden()
+        """.trimIndent()
+        assertEquals(
+            listOf("com.example.fragmject.core.data.repository.Hidden"),
+            findProjectFqnReferences(sample),
+        )
+
+        val offenders = mutableListOf<String>()
+        fun check(file: com.lemonappdev.konsist.api.declaration.KoFileDeclaration, vararg prefixes: String) {
+            val refs = file.fullyQualifiedProjectReferences()
+            refs.forEach { ref ->
+                val rest = ref.removePrefix("com.example.fragmject.")
+                if (prefixes.any { rest.startsWith(it) }) {
+                    offenders += "${file.projectPath} → $ref"
+                }
+            }
+        }
+
+        productionFiles.forEach { file ->
+            val path = file.projectPath
+            when {
+                path.contains("/core/designsystem/") -> check(file, "")
+                path.contains("/core/model/") || path.contains("/core/domain/") ||
+                    path.contains("/core/data-contract/") -> check(
+                    file,
+                    "core.data.",
+                    "core.network.",
+                    "core.database.",
+                    "feature.",
+                    "app.",
+                )
+                file.isFeatureApi() -> {
+                    val own = file.featureName()
+                    check(
+                        file,
+                        "core.domain.",
+                        "core.ui.",
+                        "core.pet.",
+                        "core.designsystem.",
+                        "core.navigation.runtime.",
+                        "core.android.platform.",
+                        "core.data.repository.",
+                        "core.data.contract.",
+                        "core.network.",
+                        "core.database.",
+                        "app.",
+                    )
+                    file.fullyQualifiedProjectReferences()
+                        .filter { it.startsWith("com.example.fragmject.feature.") }
+                        .filter { ref ->
+                            val segments = ref.split(".")
+                            val name = segments.getOrNull(4)
+                            name != own || segments.size > 6
+                        }
+                        .forEach { offenders += "$path → $it" }
+                }
+                file.isFeatureImpl() -> {
+                    val own = file.featureName()
+                    check(
+                        file,
+                        "core.android.platform.",
+                        "core.data.repository.",
+                        "core.data.contract.",
+                        "core.network.",
+                        "core.database.",
+                        "app.",
+                    )
+                    file.fullyQualifiedProjectReferences()
+                        .filter { it.startsWith("com.example.fragmject.feature.") }
+                        .filter { ref ->
+                            val segments = ref.split(".")
+                            segments.getOrNull(4) != own
+                        }
+                        .forEach { offenders += "$path → $it" }
+                }
+                file.isUiLayerFile() -> check(
+                    file,
+                    "core.data.",
+                    "core.network.",
+                    "core.database.",
+                )
+                path.contains("/app/") -> {
+                    val allowlist = APP_DATA_IMPORT_ALLOWLIST[path.substringAfterLast("/")].orEmpty()
+                    file.fullyQualifiedProjectReferences()
+                        .filter { ref ->
+                            val rest = ref.removePrefix("com.example.fragmject.")
+                            rest.startsWith("core.network.") ||
+                                rest.startsWith("core.database.") ||
+                                rest.startsWith("core.data.repository.") ||
+                                rest.startsWith("core.data.contract.")
+                        }
+                        .filterNot { ref -> allowlist.contains(ref) }
+                        .forEach { offenders += "$path → $it" }
+                }
+                path.contains("/core/") -> check(file, "feature.", "app.")
+            }
+        }
+
+        assertTrue(
+            buildString {
+                appendLine("以下生产代码通过全限定名引用了分层规则禁止的模块（请改为合法依赖或移除）：")
+                offenders.forEach { appendLine("  - $it") }
+            },
+            offenders.isEmpty(),
+        )
+
+        // core:model / domain / data-contract 连 Android framework 的全限定名也不得出现（规则 8 的 FQN 对偶）
+        val androidOffenders = productionFiles
+            .filter {
+                it.projectPath.contains("/core/model/") ||
+                    it.projectPath.contains("/core/domain/") ||
+                    it.projectPath.contains("/core/data-contract/")
+            }
+            .flatMap { file ->
+                file.fullyQualifiedAndroidReferences().map { "${file.projectPath} → $it" }
+            }
+        assertTrue(
+            "core:model/domain/data-contract 不得通过全限定名引用 Android framework：$androidOffenders",
+            androidOffenders.isEmpty(),
+        )
     }
 }

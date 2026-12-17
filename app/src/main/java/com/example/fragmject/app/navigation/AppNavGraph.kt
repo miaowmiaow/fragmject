@@ -124,6 +124,16 @@ fun AppNavGraph(
         navViewModel.consumeSessionExpired()
     }
 
+    // ---- 未登录请求收到 -1001：直接引导登录页，不提示「登录已过期」 ----
+    val loginRequired by navViewModel.loginRequired.collectAsStateWithLifecycle()
+    LaunchedEffect(loginRequired) {
+        if (!loginRequired) return@LaunchedEffect
+        if (backStack.lastOrNull() != LoginNavKey) {
+            backStack.add(LoginNavKey)
+        }
+        navViewModel.consumeLoginRequired()
+    }
+
     // ---- 导航动作（直接操作 backStack） ----
     val actions = rememberNavActions(
         backStack = backStack,

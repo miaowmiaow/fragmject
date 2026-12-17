@@ -1,6 +1,10 @@
 package com.example.fragmject.core.data.repository.paging
 
+import androidx.paging.Pager
 import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.PagingSource
+import kotlinx.coroutines.flow.Flow
 
 /**
  * 项目统一分页配置：每页 20 条，禁用占位符。
@@ -18,3 +22,7 @@ val DEFAULT_PAGING_CONFIG: PagingConfig = PagingConfig(
     // 10 页（200 条）足够覆盖回看场景；下限受 pageSize + 2*prefetchDistance 约束。
     maxSize = 200,
 )
+
+/** 用统一分页配置与数据源工厂构造分页数据流，避免各 Repository 重复 [Pager] 装配。 */
+fun <T : Any> pagingFlow(source: () -> PagingSource<Int, T>): Flow<PagingData<T>> =
+    Pager(config = DEFAULT_PAGING_CONFIG, pagingSourceFactory = source).flow

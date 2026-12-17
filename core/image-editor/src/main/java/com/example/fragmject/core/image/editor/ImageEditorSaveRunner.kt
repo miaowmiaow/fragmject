@@ -14,7 +14,8 @@ import kotlinx.coroutines.withContext
  * 保存管线：防重复、状态与异常收敛、合成离主线程。
  *
  * 从原 `feature` 侧 ViewModel 平移而来，只保留与平台无关的编排：
- * 位图怎么合成由调用方给 [saveBitmap] 的 lambda 决定，ViewModel 不再持有 `Bitmap`。
+ * 位图怎么合成由调用方给 `produce` 的 lambda 决定，落盘由构造时传入的
+ * [persistBitmap] 负责，ViewModel 不再持有 `Bitmap`。
  *
  * 两条约定：
  * 1. **同一时刻只允许一次保存**：`isSaving` 在 `launch` 之前同步置位，连点直接被丢弃；
@@ -25,8 +26,8 @@ import kotlinx.coroutines.withContext
  * 大图可达上百毫秒，留在主线程足以掉帧甚至 ANR。
  */
 internal class ImageEditorSaveRunner(
-    private val engine: ImageEditorEngine,
     private val scope: CoroutineScope,
+    private val persistBitmap: suspend (Bitmap) -> SaveResult?,
 ) {
 
     var isSaving by mutableStateOf(false)
@@ -60,9 +61,9 @@ internal class ImageEditorSaveRunner(
         }
     }
 
-    /** 合成位图并交给引擎落盘；整段都在 [Dispatchers.Default] 上执行。 */
+    /** 合成位图并交给 [persistBitmap] 落盘；整段都在 [Dispatchers.Default] 上执行。 */
     suspend fun saveBitmap(produce: () -> Bitmap?): SaveResult? =
         withContext(Dispatchers.Default) {
-            produce()?.let { engine.save(it) }
+            produce()?.let { persistBitmap(it) }
         }
 }

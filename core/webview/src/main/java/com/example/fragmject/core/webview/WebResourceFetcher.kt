@@ -38,6 +38,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * 开关关闭时不会生成带凭据条目，并会清掉已有的（[purgeCredentialed]）。
  */
+/** 缓存填充单次下载超时（静态资源与 HTML 共用）。 */
+internal const val WEB_CACHE_FILL_TIMEOUT_MS = 8_000L
+
 @Singleton
 class WebResourceFetcher @Inject constructor(
     @CacheFillDownload private val downloader: DownloadRepository,
@@ -126,7 +129,7 @@ class WebResourceFetcher @Inject constructor(
         val partName = entry + PART_SUFFIX
         val partFile = File(cachePath, partName)
         return try {
-            val resource = withTimeoutOrNull(DOWNLOAD_TIMEOUT_MS.milliseconds) {
+            val resource = withTimeoutOrNull(WEB_CACHE_FILL_TIMEOUT_MS.milliseconds) {
                 downloader.downloadResource(
                     url = url,
                     savePath = cachePath,
@@ -157,10 +160,6 @@ class WebResourceFetcher @Inject constructor(
         }
     }
 
-    /** 下载产出了可用的完整文件时返回结果，否则返回 null。 */
-    private fun DownloadResource?.takeIfDownloaded(file: File): DownloadResource? =
-        this?.takeIf { it.result.success && file.isFile && file.length() > 0L }
-
     /** 静态资源落盘闸门：源站策略 + 响应类型。 */
     private fun isStorable(headers: Map<String, String>): Boolean =
         WebCachePolicy.allowsStorage(
@@ -170,7 +169,10 @@ class WebResourceFetcher @Inject constructor(
 
     private companion object {
         const val TAG = "WebResourceFetcher"
-        const val DOWNLOAD_TIMEOUT_MS = 8_000L
         const val PART_SUFFIX = ".part"
     }
 }
+
+/** 下载产出了可用的完整文件时返回结果，否则返回 null。 */
+internal fun DownloadResource?.takeIfDownloaded(file: File): DownloadResource? =
+    this?.takeIf { it.result.success && file.isFile && file.length() > 0L }

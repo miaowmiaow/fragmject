@@ -121,7 +121,7 @@ class WebViewCookieStore @Inject constructor(
         }.distinct()
         for (domain in domains) {
             try {
-                writeCookie("https://$host$path", expired + (domain?.let { "; Domain=$it" } ?: ""))
+                writeCookie("https://$host$path", expired + (domain?.let { "; Domain=$it" }.orEmpty()))
             } catch (e: IOException) {
                 current = current.record(e)
             } catch (e: IllegalStateException) {

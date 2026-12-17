@@ -82,6 +82,7 @@ jobs:
           ./gradlew
           verifyModuleDependencies
           verifyComposeStabilityConfig
+          checkArchitectureDocs
           --stacktrace
 
       # 依赖图是生成物：docs/graphs/dependencies.md 必须与模块依赖一致。
@@ -101,9 +102,7 @@ jobs:
 
       # AGP 9 已移除内置覆盖率任务，覆盖率由 build-logic 里的 JaCoCo 配置提供。
       # verifyUnitTestCoverage 自带各模块 unitTestCoverageReport 依赖，一条命令完成生成 + 校验。
-      # 口径：feature 每模块下限 + 汇总 70、data-repository 74、domain 82、network 29、
-      # database 1、webview 11（2026-12-01 实测重校）；image-editor 24、qrscanner 15
-      # （2026-12-09 引擎会话化后新增；定标规则见 build.gradle.kts）。
+      # 门槛 / 实测基准 / 汇总规则统一读取 config/coverage-gates.json（模块清单由 Gradle 模型自动接线）。
       - name: Unit test coverage gates
         run: ./gradlew verifyUnitTestCoverage --stacktrace
 

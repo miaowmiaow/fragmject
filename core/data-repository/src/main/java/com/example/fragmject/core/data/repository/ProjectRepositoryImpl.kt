@@ -1,9 +1,8 @@
 package com.example.fragmject.core.data.repository
 
-import androidx.paging.Pager
 import androidx.paging.PagingData
-import com.example.fragmject.core.data.repository.paging.DEFAULT_PAGING_CONFIG
-import com.example.fragmject.core.data.repository.paging.ProjectPagingSource
+import com.example.fragmject.core.data.repository.paging.pagingFlow
+import com.example.fragmject.core.data.repository.paging.projectPagingSource
 import com.example.fragmject.core.data.contract.local.ProjectTreeLocalDataSource
 import com.example.fragmject.core.data.repository.util.fetchAsDomainResult
 import com.example.fragmject.core.domain.repository.ProjectRepository
@@ -38,8 +37,6 @@ class ProjectRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun getProjectPagingData(cid: String): Flow<PagingData<Article>> = Pager(
-        config = DEFAULT_PAGING_CONFIG,
-        pagingSourceFactory = { ProjectPagingSource(cid, remote) },
-    ).flow
+    override fun getProjectPagingData(cid: String): Flow<PagingData<Article>> =
+        pagingFlow { projectPagingSource(cid, remote) }
 }

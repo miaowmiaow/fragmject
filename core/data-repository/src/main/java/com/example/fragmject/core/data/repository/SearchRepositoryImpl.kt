@@ -1,10 +1,9 @@
 package com.example.fragmject.core.data.repository
 
-import androidx.paging.Pager
 import androidx.paging.PagingData
-import com.example.fragmject.core.data.repository.paging.DEFAULT_PAGING_CONFIG
+import com.example.fragmject.core.data.repository.paging.pagingFlow
 import com.example.fragmject.core.data.contract.local.HotKeyLocalDataSource
-import com.example.fragmject.core.data.repository.paging.SearchPagingSource
+import com.example.fragmject.core.data.repository.paging.searchPagingSource
 import com.example.fragmject.core.data.repository.util.fetchAsDomainResult
 import com.example.fragmject.core.domain.repository.SearchRepository
 import com.example.fragmject.core.domain.result.DomainResult
@@ -40,8 +39,6 @@ class SearchRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun getSearchPagingData(key: String): Flow<PagingData<Article>> = Pager(
-        config = DEFAULT_PAGING_CONFIG,
-        pagingSourceFactory = { SearchPagingSource(key, articleDataSource) },
-    ).flow
+    override fun getSearchPagingData(key: String): Flow<PagingData<Article>> =
+        pagingFlow { searchPagingSource(key, articleDataSource) }
 }

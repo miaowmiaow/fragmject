@@ -105,18 +105,15 @@ object LunarUtils {
         }
         days += lDay
         days -= 1
-        val cal = Calendar.getInstance()
-        cal[Calendar.YEAR] = 1900
-        cal[Calendar.MONTH] = 0
-        cal[Calendar.DAY_OF_MONTH] = 31
-        cal.add(Calendar.DATE, days)
-        /*
-	    Date date=cal.getTime();
-	    int year_c = cal.get(Calendar.YEAR);
-	    int month_c = cal.get(Calendar.MONTH)+1;
-	    int day_c = cal.get(Calendar.DAY_OF_MONTH);
-	    */
-        return cal
+        return calendarFromBaseDate(days)
+    }
+
+    /** 1900-01-31 起偏移 [days] 天的公历日期。 */
+    private fun calendarFromBaseDate(days: Int): Calendar = Calendar.getInstance().apply {
+        this[Calendar.YEAR] = 1900
+        this[Calendar.MONTH] = 0
+        this[Calendar.DAY_OF_MONTH] = 31
+        add(Calendar.DATE, days)
     }
 
     /*
@@ -194,6 +191,22 @@ object LunarUtils {
 
 
     fun getLunarString(year: Int, month: Int, day: Int): String {
+        val fields = lunarFields(year, month, day)
+        return fields.yearName + " " + fields.animalsYearName + " " + fields.monthName + fields.dayName
+    }
+
+    /** 农历换算的公共部分：农历年月日数字、干支年、生肖、闰月前缀后的月名与日名。 */
+    private data class LunarFields(
+        val yearIndex: Int,
+        val monthIndex: Int,
+        val dayIndex: Int,
+        val yearName: String,
+        val monthName: String,
+        val dayName: String,
+        val animalsYearName: String,
+    )
+
+    private fun lunarFields(year: Int, month: Int, day: Int): LunarFields {
         val lDateInt = getLunarDateInt(year, month, day)
         val lYear = lDateInt / 10000
         val lMonth = (lDateInt % 10000) / 100
@@ -205,16 +218,18 @@ object LunarUtils {
             lM = "闰"
         }
         lM += LunarTables.CHINESE_NUMBER[(lMonth - 1) % 12] + "月"
-        //int leap = leapMonth(lYear);
         val lD = LunarAlmanac.getChinaDayString(lDay)
-        var animalsYear = 0
         val term2 = LunarAlmanac.solarTerm(year, 2) //立春
-        animalsYear = if (month > 2 || (month == 2 && day >= term2)) {
-            year
-        } else {
-            year - 1
-        }
-        return lY + " " + animalsYear(animalsYear) + " " + lM + lD
+        val animalsYear = if (month > 2 || (month == 2 && day >= term2)) year else year - 1
+        return LunarFields(
+            yearIndex = lYear,
+            monthIndex = lMonth,
+            dayIndex = lDay,
+            yearName = lY,
+            monthName = lM,
+            dayName = lD,
+            animalsYearName = animalsYear(animalsYear),
+        )
     }
 
     /** 农历换算的支撑区间：1900-01-31 起、2100 年止，区间外不换算。 */
@@ -239,33 +254,12 @@ object LunarUtils {
         if (isOutOfSupportedRange(year, month, day)) {
             return LunarDate(year, month, day, "", "", "", "")
         }
-        //农历节假日
-        val lDateInt = getLunarDateInt(year, month, day)
-        //得到当前年对应的农历年份
-        val lYear = lDateInt / 10000
-        //得到当前日期对应的阴历月份
-        val lMonth = (lDateInt % 10000) / 100
-        val lDay = (lDateInt - lYear * 10000 - lMonth * 100)
-        val lMonthStr = lMonth.toString().padStart(2, '0')
-        val lDayStr = lDay.toString().padStart(2, '0')
-        val lY = LunarAlmanac.cyclical(year, month, day) + "年"
-        var lM = ""
-        val testMonth = getSunDate(lYear, lMonth, lDay, false)[Calendar.MONTH] + 1
-        if (testMonth != month) {
-            lM = "闰"
-        }
-        lM += LunarTables.CHINESE_NUMBER[(lMonth - 1) % 12] + "月"
-        val lD = LunarAlmanac.getChinaDayString(lDay)
-        var animalsYear = 0
-        val term2 = LunarAlmanac.solarTerm(year, 2) //立春
-        animalsYear = if (month > 2 || (month == 2 && day >= term2)) {
-            year
-        } else {
-            year - 1
-        }
+        val fields = lunarFields(year, month, day)
+        val lMonthStr = fields.monthIndex.toString().padStart(2, '0')
+        val lDayStr = fields.dayIndex.toString().padStart(2, '0')
         //农历节假日；除夕没有固定「月日」键，按腊月最后一天单独推导
         val lunarFestival = LunarTables.LUNAR_FESTIVAL[lMonthStr + lDayStr]
-            ?: newYearEveIfAny(lYear, lMonth, lDay)
+            ?: newYearEveIfAny(fields.yearIndex, fields.monthIndex, fields.dayIndex)
         val sMonth = month.toString().padStart(2, '0')
         val sDay = day.toString().padStart(2, '0')
         //公历节假日
@@ -281,10 +275,10 @@ object LunarUtils {
             year,
             month,
             day,
-            animalsYear(animalsYear),
-            lY,
-            lM,
-            lD,
+            fields.animalsYearName,
+            fields.yearName,
+            fields.monthName,
+            fields.dayName,
             lunarFestival,
             solarFestival,
             solarTerms
@@ -320,19 +314,8 @@ object LunarUtils {
      * ArrayList<String> year年month月全月宜忌
      * */
     fun getDateFromBaseDate(days: Int): Int {
-        val year: Int
-        val month: Int
-        val day: Int
-        val cal = Calendar.getInstance()
-        cal[Calendar.YEAR] = 1900
-        cal[Calendar.MONTH] = 0
-        cal[Calendar.DAY_OF_MONTH] = 31
-        cal.add(Calendar.DATE, days)
-        year = cal[Calendar.YEAR]
-        month = cal[Calendar.MONTH] + 1
-        day = cal[Calendar.DAY_OF_MONTH]
-
-        return 10000 * year + 100 * month + day
+        val cal = calendarFromBaseDate(days)
+        return 10000 * cal[Calendar.YEAR] + 100 * (cal[Calendar.MONTH] + 1) + cal[Calendar.DAY_OF_MONTH]
     }
 
 }

@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "description": "单元测试行覆盖率门槛单一数据源：verifyUnitTestCoverage 由此读取门槛，文档表由 updateArchitectureDocs 生成。",
+  "calibrationRule": "门槛 = 实测值 - 约 2pt 缓冲，涨上去就抬；每次重校把实测值记在 measured 字段。",
+  "modules": {
+    ":app": {
+      "gate": 20.0,
+      "measured": 23.0,
+      "note": "JVM 逻辑（深链匹配 / 语义导航 / 导航分发 / 会话失效）可测；其余为 Activity / Compose 导航骨架"
+    },
+    ":security": {
+      "gate": 37.0,
+      "measured": 39.7,
+      "note": "StringFog 插桩后的产物；检测链 / 策略层可测"
+    },
+    ":core:android-platform": {
+      "gate": 32.0,
+      "measured": 34.1,
+      "note": "文件 IO / 缓存 / 摘要 / Uri 转换可测；MediaStore 主体仍依赖设备"
+    },
+    ":core:data-contract": {
+      "gate": 64.0,
+      "measured": 66.7,
+      "note": "其余为 Retrofit / DataSource 接口，无实现逻辑"
+    },
+    ":core:data-repository": {
+      "gate": 79.0,
+      "measured": 81.5,
+      "note": "2026-12-17 补测后实测"
+    },
+    ":core:domain": {
+      "gate": 94.0,
+      "measured": 96.5,
+      "note": "2026-12-17 补测后实测"
+    },
+    ":core:network": {
+      "gate": 68.0,
+      "measured": 70.2,
+      "note": "拦截器 / 日志 / 下载器 / 反序列化适配已覆盖"
+    },
+    ":core:database": {
+      "gate": 58.0,
+      "measured": 60.1,
+      "note": "映射 / LocalDataSource / KV 可测；Keystore 与迁移属设备 / 长链"
+    },
+    ":core:webview": {
+      "gate": 19.0,
+      "measured": 21.9,
+      "note": "权限 / 缓存设置 / 旁注 / 会话状态可测；WebView 容器与池主体仍依赖设备"
+    },
+    ":core:image-editor": {
+      "gate": 24.0,
+      "measured": 25.7,
+      "note": "只统计 JVM 可测部分（保存管线、权限 / 会话状态、内容解析）"
+    },
+    ":core:qrscanner": {
+      "gate": 15.0,
+      "measured": 16.0,
+      "note": "只统计 JVM 可测部分"
+    },
+    ":core:navigation-runtime": {
+      "gate": 10.0,
+      "measured": 12.2,
+      "note": "NavContentRegistry 的 inline register 只能在调用方计覆盖"
+    },
+    ":core:pet": {
+      "gate": 26.0,
+      "measured": 28.1,
+      "note": "物理 / 行为逻辑可测；绘制与 Compose 宿主天然在 JVM 外"
+    },
+    ":core:ui": {
+      "gate": 86.0,
+      "measured": 88.9,
+      "note": "映射 / 文案 / 头像 / 状态工具可测"
+    },
+    ":feature:article:impl": {
+      "gate": 63.0,
+      "measured": 65.4,
+      "note": "2026-12-17 补测重校"
+    },
+    ":feature:auth:impl": {
+      "gate": 98.0,
+      "note": "2026-12-17 重校后锁定"
+    },
+    ":feature:authenticator:impl": {
+      "gate": 83.0,
+      "measured": 85.4,
+      "note": "2026-12-17 补测重校"
+    },
+    ":feature:collection:impl": {
+      "gate": 98.0,
+      "note": "2026-12-17 重校后锁定"
+    },
+    ":feature:demo:impl": {
+      "gate": 88.0,
+      "measured": 90.7,
+      "note": "2026-12-17 补测重校"
+    },
+    ":feature:home:impl": {
+      "gate": 82.0,
+      "note": "2026-12-17 重校后锁定"
+    },
+    ":feature:picture:impl": {
+      "gate": 79.0,
+      "measured": 81.1,
+      "note": "2026-12-17 补测重校"
+    },
+    ":feature:search:impl": {
+      "gate": 94.0,
+      "note": "2026-12-17 重校后锁定"
+    },
+    ":feature:user:impl": {
+      "gate": 95.0,
+      "measured": 97.6,
+      "note": "2026-12-17 补测重校"
+    }
+  },
+  "aggregates": [
+    {
+      "id": "feature-impl",
+      "label": "feature 逻辑层（汇总）",
+      "selector": ":feature:*:impl",
+      "gate": 85.0,
+      "measured": 87.3,
+      "note": "2026-12-17 补测后 feature 汇总实测 87.3%"
+    }
+  ]
+}

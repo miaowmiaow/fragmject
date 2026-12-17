@@ -1,15 +1,18 @@
 package com.example.fragmject.app.architecture
 
+import com.example.fragmject.app.architecture.ArchitectureSupport.APP_ALLOWED_DEPENDENCIES
 import com.example.fragmject.app.architecture.ArchitectureSupport.APP_CORE_AGGREGATE_CAP
 import com.example.fragmject.app.architecture.ArchitectureSupport.APP_CORE_AGGREGATE_MODULES
 import com.example.fragmject.app.architecture.ArchitectureSupport.APP_DATA_ALLOWLIST_CAP
 import com.example.fragmject.app.architecture.ArchitectureSupport.APP_DATA_IMPORT_ALLOWLIST
-import com.example.fragmject.app.architecture.ArchitectureSupport.GUARD_RULES_PATH
+import com.example.fragmject.app.architecture.ArchitectureSupport.CORE_EXCEPTION_EDGES
 import com.example.fragmject.app.architecture.ArchitectureSupport.MAX_FILE_LINES
+import com.example.fragmject.app.architecture.ArchitectureSupport.POLICY_MODULE_PATHS
 import com.example.fragmject.app.architecture.ArchitectureSupport.WARN_FILE_LINES
 import com.example.fragmject.app.architecture.ArchitectureSupport.isFeatureApi
 import com.example.fragmject.app.architecture.ArchitectureSupport.isFeatureImpl
 import com.example.fragmject.app.architecture.ArchitectureSupport.productionFiles
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -171,39 +174,31 @@ class ArchitectureGuardTest {
     /**
      * 规则 31：core→core 登记例外与 `dependencies-policy.md` §6.6 双向一致。
      *
-     * 例外边的唯一来源是守卫文件中的 `CORE_EXCEPTION_EDGES`；守卫只从「常规边 ∪ 例外」的合并结果判定，
-     * 因此新增 core 例外必然经过该集合。
-     * - 正向：每条例外边在 §6.6 有一行同时引用两端模块的登记；未登记即失败。
-     * - 反向：§6.6 中以「`core:A` 依赖 `core:B`」声明的边必须是守卫中的例外；残留的已删除例外即失败。
+     * 例外边的唯一来源是单一数据源 `config/architecture-policy.json` 的 `coreExceptions`；
+     * 守卫只从「常规边 ∪ 例外」的合并结果判定，因此新增 core 例外必然经过该配置。
+     * - 正向：每条例外边在 §6.6 有一行同时引用两端模块的登记（由 `updateArchitectureDocs` 生成）；未登记即失败。
+     * - 反向：§6.6 中以「`core:A` 依赖 `core:B`」声明的边必须是配置中的例外；残留的已删除例外即失败。
      *
-     * 这是文本级检查（读取守卫源码与文档），与规则 21 的白名单做法一致。
      * 选择器自检：解析结果为空即失败，防止正则或路径失效后静默放行。
      */
     @Test
     fun `core exception edges are registered in dependencies policy both ways`() {
-        val guardSource = java.io.File(GUARD_RULES_PATH).readText()
-        val block = guardSource
-            .substringAfter("CORE_EXCEPTION_EDGES: Set<Pair<String, String>> = setOf(", "")
-            .substringBefore("\n)")
-        val edges = Regex("\"(:core:[a-z-]+)\"\\s*to\\s*\"(:core:[a-z-]+)\"")
-            .findAll(block)
-            .map { it.groupValues[1] to it.groupValues[2] }
-            .toSet()
-        assertTrue("未从守卫解析到 CORE_EXCEPTION_EDGES，规则 31 选择器失效", edges.isNotEmpty())
+        val edges = CORE_EXCEPTION_EDGES
+        assertTrue("未从 config/architecture-policy.json 读取到 coreExceptions，规则 31 选择器失效", edges.isNotEmpty())
 
         val policy = java.io.File("../docs/dependencies-policy.md").readText()
         val section = policy.substringAfter("### 6.6 例外管理", "").substringBefore("\n### ")
         val rows = section.lines().filter { it.startsWith("|") }
         assertTrue("dependencies-policy.md §6.6 表格未找到，规则 31 选择器失效", rows.isNotEmpty())
 
-        // 守卫中模块名带前导冒号（:core:ui），文档中写作 `core:ui`，匹配前统一去掉冒号
+        // 配置中模块名带前导冒号（:core:ui），文档中写作 `core:ui`，匹配前统一去掉冒号
         val unregistered = edges.filterNot { (from, to) ->
             val a = "`${from.removePrefix(":")}`"
             val b = "`${to.removePrefix(":")}`"
             rows.any { a in it && b in it }
         }
         assertTrue(
-            "守卫登记例外未在 dependencies-policy.md §6.6 登记，请补登记行：$unregistered",
+            "配置中的 core 例外未在 dependencies-policy.md §6.6 登记，请补登记行：$unregistered",
             unregistered.isEmpty(),
         )
 
@@ -215,7 +210,7 @@ class ArchitectureGuardTest {
         }.toSet()
         val stale = declaredInDoc - edges
         assertTrue(
-            "dependencies-policy.md §6.6 声明了守卫中不存在的 core 例外（残留或未同步）：$stale",
+            "dependencies-policy.md §6.6 声明了配置中不存在的 core 例外（残留或未同步）：$stale",
             stale.isEmpty(),
         )
     }
@@ -226,25 +221,18 @@ class ArchitectureGuardTest {
      * 规则 31 只覆盖 core→core 例外，app 侧新增的边没有登记流程——`app → core:pet` 一度只能靠
      * `layering.md` 的一句说明和守卫注释，两处文档各写一半，删了注释也没人发现。
      *
-     * 判定方式：从守卫源码解析 `APP_ALLOWED_DEPENDENCIES`，减去「数据 / 运行时聚合」白名单
-     * （这些边是 Hilt 聚合与导航装配的必需品，无需逐条写理由），剩下的每条 `:core:x` 边
-     * 都必须在 §6.6 有一行登记。
+     * 判定方式：从单一数据源读取 `appAllowed`，减去「数据 / 运行时聚合」白名单
+     * （`appAggregates`，这些边是 Hilt 聚合与导航装配的必需品，无需逐条写理由），
+     * 剩下的每条 `:core:x` 边都必须在 §6.6 有一行登记（理由来自 `appCapabilityReasons`）。
      *
-     * 新增 core 边先登记到 §6.6；**能力型**边（如装饰层、引擎）只写登记行即可，说明「为什么不用契约」。
-     * 确属 Hilt / 导航装配的聚合边，登记之外还要把 [APP_CORE_AGGREGATE_CAP] 调高——上限只允许收缩
+     * 新增 core 边先登记到配置并生成文档；**能力型**边只写登记行 + 理由即可。
+     * 确属 Hilt / 导航装配的聚合边，需同时把 [APP_CORE_AGGREGATE_CAP] 调高——上限只允许收缩
      * （见 `app core aggregate allowlist only shrinks`），放宽是必须写明理由的动作，不能只往集合里加一行。
      */
     @Test
     fun `app core edges are either aggregates or registered in dependencies policy`() {
-        val guardSource = java.io.File(GUARD_RULES_PATH).readText()
-        val block = guardSource
-            .substringAfter("APP_ALLOWED_DEPENDENCIES: Set<String> = setOf(", "")
-            .substringBefore("\n)")
-        val appCoreEdges = Regex("\"(:core:[a-z-]+)\"")
-            .findAll(block)
-            .map { it.groupValues[1] }
-            .toSet()
-        assertTrue("未从守卫解析到 APP_ALLOWED_DEPENDENCIES 的 core 边，规则 31b 选择器失效", appCoreEdges.isNotEmpty())
+        val appCoreEdges = APP_ALLOWED_DEPENDENCIES.filter { it.startsWith(":core:") }.toSet()
+        assertTrue("未从 config/architecture-policy.json 读取到 appAllowed 的 core 边，规则 31b 选择器失效", appCoreEdges.isNotEmpty())
 
         val policy = java.io.File("../docs/dependencies-policy.md").readText()
         val section = policy.substringAfter("### 6.6 例外管理", "").substringBefore("\n### ")
@@ -261,6 +249,21 @@ class ArchitectureGuardTest {
             "app→core 的能力型依赖未在 dependencies-policy.md §6.6 登记：$unregistered。" +
                 "若是数据/Hilt 聚合模块，先登记到 §6.6，并同时调高 APP_CORE_AGGREGATE_CAP（PR 中说明理由）。",
             unregistered.isEmpty(),
+        )
+    }
+
+    /** 策略数据源的模块集合必须与 settings.gradle.kts 的 include 列表一致，防止配置漏登模块。 */
+    @Test
+    fun `architecture policy modules match settings includes`() {
+        val settings = java.io.File(ArchitectureSupport.repoRoot(), "settings.gradle.kts").readText()
+        val included = Regex("""include\("(:[^"]+)"\)""").findAll(settings)
+            .map { it.groupValues[1] }
+            .toSet()
+        assertTrue("未从 settings.gradle.kts 解析到任何 include", included.isNotEmpty())
+        assertEquals(
+            "config/architecture-policy.json 的 modules 与 settings.gradle.kts include 不一致",
+            included,
+            POLICY_MODULE_PATHS,
         )
     }
 }

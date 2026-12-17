@@ -26,6 +26,8 @@ dependencies {
     // tree API（MethodNode / InsnList）是独立构件 asm-tree，只依赖 asm 会缺包
     implementation(libs.asm)
     implementation(libs.asm.tree)
+    // 架构策略 / 覆盖率门槛 JSON 的解析（单一数据源 config/*.json）
+    implementation(libs.kotlinx.serialization.json)
 
     // 守卫判定规则（GuardRules）的纯 JVM 单测，不进入任何运行时 classpath
     testImplementation(libs.junit)
@@ -41,6 +43,16 @@ tasks.withType<Test>().configureEach {
             .file("../../shell/src/main/java/com/example/shell/ShellCodec.java")
             .asFile.absolutePath,
     )
+    // 单一数据源与仓库根路径：单测直接读取真实配置与 settings.gradle.kts 做一致性校验
+    systemProperty(
+        "fragmject.architecturePolicy",
+        layout.projectDirectory.file("../../config/architecture-policy.json").asFile.absolutePath,
+    )
+    systemProperty(
+        "fragmject.coverageGates",
+        layout.projectDirectory.file("../../config/coverage-gates.json").asFile.absolutePath,
+    )
+    systemProperty("fragmject.repoRoot", layout.projectDirectory.file("../..").asFile.absolutePath)
 }
 
 gradlePlugin {
@@ -96,6 +108,10 @@ gradlePlugin {
         register("dependencyGuard") {
             id = libs.plugins.fragmject.android.dependency.guard.get().pluginId
             implementationClass = "com.example.fragmject.convention.FragmjectAndroidDependencyGuardPlugin"
+        }
+        register("coverageGate") {
+            id = libs.plugins.fragmject.android.coverage.gate.get().pluginId
+            implementationClass = "com.example.fragmject.convention.FragmjectAndroidCoverageGatePlugin"
         }
         register("roborazzi") {
             // 截图基线对比：默认 verify，-ProborazziRecord=true 时更新基线

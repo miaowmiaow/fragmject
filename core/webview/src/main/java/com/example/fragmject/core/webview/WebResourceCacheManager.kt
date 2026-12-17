@@ -10,7 +10,6 @@ import com.example.fragmject.core.android.platform.cache.CacheUtils
 import com.example.fragmject.core.android.platform.file.FileUtils
 import com.example.fragmject.core.android.platform.log.LogSanitizer
 import com.example.fragmject.core.domain.repository.DownloadRepository
-import com.example.fragmject.core.domain.repository.DownloadResource
 import com.example.fragmject.core.domain.session.CookieStore
 import com.example.fragmject.core.domain.system.WebCacheCleaner
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -57,7 +56,6 @@ class WebResourceCacheManager @Inject constructor(
 
     companion object {
         private const val TAG = "WebResourceCache"
-        private const val DOWNLOAD_TIMEOUT_MS = 8_000L
 
         /**
          * mtime 回写的最小间隔。
@@ -334,7 +332,7 @@ class WebResourceCacheManager @Inject constructor(
         val headers = request.requestHeaders
         val host = request.url.host.orEmpty()
         val key = cacheKey(cachePath, WebCachePolicy.resourceEntryName(url, credentialed = false))
-        val job = appScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+        launchDeduped(key) {
             try {
                 downloadSemaphore.withPermit {
                     fetcher.fetch(cachePath, url, referer, headers, host)
@@ -343,6 +341,15 @@ class WebResourceCacheManager @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "resource fill failed: ${LogSanitizer.url(url)}", e)
+            }
+        }
+    }
+
+    /** 按 key 去重启动后台下载：同一 key 只保留首个任务，其余取消。 */
+    private fun launchDeduped(key: String, block: suspend () -> Unit) {
+        val job = appScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+            try {
+                block()
             } finally {
                 // 仅当表项仍是本协程时才移除，防止被取消的协程误删正在运行的表项
                 coroutineContext[Job]?.let { inFlightDownloads.remove(key, it) }
@@ -375,9 +382,9 @@ class WebResourceCacheManager @Inject constructor(
         val headers = htmlFillHeaders(url, request)
         val tmpFileName = fileName + HTML_TMP_SUFFIX
         val tmpFile = File(cachePath, tmpFileName)
-        val job = appScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+        launchDeduped(cacheKey(cachePath, fileName)) {
             try {
-                val resource = withTimeoutOrNull(DOWNLOAD_TIMEOUT_MS.milliseconds) {
+                val resource = withTimeoutOrNull(WEB_CACHE_FILL_TIMEOUT_MS.milliseconds) {
                     downloadSemaphore.withPermit {
                         downloader.downloadResource(url, cachePath, tmpFileName, headers)
                     }
@@ -386,7 +393,7 @@ class WebResourceCacheManager @Inject constructor(
                 if (downloaded == null) {
                     debugLog("html fill MISS key=${fileName.take(8)} result=${resource?.result?.success}")
                     tmpFile.delete()
-                    return@launch
+                    return@launchDeduped
                 }
                 if (!isStorableHtml(downloaded.responseHeaders)) {
                     debugLog(
@@ -396,14 +403,14 @@ class WebResourceCacheManager @Inject constructor(
                             "ct=${downloaded.responseHeaders.headerValue("Content-Type")}",
                     )
                     tmpFile.delete()
-                    return@launch
+                    return@launchDeduped
                 }
                 val target = File(cachePath, fileName)
                 if (target.exists()) target.delete()
                 if (!tmpFile.renameTo(target)) {
                     debugLog("html fill RENAME FAIL key=${fileName.take(8)}")
                     tmpFile.delete()
-                    return@launch
+                    return@launchDeduped
                 }
                 debugLog("html fill STORED key=${fileName.take(8)}")
                 target.setLastModified(System.currentTimeMillis())
@@ -413,22 +420,9 @@ class WebResourceCacheManager @Inject constructor(
             } catch (e: Exception) {
                 Log.e(TAG, "Html download failed: ${LogSanitizer.url(url)}", e)
                 tmpFile.delete()
-            } finally {
-                // 仅当表项仍是本协程时才移除，防止被取消的协程误删正在运行的表项
-                coroutineContext[Job]?.let { inFlightDownloads.remove(cacheKey(cachePath, fileName), it) }
             }
         }
-        val existing = inFlightDownloads.putIfAbsent(cacheKey(cachePath, fileName), job)
-        if (existing != null) {
-            job.cancel()
-        } else {
-            job.start()
-        }
     }
-
-    /** 下载产出了可用的完整文件时返回结果，否则返回 null。 */
-    private fun DownloadResource?.takeIfDownloaded(file: File): DownloadResource? =
-        this?.takeIf { it.result.success && file.isFile && file.length() > 0L }
 
     /** HTML 落盘闸门：源站策略 + 必须是 HTML 文档。 */
     private fun isStorableHtml(headers: Map<String, String>): Boolean =

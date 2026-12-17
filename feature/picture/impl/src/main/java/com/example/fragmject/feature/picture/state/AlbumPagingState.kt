@@ -168,28 +168,12 @@ internal class AlbumPagingState(
         val albumId = currentAlbumId ?: return
         val loaded = mediaMap[albumId] ?: return
         if (hasMoreMap[albumId] == false) return
-        val version = ++albumLoadVersion
-        _isLoadingMore.value = true
-        loadMoreJob = scope.launch {
-            try {
-                val page = albumRepository.queryImages(
-                    albumId = albumId,
-                    offset = loaded.size,
-                    limit = PAGE_SIZE,
-                )
-                if (version != albumLoadVersion || currentAlbumId != albumId) return@launch
-                applyPage(albumId, page, reset = false)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "load more failed: $albumId", e)
-                if (version == albumLoadVersion) _loadMoreError.value = true
-            } finally {
-                if (version == albumLoadVersion && currentAlbumId == albumId) {
-                    _isLoadingMore.value = false
-                }
-            }
-        }
+        launchPageLoad(
+            albumId = albumId,
+            offset = loaded.size,
+            reset = false,
+            failureLog = "load more failed",
+        )
     }
 
     /** 加载更多失败后的显式重试；首屏失败时重新走第一页。 */
@@ -291,23 +275,35 @@ internal class AlbumPagingState(
 
     private fun loadFirstPage(albumId: String) {
         loadMoreJob?.cancel()
+        launchPageLoad(
+            albumId = albumId,
+            offset = 0,
+            reset = true,
+            failureLog = "load first page failed",
+        )
+    }
+
+    /** 启动一页加载任务：`reset = true` 为首屏（先清空分页态），否则为追加。 */
+    private fun launchPageLoad(albumId: String, offset: Int, reset: Boolean, failureLog: String) {
         val version = ++albumLoadVersion
         _isLoadingMore.value = true
-        _hasMore.value = false
-        _loadMoreError.value = false
+        if (reset) {
+            _hasMore.value = false
+            _loadMoreError.value = false
+        }
         loadMoreJob = scope.launch {
             try {
                 val page = albumRepository.queryImages(
                     albumId = albumId,
-                    offset = 0,
+                    offset = offset,
                     limit = PAGE_SIZE,
                 )
                 if (version != albumLoadVersion || currentAlbumId != albumId) return@launch
-                applyPage(albumId, page, reset = true)
+                applyPage(albumId, page, reset = reset)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "load first page failed: $albumId", e)
+                Log.e(TAG, "$failureLog: $albumId", e)
                 if (version == albumLoadVersion) _loadMoreError.value = true
             } finally {
                 if (version == albumLoadVersion && currentAlbumId == albumId) {

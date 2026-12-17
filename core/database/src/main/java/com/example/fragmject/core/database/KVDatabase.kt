@@ -43,10 +43,8 @@ abstract class KVDatabase : RoomDatabase() {
         internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
 
         private fun executeSql(connection: SQLiteConnection, sql: String) {
-            val statement = connection.prepare(sql)
-            statement.use { statement ->
-                statement.step()
-            }
+            val stmt = connection.prepare(sql)
+            stmt.use { it.step() }
         }
 
         /** 构建数据库实例（由 Hilt DatabaseModule 调用并持有单例）。 */
@@ -93,7 +91,7 @@ abstract class KVDatabase : RoomDatabase() {
 
     suspend fun getValue(key: String): String {
         return try {
-            kvDao().findByKey(key)?.value ?: ""
+            kvDao().findByKey(key)?.value.orEmpty()
         } catch (e: SQLiteException) {
             Log.e("KVDatabase", "getValue failed: key=$key", e)
             ""
@@ -101,6 +99,6 @@ abstract class KVDatabase : RoomDatabase() {
     }
 
     fun observeValue(key: String): Flow<String> {
-        return kvDao().observeByKey(key).map { it?.value ?: "" }
+        return kvDao().observeByKey(key).map { it?.value.orEmpty() }
     }
 }

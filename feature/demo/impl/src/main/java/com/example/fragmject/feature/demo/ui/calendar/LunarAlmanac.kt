@@ -50,53 +50,18 @@ internal object LunarAlmanac {
     internal fun getConstellation(month: Int, day: Int): String { //计算星座
         val date = month * 100 + day
         return when (date) {
-            in 120..218 -> {
-                LunarTables.CONSTELLATIONS[1]
-            }
-
-            in 219..320 -> {
-                LunarTables.CONSTELLATIONS[2]
-            }
-
-            in 321..419 -> {
-                LunarTables.CONSTELLATIONS[3]
-            }
-
-            in 420..520 -> {
-                LunarTables.CONSTELLATIONS[4]
-            }
-
-            in 521..620 -> {
-                LunarTables.CONSTELLATIONS[5]
-            }
-
-            in 621..721 -> {
-                LunarTables.CONSTELLATIONS[6]
-            }
-
-            in 722..822 -> {
-                LunarTables.CONSTELLATIONS[7]
-            }
-
-            in 823..922 -> {
-                LunarTables.CONSTELLATIONS[8]
-            }
-
-            in 923..1022 -> {
-                LunarTables.CONSTELLATIONS[9]
-            }
-
-            in 1023..1121 -> {
-                LunarTables.CONSTELLATIONS[10]
-            }
-
-            in 1122..1221 -> {
-                LunarTables.CONSTELLATIONS[11]
-            }
-
-            else -> {
-                LunarTables.CONSTELLATIONS[0]
-            }
+            in 120..218 -> LunarTables.CONSTELLATIONS[1]
+            in 219..320 -> LunarTables.CONSTELLATIONS[2]
+            in 321..419 -> LunarTables.CONSTELLATIONS[3]
+            in 420..520 -> LunarTables.CONSTELLATIONS[4]
+            in 521..620 -> LunarTables.CONSTELLATIONS[5]
+            in 621..721 -> LunarTables.CONSTELLATIONS[6]
+            in 722..822 -> LunarTables.CONSTELLATIONS[7]
+            in 823..922 -> LunarTables.CONSTELLATIONS[8]
+            in 923..1022 -> LunarTables.CONSTELLATIONS[9]
+            in 1023..1121 -> LunarTables.CONSTELLATIONS[10]
+            in 1122..1221 -> LunarTables.CONSTELLATIONS[11]
+            else -> LunarTables.CONSTELLATIONS[0]
         }
     }
 
@@ -122,26 +87,12 @@ internal object LunarAlmanac {
         //return 0;
     }
 
-    internal fun jcrt(d: String): String {
-        var jcrjxt = ""
-        val yj0 = "宜:\t"
-        val yj1 = "忌:\t"
-        val br = "-"
-        //String yj0 = "",yj1 = "",br = "-";
-        if (d == "建") jcrjxt = yj0 + LunarTables.YI[0] + br + yj1 + LunarTables.JI[0]
-        if (d == "除") jcrjxt = yj0 + LunarTables.YI[1] + br + yj1 + LunarTables.JI[1]
-        if (d == "满") jcrjxt = yj0 + LunarTables.YI[2] + br + yj1 + LunarTables.JI[2]
-        if (d == "平") jcrjxt = yj0 + LunarTables.YI[3] + br + yj1 + LunarTables.JI[3]
-        if (d == "定") jcrjxt = yj0 + LunarTables.YI[4] + br + yj1 + LunarTables.JI[4]
-        if (d == "执") jcrjxt = yj0 + LunarTables.YI[5] + br + yj1 + LunarTables.JI[5]
-        if (d == "破") jcrjxt = yj0 + LunarTables.YI[6] + br + yj1 + LunarTables.JI[6]
-        if (d == "危") jcrjxt = yj0 + LunarTables.YI[7] + br + yj1 + LunarTables.JI[7]
-        if (d == "成") jcrjxt = yj0 + LunarTables.YI[8] + br + yj1 + LunarTables.JI[8]
-        if (d == "收") jcrjxt = yj0 + LunarTables.YI[9] + br + yj1 + LunarTables.JI[9]
-        if (d == "开") jcrjxt = yj0 + LunarTables.YI[10] + br + yj1 + LunarTables.JI[10]
-        if (d == "闭") jcrjxt = yj0 + LunarTables.YI[11] + br + yj1 + LunarTables.JI[11]
+    private const val DAY_OFFICERS = "建除满平定执破危成收开闭"
 
-        return jcrjxt
+    internal fun jcrt(d: String): String {
+        val index = DAY_OFFICERS.indexOf(d)
+        if (index < 0) return ""
+        return "宜:\t${LunarTables.YI[index]}-忌:\t${LunarTables.JI[index]}"
     }
 
     /* num_y%12, num_m%12, num_d%12, num_y%10, num_d%10
@@ -242,20 +193,7 @@ internal object LunarAlmanac {
             numD = (LunarUtils.getDaysOfTwoDate(1900, 1, 1, year, month, 1) + 10) + i
 
             mLDay++
-            var str = calConv2(
-                numY % 12,
-                numM % 12,
-                numD % 12,
-                numY % 10,
-                numD % 10,
-                mLMonth,
-                mLDay - 1
-            )
-            if (str == null) {
-                val `var` = LunarTables.JC[numM % 12][numD % 12]
-                str = jcrt(`var`)
-            }
-            yiji.add(str)
+            yiji.add(yiJiText(numY, numM, numD, mLMonth, mLDay - 1))
         }
 
         return yiji
@@ -264,8 +202,8 @@ internal object LunarAlmanac {
     /*
      * 公历某日宜忌
      * */
-    internal fun getYiJi(year: Int, month: Int, day: Int): String {
-        var day = day
+    internal fun getYiJi(year: Int, month: Int, dayOfMonth: Int): String {
+        var day = dayOfMonth
         var numY = -1
         var numM = (year - 1900) * 12 + month - 1 + 12
         var mLMonth: Int
@@ -297,13 +235,13 @@ internal object LunarAlmanac {
         mLDay = (`var` - mLYear * 10000 - mLMonth * 100)
 
 
-        var str =
-            calConv2(numY % 12, numM % 12, numD % 12, numY % 10, numD % 10, mLMonth, mLDay)
-        if (str == null) {
-            str = jcrt(LunarTables.JC[numM % 12][numD % 12])
-        }
-        return str
+        return yiJiText(numY, numM, numD, mLMonth, mLDay)
     }
+
+    /** 干支相冲 / 上朔 / 杨公忌命中返回禁忌文案，否则按十二建除查宜忌。 */
+    private fun yiJiText(numY: Int, numM: Int, numD: Int, lunarMonth: Int, lunarDay: Int): String =
+        calConv2(numY % 12, numM % 12, numD % 12, numY % 10, numD % 10, lunarMonth, lunarDay)
+            ?: jcrt(LunarTables.JC[numM % 12][numD % 12])
 
     /*
      * 计算距离1900年12月31日days天后的日期

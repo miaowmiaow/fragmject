@@ -201,22 +201,18 @@ private fun CompactMainScreen(
     spec: MainPaneSpec,
     onNavClick: (Int) -> Unit,
 ) {
-    val navItems = spec.navItems
-    val navIndex = spec.navIndex
-    val hotKeyResult = spec.hotKeyResult
-    val homeListState = spec.homeListState
     Scaffold(
         topBar = {
             SearchBar(
-                data = hotKeyResult,
-                autoScrollEnabled = !homeListState.isScrollInProgress,
+                data = spec.hotKeyResult,
+                autoScrollEnabled = !spec.homeListState.isScrollInProgress,
             )
         },
         bottomBar = {
             NavigationBar(modifier = Modifier.shadow(5.dp)) {
-                navItems.forEachIndexed { index, item ->
+                spec.navItems.forEachIndexed { index, item ->
                     NavigationBarItem(
-                        selected = navIndex == index,
+                        selected = spec.navIndex == index,
                         onClick = { onNavClick(index) },
                         icon = { NavIcon(item) },
                         label = { Text(item.label, fontSize = 13.sp, lineHeight = 1.4.em) },
@@ -226,9 +222,9 @@ private fun CompactMainScreen(
         }
     ) { innerPadding ->
         MainContent(
-            navIndex,
-            navItems,
-            homeListState,
+            spec.navIndex,
+            spec.navItems,
+            spec.homeListState,
             Modifier.padding(innerPadding)
         )
     }
@@ -243,10 +239,6 @@ private fun MediumMainScreen(
     spec: MainPaneSpec,
     onNavClick: (Int) -> Unit,
 ) {
-    val navItems = spec.navItems
-    val navIndex = spec.navIndex
-    val hotKeyResult = spec.hotKeyResult
-    val homeListState = spec.homeListState
     Row(modifier = Modifier.fillMaxSize()) {
         Surface(
             modifier = Modifier
@@ -255,13 +247,13 @@ private fun MediumMainScreen(
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 1.dp,
         ) {
-            NavigationDrawerContent(navItems, navIndex, onNavClick)
+            NavigationDrawerContent(spec.navItems, spec.navIndex, onNavClick)
         }
         ContentPane(
-            navItems = navItems,
-            navIndex = navIndex,
-            hotKeyResult = hotKeyResult,
-            homeListState = homeListState,
+            navItems = spec.navItems,
+            navIndex = spec.navIndex,
+            hotKeyResult = spec.hotKeyResult,
+            homeListState = spec.homeListState,
             modifier = Modifier.fillMaxSize(),
         )
     }
@@ -279,17 +271,13 @@ private fun ExpandedMainScreen(
     onClearDetail: () -> Unit,
     detailContent: @Composable (NavKey) -> Unit,
 ) {
-    val navItems = spec.navItems
-    val navIndex = spec.navIndex
-    val hotKeyResult = spec.hotKeyResult
-    val homeListState = spec.homeListState
     PermanentNavigationDrawer(
         drawerContent = {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 1.dp,
             ) {
-                NavigationDrawerContent(navItems, navIndex, onNavClick)
+                NavigationDrawerContent(spec.navItems, spec.navIndex, onNavClick)
             }
         }
     ) {
@@ -306,10 +294,10 @@ private fun ExpandedMainScreen(
         BackHandler(enabled = detailOpen) { onClearDetail() }
         Row(modifier = Modifier.fillMaxSize().clipToBounds()) {
             ContentPane(
-                navItems = navItems,
-                navIndex = navIndex,
-                hotKeyResult = hotKeyResult,
-                homeListState = homeListState,
+                navItems = spec.navItems,
+                navIndex = spec.navIndex,
+                hotKeyResult = spec.hotKeyResult,
+                homeListState = spec.homeListState,
                 modifier = Modifier.fillMaxWidth(listFraction).fillMaxHeight(),
             )
             AnimatedVisibility(

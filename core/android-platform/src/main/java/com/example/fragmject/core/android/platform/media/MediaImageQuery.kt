@@ -60,7 +60,7 @@ internal object MediaImageQuery {
                     buckets[bucketId] = existing?.copy(count = existing.count + 1)
                         ?: MediaBucketRow(
                             id = bucketId,
-                            name = cursor.getString(bucketNameCol) ?: "",
+                            name = cursor.getString(bucketNameCol).orEmpty(),
                             coverUri = ContentUris.withAppendedId(
                                 uri,
                                 cursor.getLong(idCol),
@@ -227,12 +227,12 @@ internal object MediaImageQuery {
             rows.add(
                 MediaRow(
                     uri = ContentUris.withAppendedId(uri, id).toString(),
-                    bucket = getString(bucketCol) ?: "",
-                    displayName = getString(displayNameCol) ?: "",
+                    bucket = getString(bucketCol).orEmpty(),
+                    displayName = getString(displayNameCol).orEmpty(),
                     size = size,
                     width = getInt(widthCol),
                     height = getInt(heightCol),
-                    mimeType = getString(mimeTypeCol) ?: "",
+                    mimeType = getString(mimeTypeCol).orEmpty(),
                     dateModified = getLong(dateModifiedCol),
                 )
             )

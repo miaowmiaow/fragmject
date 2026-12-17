@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "description": "模块依赖治理单一数据源：守卫（verifyModuleDependencies）、架构测试、文档生成均读取本文件。修改后运行 ./gradlew updateArchitectureDocs 同步文档。",
+  "modules": {
+    ":app": { "kind": "app", "package": "com.example.fragmject.app" },
+    ":security": { "kind": "standalone", "package": "com.example.security" },
+    ":shell": { "kind": "tooling", "package": "com.example.shell" },
+    ":benchmark": { "kind": "test-only", "package": "com.example.fragmject.benchmark" },
+    ":core:model": { "kind": "core", "package": "com.example.fragmject.core.model" },
+    ":core:domain": { "kind": "core", "package": "com.example.fragmject.core.domain" },
+    ":core:data-contract": { "kind": "core", "package": "com.example.fragmject.core.data.contract" },
+    ":core:data-repository": { "kind": "core", "package": "com.example.fragmject.core.data.repository" },
+    ":core:database": { "kind": "core", "package": "com.example.fragmject.core.database" },
+    ":core:network": { "kind": "core", "package": "com.example.fragmject.core.network" },
+    ":core:android-platform": { "kind": "core", "package": "com.example.fragmject.core.android.platform" },
+    ":core:webview": { "kind": "core", "package": "com.example.fragmject.core.webview" },
+    ":core:qrscanner": { "kind": "core", "package": "com.example.fragmject.core.qrscanner" },
+    ":core:image-editor": { "kind": "core", "package": "com.example.fragmject.core.image.editor" },
+    ":core:navigation-contract": { "kind": "core", "package": "com.example.fragmject.core.navigation.contract" },
+    ":core:navigation-runtime": { "kind": "core", "package": "com.example.fragmject.core.navigation.runtime" },
+    ":core:designsystem": { "kind": "core", "package": "com.example.fragmject.core.designsystem" },
+    ":core:ui": { "kind": "core", "package": "com.example.fragmject.core.ui" },
+    ":core:pet": { "kind": "core", "package": "com.example.fragmject.core.pet" },
+    ":core:testing": { "kind": "core", "package": "com.example.fragmject.core.testing" },
+    ":feature:article:api": { "kind": "feature-api", "package": "com.example.fragmject.feature.article" },
+    ":feature:article:impl": { "kind": "feature-impl", "package": "com.example.fragmject.feature.article" },
+    ":feature:auth:api": { "kind": "feature-api", "package": "com.example.fragmject.feature.auth" },
+    ":feature:auth:impl": { "kind": "feature-impl", "package": "com.example.fragmject.feature.auth" },
+    ":feature:authenticator:api": { "kind": "feature-api", "package": "com.example.fragmject.feature.authenticator" },
+    ":feature:authenticator:impl": { "kind": "feature-impl", "package": "com.example.fragmject.feature.authenticator" },
+    ":feature:collection:api": { "kind": "feature-api", "package": "com.example.fragmject.feature.collection" },
+    ":feature:collection:impl": { "kind": "feature-impl", "package": "com.example.fragmject.feature.collection" },
+    ":feature:demo:api": { "kind": "feature-api", "package": "com.example.fragmject.feature.demo" },
+    ":feature:demo:impl": { "kind": "feature-impl", "package": "com.example.fragmject.feature.demo" },
+    ":feature:home:api": { "kind": "feature-api", "package": "com.example.fragmject.feature.home" },
+    ":feature:home:impl": { "kind": "feature-impl", "package": "com.example.fragmject.feature.home" },
+    ":feature:picture:api": { "kind": "feature-api", "package": "com.example.fragmject.feature.picture" },
+    ":feature:picture:impl": { "kind": "feature-impl", "package": "com.example.fragmject.feature.picture" },
+    ":feature:search:api": { "kind": "feature-api", "package": "com.example.fragmject.feature.search" },
+    ":feature:search:impl": { "kind": "feature-impl", "package": "com.example.fragmject.feature.search" },
+    ":feature:user:api": { "kind": "feature-api", "package": "com.example.fragmject.feature.user" },
+    ":feature:user:impl": { "kind": "feature-impl", "package": "com.example.fragmject.feature.user" }
+  },
+  "appAllowed": [
+    ":security",
+    ":core:data-repository",
+    ":core:database",
+    ":core:designsystem",
+    ":core:domain",
+    ":core:navigation-runtime",
+    ":core:navigation-contract",
+    ":core:network",
+    ":core:webview",
+    ":core:pet",
+    ":feature:article:impl",
+    ":feature:authenticator:impl",
+    ":feature:auth:impl",
+    ":feature:collection:impl",
+    ":feature:demo:impl",
+    ":feature:home:impl",
+    ":feature:search:impl",
+    ":feature:user:impl",
+    ":feature:picture:impl",
+    ":feature:article:api",
+    ":feature:authenticator:api",
+    ":feature:auth:api",
+    ":feature:collection:api",
+    ":feature:demo:api",
+    ":feature:home:api",
+    ":feature:search:api",
+    ":feature:user:api",
+    ":feature:picture:api"
+  ],
+  "featureAllowedCore": [
+    ":core:designsystem",
+    ":core:domain",
+    ":core:image-editor",
+    ":core:model",
+    ":core:navigation-runtime",
+    ":core:navigation-contract",
+    ":core:qrscanner",
+    ":core:ui",
+    ":core:webview"
+  ],
+  "featureApiAllowedCore": [
+    ":core:navigation-contract"
+  ],
+  "coreBase": {
+    ":core:model": [],
+    ":core:android-platform": [],
+    ":core:navigation-contract": [],
+    ":core:navigation-runtime": [],
+    ":core:designsystem": [],
+    ":core:data-contract": [":core:model"],
+    ":core:domain": [":core:model"],
+    ":core:database": [":core:android-platform", ":core:data-contract", ":core:model"],
+    ":core:network": [":core:android-platform", ":core:data-contract", ":core:model"],
+    ":core:data-repository": [":core:domain", ":core:android-platform", ":core:data-contract", ":core:model"],
+    ":core:pet": [":core:designsystem"],
+    ":core:ui": [":core:designsystem"],
+    ":core:image-editor": [":core:domain", ":core:android-platform"],
+    ":core:qrscanner": [],
+    ":core:webview": [":core:android-platform", ":core:domain"],
+    ":core:testing": []
+  },
+  "coreExceptions": [
+    {
+      "from": ":core:database",
+      "to": ":core:domain",
+      "reason": "database 直接实现 domain 端口（History/Schedule/Theme/OtpAccount 均无中间透传层），domain 为纯契约层，数据实现依赖领域抽象方向正确"
+    },
+    {
+      "from": ":core:network",
+      "to": ":core:domain",
+      "reason": "network 依赖 domain 仅为引用 CookieStore 共享会话契约（WebView 登录后由 OkHttp 复用）；实现唯一在 core:webview（经 Hilt @Binds 绑定），network 只注入使用，规则 15 在源码层二次拦截 network 内出现 CookieStore 实现类"
+    },
+    {
+      "from": ":core:ui",
+      "to": ":core:model",
+      "reason": "ArticleFeedMapper 展示领域模型；只允许这一条例外边，不得下探 data-repository / network / database"
+    },
+    {
+      "from": ":core:ui",
+      "to": ":core:domain",
+      "reason": "CollectInteraction 引用 domain 的 CollectState 契约；业务文案/图标必须参数化可覆盖（ArticleFeedLabels / FeedCard），不得下探 data-repository / network / database"
+    },
+    {
+      "from": ":core:testing",
+      "to": ":core:domain",
+      "reason": "共享认证测试 fake 需要领域端口类型（AuthGateway / UserRepository / CookieStore）；只被 testImplementation 消费，不进生产包"
+    }
+  ],
+  "appAggregates": [
+    ":core:data-repository",
+    ":core:database",
+    ":core:network",
+    ":core:designsystem",
+    ":core:domain",
+    ":core:navigation-contract",
+    ":core:navigation-runtime"
+  ],
+  "appAggregateCap": 7,
+  "appCapabilityReasons": {
+    ":core:webview": "组合根在 Application.onCreate 调用一次 webViewPool.install(debuggable) 完成装配（调试开关、预热、onTrimMemory/onLowMemory 回收由池内自管）；install() 是直接调用能力而非 Hilt 装配，故不放入 appAggregates 白名单",
+    ":core:pet": "漂浮宠物是全局装饰层，只有组合根能同时覆盖首页/详情/WebView，且 feature 之间禁止互相依赖；feature 侧由 featureAllowedCore 不收录 :core:pet 强制。成模块依据是 dependencies-policy §6.2 条件②，不是引擎模块"
+  },
+  "appDataImportAllowlist": {
+    "FragmjectApplication.kt": [
+      "com.example.fragmject.core.network.di.NoCacheOkHttpClient"
+    ]
+  }
+}

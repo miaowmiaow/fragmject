@@ -41,18 +41,35 @@ class AppNavViewModel @Inject constructor(
     private val _sessionExpired = MutableStateFlow(false)
     val sessionExpired: StateFlow<Boolean> = _sessionExpired.asStateFlow()
 
+    /**
+     * 未登录状态下服务端返回 -1001（例如未登录直接点收藏）的引导登录标记。
+     *
+     * 与 [sessionExpired] 区分：本地原本就没有会话，不能提示「登录已过期」，
+     * 只需把用户带到登录页。
+     */
+    private val _loginRequired = MutableStateFlow(false)
+    val loginRequired: StateFlow<Boolean> = _loginRequired.asStateFlow()
+
     init {
         viewModelScope.launch {
             sessionExpiryNotifier.expired.collect {
-                // 先清本地会话再置位：登录页首帧就不应再看到上一账号的 user 行。
-                authSessionCoordinator.invalidateSession()
-                _sessionExpired.value = true
+                if (authStatus.value == AuthStatus.LOGGED_IN) {
+                    // 先清本地会话再置位：登录页首帧就不应再看到上一账号的 user 行。
+                    authSessionCoordinator.invalidateSession()
+                    _sessionExpired.value = true
+                } else {
+                    _loginRequired.value = true
+                }
             }
         }
     }
 
     internal fun consumeSessionExpired() {
         _sessionExpired.value = false
+    }
+
+    internal fun consumeLoginRequired() {
+        _loginRequired.value = false
     }
 
     /** 登录态尚未确定（UNKNOWN）时暂存的受保护目标，待登录态确定后放行或转登录。 */

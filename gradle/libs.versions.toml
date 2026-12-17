@@ -43,6 +43,8 @@ junit = "4.13.2"
 kotlin = "2.5.0"
 konsist = "0.18.1"
 kotlinxCoroutines = "1.11.0"
+# 架构策略 / 覆盖率门槛 JSON 解析（build-logic 与 app 架构测试共用，不进运行时）
+kotlinxSerializationJson = "1.13.0"
 ksp = "2.3.11"
 okhttp = "5.5.1"
 paging = "3.5.3"
@@ -125,6 +127,7 @@ kotlin-metadata-jvm = { group = "org.jetbrains.kotlin", name = "kotlin-metadata-
 kotlinx-coroutines = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
@@ -151,5 +154,6 @@ fragmject-android-library = { id = "fragmject.android.library" }
 fragmject-android-room = { id = "fragmject.android.room" }
 fragmject-android-stability-check = { id = "fragmject.android.stability-check" }
 fragmject-android-dependency-guard = { id = "fragmject.android.dependency-guard" }
+fragmject-android-coverage-gate = { id = "fragmject.android.coverage-gate" }
 fragmject-kotlin-parcelize = { id = "fragmject.kotlin.parcelize" }
 fragmject-kotlin-serialization = { id = "fragmject.kotlin.serialization" }

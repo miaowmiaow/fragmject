@@ -18,7 +18,7 @@
 
 - 内容极少：`MainDispatcherRule.kt`、`AuthTestFakes.kt`（`AuthGateway` / `UserRepository` / `CookieStore` 三个端口的替身），共 2 个文件。
 - 消费方 10 个：`core:domain` 的 test 配置 + 9 个 `feature:*:impl` 的 test 配置，全部走 `testImplementation`。
-- 该模块**不在** `TEST_ONLY_MODULES`（当前该集合只有 `:benchmark`），因此它自己的 `core:testing → core:domain` 边仍被矩阵校验；这条边登记在 `CORE_EXCEPTION_EDGES`（`GuardRules.kt`）与 `dependencies-policy.md` §6.6。这是有意为之，不要顺手把它塞进 `TEST_ONLY_MODULES`。
+- 该模块**不在** `TEST_ONLY_MODULES`（当前该集合只有 `:benchmark`），因此它自己的 `core:testing → core:domain` 边仍被矩阵校验；这条边登记在 `coreExceptions`（`config/architecture-policy.json`）与 `dependencies-policy.md` §6.6。这是有意为之，不要顺手把它塞进 `TEST_ONLY_MODULES`。
 
 ### 1.2 要借用的约定（NIA 形态）
 
@@ -44,8 +44,8 @@ NIA 的对应实例：`core:data-test`（`api(core:data)` + hilt testing）、`c
 ### 1.5 落地时的接入清单（避免漏改导致守卫红）
 
 1. `settings.gradle.kts` 增加 `include(":core:xxx-test")`。
-2. 在 `GuardRules.kt` 的 `CORE_BASE_DEPENDENCIES` 增加该模块一行（无依赖时写 `emptySet()`）。原因：模块内部的 `api(project(...))` 属于**生产配置**的边，守卫会采集；不登记即失败。
-3. 它的 core→core 边二选一：常规边直接列进 `CORE_BASE_DEPENDENCIES`；登记例外则写 `CORE_EXCEPTION_EDGES` 与 `dependencies-policy.md` §6.6（`core:testing → core:domain` 走的是后者）。规则 31（`ArchitectureGuardTest.kt:172`）双向校验，缺一侧就红。
+2. 在 `config/architecture-policy.json` 的 `modules` 与 `coreBase` 增加该模块一行（无依赖时写 `[]`）。原因：模块内部的 `api(project(...))` 属于**生产配置**的边，守卫会采集；不登记即失败。
+3. 它的 core→core 边二选一：常规边直接列进 `coreBase`；登记例外则写 `coreExceptions`（带 `reason`）并运行 `./gradlew updateArchitectureDocs` 同步 `dependencies-policy.md` §6.6（`core:testing → core:domain` 走的是后者）。规则 31（`ArchitectureGuardTest.kt`）双向校验，缺一侧就红。
 4. **不要**把测试模块加进 `TEST_ONLY_MODULES`：加进去会跳过它自己的边校验，也会把它从所有依赖边里过滤掉；该集合是为「不产出生产代码、且边无架构意义」的模块准备的（`:benchmark`），测试替身模块不属于此类。
 5. 消费方无需改白名单：守卫的 `declaredProjectDependencies` 跳过名称含 `test` 的配置，`feature:*:impl` 的 `testImplementation(project(":core:xxx-test"))` 不会被 R8 拦截。但若有人误在 `implementation`（生产配置）里引入测试模块，R8 会失败——这正是不放进 `TEST_ONLY_MODULES` 的价值。
 6. 替身代码放 `src/main`（与 `core:testing` 一致），不要放 `src/test`；放 `src/test` 的代码无法被其他模块的 test 配置消费。
@@ -88,7 +88,7 @@ NIA 的对应实例：`core:data-test`（`api(core:data)` + hilt testing）、`c
 模块依赖信息目前有两个来源，但**没有可读的图**：
 
 - `VerifyModuleDependenciesTask` 的 `moduleEdges`：配置阶段（`projectsEvaluated`）采集的直接 `ProjectDependency` 边，纯字符串输入，已兼容配置缓存。
-- `ArchitectureTest` 规则 31：校验 `dependencies-policy.md` §6.6 与 `CORE_EXCEPTION_EDGES` 双向一致。
+- `ArchitectureTest` 规则 31：校验 `dependencies-policy.md` §6.6 与 `coreExceptions`（`config/architecture-policy.json`）双向一致。
 - `docs/layering.md`、`dependencies-policy.md` 里的结构图是**手写 ASCII**，改边之后不会自动更新；目前靠规则 31 只能保证「例外表」不漂移，保不了图。
 
 NIA 的做法：`build-logic/convention/.../Graph.kt` 提供 `graphDump`（写到 `build/mermaid/graph.txt`）与 `graphUpdate`（把 Mermaid 写进各模块 `README.md` 的 `<!--region graph-->` 区间），CI 执行 `graphUpdate` 后比对 `git diff`，不一致即失败。
@@ -119,7 +119,7 @@ NIA 的做法：`build-logic/convention/.../Graph.kt` 提供 `graphDump`（写�
 
 ### 2.5 触发条件
 
-- 一个迭代内改 `GuardRules.kt` 的矩阵 ≥ 3 次，或新增/删除模块 ≥ 2 个。
+- 一个迭代内改 `config/architecture-policy.json` 的矩阵 ≥ 3 次，或新增/删除模块 ≥ 2 个。
 - 新人/评审反复问「谁依赖谁」，或文档图与实际结构对不上被发现。
 
 ### 2.6 验收标准

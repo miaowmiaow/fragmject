@@ -2,6 +2,12 @@ package com.example.fragmject.app.architecture
 
 import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * 架构测试的共享扫描结果与辅助判定（由各主题测试类复用）。
@@ -26,10 +32,43 @@ internal object ArchitectureSupport {
     /** 规则 21 allowlist 的条目数上限，见规则 21 的 allowlist 上限测试。 */
     const val APP_DATA_ALLOWLIST_CAP = 1
 
-    /** 规则 21 的存量例外白名单：文件名 → 允许的数据层 import（禁止新增条目）。 */
-    val APP_DATA_IMPORT_ALLOWLIST: Map<String, Set<String>> = mapOf(
-        "FragmjectApplication.kt" to setOf("com.example.fragmject.core.network.di.ImageOkHttpClient"),
-    )
+    /** 由项目根目录读取仓库内文件，兼容 Gradle 以模块目录为工作目录的情况。 */
+    fun repoRoot(): java.io.File = generateSequence(
+        java.io.File(System.getProperty("user.dir") ?: ".").absoluteFile,
+    ) { it.parentFile }.first { java.io.File(it, "settings.gradle.kts").isFile }
+
+    /** 单一数据源：config/architecture-policy.json。 */
+    private val policyJson: JsonObject by lazy {
+        val file = java.io.File(repoRoot(), ARCHITECTURE_POLICY_PATH)
+        Json.parseToJsonElement(file.readText()).jsonObject
+    }
+
+    const val ARCHITECTURE_POLICY_PATH = "config/architecture-policy.json"
+
+    /** `:app` 组合根允许依赖的模块白名单（来自单一数据源 `appAllowed`）。 */
+    val APP_ALLOWED_DEPENDENCIES: Set<String> by lazy {
+        policyJson.getValue("appAllowed").jsonArray.map { it.jsonPrimitive.content }.toSet()
+    }
+
+    /** core→core 登记例外边（来自单一数据源 `coreExceptions`）。 */
+    val CORE_EXCEPTION_EDGES: Set<Pair<String, String>> by lazy {
+        policyJson.getValue("coreExceptions").jsonArray.map {
+            val obj = it.jsonObject
+            obj.getValue("from").jsonPrimitive.content to obj.getValue("to").jsonPrimitive.content
+        }.toSet()
+    }
+
+    /** 策略中登记的模块路径集合（用于与 settings.gradle.kts 做一致性校验）。 */
+    val POLICY_MODULE_PATHS: Set<String> by lazy {
+        policyJson.getValue("modules").jsonObject.keys
+    }
+
+    /** 规则 21 的存量例外白名单：文件名 → 允许的数据层 import（来自单一数据源）。 */
+    val APP_DATA_IMPORT_ALLOWLIST: Map<String, Set<String>> by lazy {
+        policyJson.getValue("appDataImportAllowlist").jsonObject.mapValues { (_, imports) ->
+            imports.jsonArray.map { it.jsonPrimitive.content }.toSet()
+        }
+    }
 
     /**
      * 规则 31b allowlist 的条目数上限：只允许收缩，新增必须走 §6.6 登记。
@@ -37,7 +76,10 @@ internal object ArchitectureSupport {
      * 没有上限时这个集合会变成「自我豁免名单」——往里加一行就能绕过登记流程，
      * 规则 31b 等于可以自己给自己开口子。与 [APP_DATA_ALLOWLIST_CAP] 同一思路。
      */
-    const val APP_CORE_AGGREGATE_CAP = 7
+    val APP_CORE_AGGREGATE_CAP: Int by lazy {
+        policyJson.getValue("appAggregateCap").jsonPrimitive.intOrNull
+            ?: error("config/architecture-policy.json 缺少 appAggregateCap")
+    }
 
     /**
      * 规则 31b：`APP_ALLOWED_DEPENDENCIES` 中属于「数据 / 运行时聚合」的 core 边。
@@ -50,26 +92,13 @@ internal object ArchitectureSupport {
      *
      * 条目数受 [APP_CORE_AGGREGATE_CAP] 约束（只允许减少）。
      */
-    val APP_CORE_AGGREGATE_MODULES: Set<String> = setOf(
-        // Hilt 聚合：@Module/@InstallIn 需要进入 SingletonComponent
-        ":core:data-repository",
-        ":core:database",
-        ":core:network",
-        // 应用级装配：主题/窗口尺寸/语义导航
-        ":core:designsystem",
-        ":core:domain",
-        ":core:navigation-contract",
-        ":core:navigation-runtime",
-    )
-
-    /** 守卫判定规则源码路径（规则 31 读取其中的 CORE_EXCEPTION_EDGES）。 */
-    const val GUARD_RULES_PATH =
-        "../build-logic/convention/src/main/kotlin/com/example/fragmject/convention/GuardRules.kt"
+    val APP_CORE_AGGREGATE_MODULES: Set<String> by lazy {
+        policyJson.getValue("appAggregates").jsonArray.map { it.jsonPrimitive.content }.toSet()
+    }
 
     /** 通过项目根目录读取源码文本，兼容 Gradle 以模块目录为工作目录的情况。 */
     fun readSource(file: KoFileDeclaration): String {
-        val root = generateSequence(java.io.File(System.getProperty("user.dir") ?: ".")) { it.parentFile }
-            .first { java.io.File(it, "settings.gradle.kts").isFile }
+        val root = repoRoot()
         return java.io.File(root, file.projectPath.removePrefix("/")).readText()
     }
 
@@ -140,4 +169,34 @@ internal object ArchitectureSupport {
             imp.name.startsWith(prefix) && imp.name.split(".").size > 6
         }
     }
+
+    private val PROJECT_FQN = Regex("""\bcom\.example\.fragmject(?:\.[A-Za-z0-9_]+)+""")
+    private val ANDROID_FQN = Regex("""\bandroid(?:\.[A-Za-z0-9_]+)+|\bandroidx\.compose(?:\.[A-Za-z0-9_]+)+""")
+    private val BLOCK_COMMENT = Regex("""/\*[\s\S]*?\*/""")
+    private val LINE_COMMENT = Regex("""//[^\n]*""")
+    private val STRING_LITERAL = Regex("\"(?:\\\\.|[^\"\\\\])*\"")
+
+    /** 去掉注释、字符串与 import/package 行，避免把文档示例或字符串内容误判为代码引用。 */
+    fun codeOnly(source: String): String = source
+        .replace(BLOCK_COMMENT, "")
+        .replace(LINE_COMMENT, "")
+        .replace(STRING_LITERAL, "\"\"")
+        .lineSequence()
+        .filterNot { line ->
+            val trimmed = line.trimStart()
+            trimmed.startsWith("import ") || trimmed.startsWith("package ")
+        }
+        .joinToString("\n")
+
+    fun findProjectFqnReferences(source: String): List<String> =
+        PROJECT_FQN.findAll(codeOnly(source)).map { it.value }.toList()
+
+    fun findAndroidFqnReferences(source: String): List<String> =
+        ANDROID_FQN.findAll(codeOnly(source)).map { it.value }.toList()
+
+    fun KoFileDeclaration.fullyQualifiedProjectReferences(): List<String> =
+        findProjectFqnReferences(readSource(this))
+
+    fun KoFileDeclaration.fullyQualifiedAndroidReferences(): List<String> =
+        findAndroidFqnReferences(readSource(this))
 }

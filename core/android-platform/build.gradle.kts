@@ -16,6 +16,7 @@ dependencies {
     implementation(libs.kotlin.stdlib)
     implementation(libs.kotlinx.coroutines)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 
     // Keystore 真机测试：AndroidKeyStore 无法在 JVM 上模拟（见 KeystoreSecretCipherTest）
     androidTestImplementation(libs.androidx.test.runner)

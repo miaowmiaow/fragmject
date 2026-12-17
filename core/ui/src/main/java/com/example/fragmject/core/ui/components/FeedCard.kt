@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.example.fragmject.core.designsystem.AppSpacing
 import com.example.fragmject.core.ui.R
 
 /**
@@ -71,16 +70,16 @@ fun FeedCard(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(AppSpacing.cardCornerRadius))
+            .clip(RoundedCornerShape(FeedCardSpacing.cardCornerRadius))
             .clipToBounds()
             .clickable { onItemClick(data.link) }
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .fillMaxWidth()
     ) {
         FeedCardHeader(data = data, onUserClick = onUserClick)
-        Spacer(Modifier.size(AppSpacing.cardItemGap))
+        Spacer(Modifier.size(FeedCardSpacing.cardItemGap))
         FeedCardBody(data = data, onItemClick = onItemClick, onCoverClick = onCoverClick)
-        Spacer(Modifier.size(AppSpacing.cardSmallGap))
+        Spacer(Modifier.size(FeedCardSpacing.cardSmallGap))
         FeedCardFooter(
             data = data,
             toggleResId = if (data.selected) toggleCheckedIconRes else toggleUncheckedIconRes,
@@ -98,9 +97,9 @@ private fun FeedCardHeader(
 ) {
     Row(
         modifier = Modifier.padding(
-            start = AppSpacing.cardHorizontal,
-            top = AppSpacing.cardHorizontal,
-            end = AppSpacing.cardHorizontal
+            start = FeedCardSpacing.cardHorizontal,
+            top = FeedCardSpacing.cardHorizontal,
+            end = FeedCardSpacing.cardHorizontal
         ),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -110,14 +109,14 @@ private fun FeedCardHeader(
             modifier = Modifier
                 .clip(CircleShape)
                 .clickable { onUserClick(data.userId) }
-                .size(AppSpacing.avatarSize),
+                .size(FeedCardSpacing.avatarSize),
             contentScale = ContentScale.Crop
         )
         Column(
             modifier = Modifier
                 .weight(1f)
                 .wrapContentHeight()
-                .padding(start = AppSpacing.cardItemGap, end = AppSpacing.cardItemGap),
+                .padding(start = FeedCardSpacing.cardItemGap, end = FeedCardSpacing.cardItemGap),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
@@ -152,8 +151,8 @@ private fun FeedCardBody(
     val descText = remember(data.desc) { AnnotatedString(data.desc) }
     Row(
         modifier = Modifier.padding(
-            start = AppSpacing.cardHorizontal,
-            end = AppSpacing.cardHorizontal
+            start = FeedCardSpacing.cardHorizontal,
+            end = FeedCardSpacing.cardHorizontal
         ),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -196,8 +195,8 @@ private fun FeedCardBody(
                 model = data.coverUrl,
                 contentDescription = stringResource(R.string.common_cover),
                 modifier = Modifier
-                    .width(AppSpacing.thumbnailWidth)
-                    .padding(start = AppSpacing.cardItemGap)
+                    .width(FeedCardSpacing.thumbnailWidth)
+                    .padding(start = FeedCardSpacing.cardItemGap)
                     .aspectRatio(2f / 3f)
                     .clip(RoundedCornerShape(4.dp))
                     .clickable { onCoverClick(data.coverUrl) },
@@ -217,9 +216,9 @@ private fun FeedCardFooter(
 ) {
     Row(
         modifier = Modifier.padding(
-            start = AppSpacing.cardHorizontal,
-            end = AppSpacing.cardHorizontal,
-            bottom = AppSpacing.cardHorizontal
+            start = FeedCardSpacing.cardHorizontal,
+            end = FeedCardSpacing.cardHorizontal,
+            bottom = FeedCardSpacing.cardHorizontal
         ),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -228,7 +227,7 @@ private fun FeedCardFooter(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .padding(end = AppSpacing.cardFooterEndPadding)
+                .padding(end = FeedCardSpacing.cardFooterEndPadding)
         ) {
             data.footerBadges.forEach { badge ->
                 Text(
@@ -254,7 +253,24 @@ private fun FeedCardFooter(
             painter = painterResource(id = toggleResId),
             contentDescription = "",
             modifier = footModifier
-                .height(AppSpacing.buttonSmallHeight)
+                .height(FeedCardSpacing.buttonSmallHeight)
                 .clickable { onToggleClick(data.id, !data.selected) })
     }
+}
+
+/**
+ * FeedCard 专用尺寸令牌。
+ *
+ * 原 `core:designsystem` 的 `AppSpacing` 仅被本组件引用（其中 `tagCornerRadius` 无任何使用者），
+ * 其余组件使用的是各自不同的 dp 值，因此不再作为全局令牌对外暴露。
+ */
+private object FeedCardSpacing {
+    val cardHorizontal = 16.dp
+    val cardItemGap = 10.dp
+    val cardSmallGap = 5.dp
+    val cardCornerRadius = 5.dp
+    val avatarSize = 30.dp
+    val buttonSmallHeight = 20.dp
+    val thumbnailWidth = 60.dp
+    val cardFooterEndPadding = 15.dp
 }

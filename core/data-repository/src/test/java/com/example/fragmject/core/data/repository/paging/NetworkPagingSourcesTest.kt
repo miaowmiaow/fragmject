@@ -216,28 +216,28 @@ class NetworkPagingSourcesTest {
     private fun sourceCases(remote: FakePagingRemote): List<SourceCase> = listOf(
         SourceCase("home", 0, Request("home", 0), listOf(remote.article)) { HomePagingSource(it) },
         SourceCase("system", 0, Request("system", 0, "42"), listOf(remote.article)) {
-            SystemPagingSource("42", it)
+            systemPagingSource("42", it)
         },
         SourceCase("search", 0, Request("search", 0, "kotlin"), listOf(remote.article)) {
-            SearchPagingSource("kotlin", it)
+            searchPagingSource("kotlin", it)
         },
         SourceCase("collect", 0, Request("collect", 0), listOf(remote.article)) {
-            MyCollectPagingSource(it)
+            myCollectPagingSource(it)
         },
         SourceCase("project", 1, Request("project", 1, "43"), listOf(remote.article)) {
-            ProjectPagingSource("43", it)
+            projectPagingSource("43", it)
         },
         SourceCase("my share", 0, Request("my share", 0), listOf(remote.article)) {
-            MySharePagingSource(it)
+            mySharePagingSource(it)
         },
         SourceCase("user share", 1, Request("user share", 1, "7"), listOf(remote.article)) {
-            UserSharePagingSource("7", it)
+            userSharePagingSource("7", it)
         },
         SourceCase("my coin", 1, Request("my coin", 1), listOf(remote.myCoin)) {
-            MyCoinPagingSource(it)
+            myCoinPagingSource(it)
         },
         SourceCase("coin rank", 1, Request("coin rank", 1), listOf(remote.coin)) {
-            CoinRankPagingSource(it)
+            coinRankPagingSource(it)
         },
     )
 }

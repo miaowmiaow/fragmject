@@ -187,6 +187,10 @@ internal fun readStreamBytesInternal(inputStream: InputStream?, readCount: Int):
 }
 
 internal fun readAssetStringInternal(context: Context, fileName: String): String {
+    // 先检查存在性：不存在时直接返回空串，避免 assets.open 抛 FileNotFoundException 并打错误日志。
+    if (!assetExists(context, fileName)) {
+        return ""
+    }
     val sb = StringBuilder()
     var inputStream: InputStream? = null
     var bufferedReader: BufferedReader? = null
@@ -208,6 +212,20 @@ internal fun readAssetStringInternal(context: Context, fileName: String): String
         quickCloseInternal(inputStream)
     }
     return sb.toString()
+}
+
+/** 判断 assets 下是否存在指定文件；通过列举父目录实现，不触发 open 异常。 */
+internal fun assetExists(context: Context, fileName: String): Boolean {
+    val normalized = fileName.trimStart('/')
+    if (normalized.isEmpty()) return false
+    val slash = normalized.lastIndexOf('/')
+    val dir = if (slash >= 0) normalized.substring(0, slash) else ""
+    val name = if (slash >= 0) normalized.substring(slash + 1) else normalized
+    return try {
+        context.assets.list(dir)?.contains(name) == true
+    } catch (_: Exception) {
+        false
+    }
 }
 
 internal fun quickCloseInternal(closeable: Closeable?) {

@@ -40,6 +40,9 @@ class FragmjectAndroidDependencyGuardPlugin : Plugin<Project> {
             group = "verification"
             description =
                 "校验模块间 Gradle 依赖方向，并禁止源码使用外部库（androidx.core / javax.inject）却依赖传递路径"
+            architecturePolicyFile.set(
+                target.rootProject.file(ArchitecturePolicyLoader.RELATIVE_PATH),
+            )
             // 源码范围在配置阶段固定；文件内容由 Gradle 快照（相对路径参与指纹，可重定位），
             // 执行阶段只读取快照里的文件，因此不需要（也不应该）在执行期扫描 Project。
             sourceFiles.from(
@@ -61,6 +64,29 @@ class FragmjectAndroidDependencyGuardPlugin : Plugin<Project> {
             group = "documentation"
             description = "把模块依赖图写回 docs/graphs/dependencies.md（CI 校验其是否与代码一致）"
             output.set(target.layout.projectDirectory.file("docs/graphs/dependencies.md").asFile)
+        }
+
+        val architecturePolicyFile = target.rootProject.file(ArchitecturePolicyLoader.RELATIVE_PATH)
+        val coveragePolicyFile = target.rootProject.file(CoverageGatesPolicyLoader.RELATIVE_PATH)
+        val dependenciesPolicyDoc = target.rootProject.file("docs/dependencies-policy.md")
+        val layeringDoc = target.rootProject.file("docs/layering.md")
+
+        target.tasks.register("updateArchitectureDocs", UpdateArchitectureDocsTask::class.java) {
+            group = "documentation"
+            description = "把单一数据源渲染进 docs 的生成区段（依赖矩阵 / 例外表 / 覆盖率门槛）"
+            this.architecturePolicyFile.set(architecturePolicyFile)
+            this.coveragePolicyFile.set(coveragePolicyFile)
+            this.dependenciesPolicyDoc.set(dependenciesPolicyDoc)
+            this.layeringDoc.set(layeringDoc)
+        }
+
+        target.tasks.register("checkArchitectureDocs", CheckArchitectureDocsTask::class.java) {
+            group = "verification"
+            description = "校验 docs 生成区段与 config/*.json 一致（CI 新鲜度校验）"
+            this.architecturePolicyFile.set(architecturePolicyFile)
+            this.coveragePolicyFile.set(coveragePolicyFile)
+            this.dependenciesPolicyDoc.set(dependenciesPolicyDoc)
+            this.layeringDoc.set(layeringDoc)
         }
 
         target.gradle.projectsEvaluated {

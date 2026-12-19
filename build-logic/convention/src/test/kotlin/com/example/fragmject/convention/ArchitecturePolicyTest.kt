@@ -100,7 +100,7 @@ class ArchitecturePolicyTest {
         assertTrue(matrix.contains("登记例外"))
         val exceptions = ArchitectureDocRenderer.dependencyExceptions(arch)
         assertTrue(exceptions.contains("`core:database` 依赖 `core:domain`"))
-        assertTrue(exceptions.contains("`app` → `core:pet`"))
+        assertTrue(exceptions.contains("`app` → `core:webview`"))
         val gates = ArchitectureDocRenderer.coverageGates(coverage)
         assertTrue(gates.contains("`:core:domain`"))
         assertTrue(gates.contains("94%"))

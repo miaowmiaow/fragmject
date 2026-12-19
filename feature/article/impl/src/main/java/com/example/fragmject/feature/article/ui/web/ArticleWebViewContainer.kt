@@ -4,9 +4,9 @@ import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import com.example.fragmject.core.webview.JsInjectCache
-import com.example.fragmject.core.webview.WebViewContainer
-import com.example.fragmject.core.webview.WebViewControl
+import com.example.fragmject.core.webview.assets.JsInjectCache
+import com.example.fragmject.core.webview.ui.WebViewContainer
+import com.example.fragmject.core.webview.ui.WebViewControl
 
 /**
  * 文章详情页 WebView 业务容器。

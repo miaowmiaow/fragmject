@@ -53,7 +53,7 @@ object WebViewCommons {
      * 以下情形返回 null：非 assets URL、空路径、绝对路径，
      * 以及含 `..` 或百分号编码 `..`（`%2e%2e`）的路径——避免越出资源目录。
      *
-     * 纯字符串判断，便于 JVM 单测；[WebViewAssetInterceptor] 复用同一规则，
+     * 纯字符串判断，便于 JVM 单测；[com.example.fragmject.core.webview.assets.WebViewAssetInterceptor] 复用同一规则，
      * 保证「能否加载」与「能否读取」判定一致。
      */
     internal fun assetPathOf(value: String): String? {

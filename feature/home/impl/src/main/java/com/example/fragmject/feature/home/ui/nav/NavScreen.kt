@@ -54,7 +54,8 @@ import com.example.fragmject.core.model.NavTab
 import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.designsystem.AppTheme
 import com.example.fragmject.core.ui.components.ContentStateBox
-import com.example.fragmject.core.ui.components.SkeletonRows
+import com.example.fragmject.core.ui.components.SkeletonChipSections
+import com.example.fragmject.core.ui.components.SkeletonSplitChipGrid
 import com.example.fragmject.core.ui.components.TabBar
 import com.example.fragmject.core.ui.components.refreshablePhaseOf
 import com.example.fragmject.core.ui.utils.dataOrEmpty
@@ -108,7 +109,7 @@ fun NavLinkContent(
     val phase = refreshablePhaseOf(uiState) { it.isEmpty() }
     ContentStateBox(
         phase = phase,
-        loadingContent = { SkeletonRows(it) },
+        loadingContent = { SkeletonSplitChipGrid(it) },
         onRetry = viewModel::retry,
     ) {
         Row {
@@ -297,7 +298,7 @@ fun NavSystemContent(
     val phase = refreshablePhaseOf(treeState) { it.isEmpty() }
     ContentStateBox(
         phase = phase,
-        loadingContent = { SkeletonRows(it) },
+        loadingContent = { SkeletonChipSections(it) },
         onRetry = viewModel::retryTree,
     ) {
         LazyColumn(

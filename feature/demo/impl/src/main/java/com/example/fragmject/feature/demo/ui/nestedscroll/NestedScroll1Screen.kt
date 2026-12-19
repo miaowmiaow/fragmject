@@ -32,7 +32,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.fragmject.core.designsystem.AppColors
-import com.example.fragmject.core.webview.WebViewAssetInterceptor
+import com.example.fragmject.core.webview.assets.WebViewAssetInterceptor
 import org.json.JSONObject
 import kotlin.math.abs
 

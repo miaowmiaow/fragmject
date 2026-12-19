@@ -30,10 +30,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.fragmject.core.qrscanner.CameraPermissionStatus
-import com.example.fragmject.core.qrscanner.QrCodeScannerContainer
-import com.example.fragmject.core.qrscanner.QrScannerSession
-import com.example.fragmject.core.qrscanner.scanQrFromUri
+import com.example.fragmject.feature.authenticator.scanner.CameraPermissionStatus
+import com.example.fragmject.feature.authenticator.scanner.QrCodeScannerContainer
+import com.example.fragmject.feature.authenticator.scanner.QrScannerSession
+import com.example.fragmject.feature.authenticator.scanner.scanQrFromUri
 import com.example.fragmject.feature.authenticator.components.CameraPermissionCard
 import com.example.fragmject.feature.authenticator.components.ScanFrameOverlay
 import com.example.fragmject.feature.authenticator.components.ScanLineAnimation
@@ -47,7 +47,7 @@ import kotlinx.coroutines.launch
  * 扫码区（交互对齐 HugeRivers/Authenticator）：
  * 遮罩取景框 + 扫描线 + 居中状态指示器 + 底部说明；权限未授予时显示引导卡片。
  *
- * 权限判定与请求由引擎的 [QrScannerSession] 提供；「从相册识别」不依赖相机权限，
+ * 权限判定与请求由 [QrScannerSession] 提供；「从相册识别」不依赖相机权限，
  * 因此在有相机/无相机两种状态下都保留入口。
  */
 @Composable

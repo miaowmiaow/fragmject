@@ -30,9 +30,14 @@ dependencies {
     implementation(project(":core:navigation-contract"))
     // 二维码导出：复用 core:webview 承载本地 H5 页面（不引入二维码生成库）
     implementation(project(":core:webview"))
-    // 扫码导入：复用 core:qrscanner（CameraX + ML Kit 由该引擎独占持有）
-    implementation(project(":core:qrscanner"))
-    // 权限状态来自引擎，扫码页只按状态渲染引导卡片；相册识别不依赖相机权限
+    // 扫码导入：CameraX + ML Kit 只允许出现在本模块的 scanner 子包（规则 34 收窄到该路径）
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.androidx.camera.mlkit)
+    implementation(libs.barcode.scanning)
+    // 权限状态来自扫码会话，扫码页只按状态渲染引导卡片；相册识别不依赖相机权限
     implementation(libs.androidx.core.ktx)
     // 生物识别锁：Compose 版 launcher（1.4.0 起宿主只需 ComponentActivity）
     implementation(libs.androidx.biometric)

@@ -1,6 +1,5 @@
 package com.example.fragmject.feature.search.ui.search
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -120,16 +118,10 @@ fun SearchScreen(
     val collectInteraction = rememberCollectInteraction(searchViewModel.collectState)
     // 搜索词由 TextFieldState 持有（rememberTextFieldState 内部可存取，旋转 / 进程重建后恢复）。
     // 不在组合期读取 searchState.text：每敲一个字都会让整个 SearchScreen 重组。
-    // BackHandler 只需要「有/无内容」这一位派生状态，内容变化交给 snapshotFlow。
     val searchState = rememberTextFieldState(initialText = key)
-    val hasSearchText by remember { derivedStateOf { searchState.text.isNotBlank() } }
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    BackHandler(hasSearchText) {
-        searchState.clearText()
-        searchViewModel.exitSearchResults()
-    }
     SearchTextEffects(
         key = key,
         searchState = searchState,

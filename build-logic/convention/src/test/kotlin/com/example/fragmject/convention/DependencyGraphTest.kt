@@ -16,13 +16,13 @@ import org.junit.Test
 class DependencyGraphTest {
 
     private val edges: Map<String, Set<String>> = linkedMapOf(
-        ":app" to setOf(":core:data-repository", ":core:pet", ":feature:home:impl", ":feature:home:api"),
+        ":app" to setOf(":core:data-repository", ":core:webview", ":feature:home:impl", ":feature:home:api"),
         ":core:data-repository" to setOf(":core:domain"),
         ":core:domain" to setOf(":core:model"),
         ":core:model" to emptySet(),
         ":core:designsystem" to emptySet(),
         ":core:ui" to setOf(":core:designsystem"),
-        ":core:pet" to setOf(":core:designsystem"),
+        ":core:webview" to setOf(":core:designsystem"),
         ":feature:home:impl" to setOf(":core:ui"),
         ":feature:home:api" to setOf(":core:navigation-contract"),
         ":core:navigation-contract" to emptySet(),

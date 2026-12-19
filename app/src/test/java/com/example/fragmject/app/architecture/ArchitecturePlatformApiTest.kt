@@ -80,12 +80,12 @@ class ArchitecturePlatformApiTest {
     }
 
     /**
-     * 规则 11：UI 层（`core:ui` / `core:pet`）仅禁止数据 / 媒体提供类 API 混入。
+     * 规则 11：UI 层（`core:ui` / `app/pet`）仅禁止数据 / 媒体提供类 API 混入。
      * UI 组件库允许 BitmapFactory / android.text.Html / displayMetrics 等合法 UI 能力，
      * 但禁止 android.provider.* / android.content.ContentResolver / android.media.* / android.database.*，
      * 防止媒体查询或数据库代码误放进 UI 组件库。
      *
-     * 选择器用 [isUiLayerFile]（同时匹配 `core:ui` 与 `core:pet`）：宠物拆出独立模块后，
+     * 选择器用 [isUiLayerFile]（同时匹配 `core:ui` 与 `app/pet`）：宠物并入 `:app` 后，
      * 若只按 `/core/ui/` 过滤，这条规则会对宠物静默失效。
      */
     @Test
@@ -93,7 +93,7 @@ class ArchitecturePlatformApiTest {
         productionFiles
             .filter { it.isUiLayerFile() }
             .assertFalse(
-                additionalMessage = "UI 层（core:ui / core:pet）不得依赖 android.provider.* / " +
+                additionalMessage = "UI 层（core:ui / app/pet）不得依赖 android.provider.* / " +
                     "android.content.ContentResolver / android.media.* / android.database.*",
             ) { file ->
                 file.hasImport { imp ->
@@ -106,18 +106,25 @@ class ArchitecturePlatformApiTest {
     }
 
     /**
-     * 规则 34：CameraX / ML Kit 只允许出现在 `core:qrscanner`。
+     * 规则 34：CameraX / ML Kit 只允许出现在认证器扫码实现（`feature:authenticator:impl` 的 scanner 子包）。
      *
-     * 引擎独占（dependencies-policy §6.10）不能只写在文档里：feature 直接引这些 SDK 会绕开
-     * `QrCodeScannerContainer` 的权限、生命周期与重扫协议，还会让每个 feature 各持有一份 SDK。
-     * 需要扫码的 feature 必须经容器使用，不得直接 import。
+     * 扫码导入的唯一消费方是认证器；2026-12 由 `:core:qrscanner` 并入
+     * `feature:authenticator:impl/.../scanner/`。SDK 独占范围必须收窄到该子包，而不是整个
+     * authenticator 模块：否则该 feature 的其他页面也能不经 [QrScannerSession] 的权限/会话协议
+     * 直接引入 CameraX / ML Kit。其它 feature 仍不得直接 import。
      */
     @Test
-    fun `camera and ml kit are confined to core qrscanner`() {
+    fun `camera and ml kit are confined to authenticator scanner package`() {
+        val scannerPath = "/feature/authenticator/impl/src/main/java/com/example/fragmject/feature/authenticator/scanner/"
+        val scannerFiles = productionFiles.filter { it.projectPath.contains(scannerPath) }
+        assertTrue(
+            "扫码实现路径选择器匹配 0 文件，检查 scannerPath 是否与目录一致（规则 34 会静默失效）",
+            scannerFiles.isNotEmpty(),
+        )
         productionFiles
-            .filterNot { it.projectPath.contains("/core/qrscanner/") }
+            .filterNot { it.projectPath.contains(scannerPath) }
             .assertFalse(
-                additionalMessage = "CameraX / ML Kit 只允许出现在 core:qrscanner（feature 不得直接引入）",
+                additionalMessage = "CameraX / ML Kit 只允许出现在 feature:authenticator:impl 的 scanner 子包（其它代码不得直接引入）",
             ) { file ->
                 file.hasImport { imp ->
                     imp.name.startsWith("androidx.camera.") ||

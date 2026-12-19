@@ -162,8 +162,12 @@ NIA 的做法：`build-logic/convention/.../Graph.kt` 提供 `graphDump`（写�
 |---|---|---|
 | 合并 `core:data-contract` → `core:data-repository` | 不做 | `network` / `database` 实现 `data-contract` 里的适配器端口，`data-repository` 消费这些端口且**不反向依赖** network/database。合并后适配器必须依赖仓库实现，DIP 箭头反转，且 `RepositoryImpl` 对网络层可见。NIA 能合是因为它的适配器接口随实现放在 `core:network` / `core:database`，没有独立的适配器契约层。 |
 | 合并 `core:navigation-contract` → `core:navigation-runtime` | 不做 | 后者使用完整 `fragmject.android.compose` 插件，合并后 9 个 `feature:*:api` 的编译类路径会多出 Compose 与 lifecycle-viewmodel-compose，规则 16（api 只依赖导航契约）失去意义。 |
-| `core:pet` 下沉进 `:app` | 不做 | 「只有组合根能挂、feature 不得使用」当前由模块边界 + `FEATURE_ALLOWED_CORE_DEPENDENCIES` 不收录强制；下沉后只剩代码评审，属于约束降级。 |
 | 用 NIA 式约定插件注入 core 依赖 | 不做 | 守卫只采集直接声明的 `ProjectDependency`，注入产生的隐式边不经过白名单，白名单会变成可绕过的文档。 |
+
+> **2026-12-19 勘误**：原表曾记录「`core:pet` 下沉进 `:app` → 不做，理由：下沉后只剩代码评审，属于约束降级」。该评估已推翻：
+> R7 明确禁止 `:core:` / `:feature:` 依赖 `:app`（且 `:app` 依赖全部 feature impl，反向边会形成环），
+> Konsist 规则 `core and feature do not depend on app` 也检查越界 import，因此下沉后约束并未降级。
+> 宠物已并入 `:app` 的 `app/pet` 包（`com.example.fragmject.app.pet`），并删除 `:core:pet` 模块。
 
 ---
 

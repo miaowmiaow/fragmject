@@ -54,8 +54,8 @@ class ArchitectureGuardTest {
             productionFiles.any { it.projectPath.contains("/core/ui/") },
         )
         assertTrue(
-            "core/pet 选择器匹配 0 文件，检查 projectPath 前缀（宠物已拆为 :core:pet）",
-            productionFiles.any { it.projectPath.contains("/core/pet/") },
+            "app/pet 选择器匹配 0 文件，检查 projectPath 前缀（宠物已并入 :app）",
+            productionFiles.any { it.projectPath.contains("/app/pet/") },
         )
         assertTrue(
             "core/model 选择器匹配 0 文件，检查 projectPath 前缀",
@@ -218,7 +218,7 @@ class ArchitectureGuardTest {
     /**
      * 规则 31b：`:app` → `core:*` 的**非聚合**边必须登记在 `dependencies-policy.md` §6.6。
      *
-     * 规则 31 只覆盖 core→core 例外，app 侧新增的边没有登记流程——`app → core:pet` 一度只能靠
+     * 规则 31 只覆盖 core→core 例外，app 侧新增的边没有登记流程——历史上的 `app → core:pet` 一度只能靠
      * `layering.md` 的一句说明和守卫注释，两处文档各写一半，删了注释也没人发现。
      *
      * 判定方式：从单一数据源读取 `appAllowed`，减去「数据 / 运行时聚合」白名单

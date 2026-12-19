@@ -1,7 +1,7 @@
 package com.example.fragmject.feature.user.ui.websetting
 
 import com.example.fragmject.core.domain.system.WebLinkOpenSettings
-import com.example.fragmject.core.webview.WebCacheSettings
+import com.example.fragmject.core.webview.settings.WebCacheSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertFalse

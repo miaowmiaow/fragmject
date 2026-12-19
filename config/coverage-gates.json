@@ -4,9 +4,9 @@
   "calibrationRule": "门槛 = 实测值 - 约 2pt 缓冲，涨上去就抬；每次重校把实测值记在 measured 字段。",
   "modules": {
     ":app": {
-      "gate": 20.0,
-      "measured": 23.0,
-      "note": "JVM 逻辑（深链匹配 / 语义导航 / 导航分发 / 会话失效）可测；其余为 Activity / Compose 导航骨架"
+      "gate": 25.0,
+      "measured": 27.1,
+      "note": "2026-12-19 宠物并入后重校：JVM 逻辑（深链/语义导航/宠物物理与行为）可测；其余为 Activity / Compose 导航骨架"
     },
     ":security": {
       "gate": 37.0,
@@ -45,7 +45,7 @@
     },
     ":core:webview": {
       "gate": 19.0,
-      "measured": 21.9,
+      "measured": 21.7,
       "note": "权限 / 缓存设置 / 旁注 / 会话状态可测；WebView 容器与池主体仍依赖设备"
     },
     ":core:image-editor": {
@@ -53,20 +53,10 @@
       "measured": 25.7,
       "note": "只统计 JVM 可测部分（保存管线、权限 / 会话状态、内容解析）"
     },
-    ":core:qrscanner": {
-      "gate": 15.0,
-      "measured": 16.0,
-      "note": "只统计 JVM 可测部分"
-    },
     ":core:navigation-runtime": {
       "gate": 10.0,
       "measured": 12.2,
       "note": "NavContentRegistry 的 inline register 只能在调用方计覆盖"
-    },
-    ":core:pet": {
-      "gate": 26.0,
-      "measured": 28.1,
-      "note": "物理 / 行为逻辑可测；绘制与 Compose 宿主天然在 JVM 外"
     },
     ":core:ui": {
       "gate": 86.0,
@@ -83,9 +73,9 @@
       "note": "2026-12-17 重校后锁定"
     },
     ":feature:authenticator:impl": {
-      "gate": 83.0,
-      "measured": 85.4,
-      "note": "2026-12-17 补测重校"
+      "gate": 62.0,
+      "measured": 64.2,
+      "note": "2026-12-19 扫码并入后重校（原 83/85.4）：扫码容器/绘制/ML Kit 属设备侧代码，JVM 可测部分占比下降"
     },
     ":feature:collection:impl": {
       "gate": 98.0,
@@ -120,9 +110,9 @@
       "id": "feature-impl",
       "label": "feature 逻辑层（汇总）",
       "selector": ":feature:*:impl",
-      "gate": 85.0,
-      "measured": 87.3,
-      "note": "2026-12-17 补测后 feature 汇总实测 87.3%"
+      "gate": 79.0,
+      "measured": 81.2,
+      "note": "2026-12-19 扫码并入 authenticator 后 feature 汇总重校 81.2%"
     }
   ]
 }

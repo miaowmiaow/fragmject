@@ -124,4 +124,42 @@ class AppNavigatorsTest {
         navigator.clearSelection()
         assertTrue(navigator.selectedUris.value.isEmpty())
     }
+
+    @Test
+    fun `open picture selector clears previous selection before navigating`() {
+        val events = mutableListOf<NavKey>()
+        val dispatcher = NavigationDispatcher().apply {
+            bind(
+                navigate = { events += it },
+                navigateUp = {},
+                popBackStack = {},
+                onAuthSuccess = {},
+            )
+        }
+        val navigator = AppPictureNavigator(dispatcher)
+        navigator.onPictureSelected(listOf("a", "b"))
+
+        navigator.openPictureSelector()
+
+        assertTrue(navigator.selectedUris.value.isEmpty())
+        assertEquals(listOf<NavKey>(PictureSelectorNavKey), events)
+    }
+
+    @Test
+    fun `pure picture preview does not clear previous selection`() {
+        val dispatcher = NavigationDispatcher().apply {
+            bind(
+                navigate = {},
+                navigateUp = {},
+                popBackStack = {},
+                onAuthSuccess = {},
+            )
+        }
+        val navigator = AppPictureNavigator(dispatcher)
+        navigator.onPictureSelected(listOf("a", "b"))
+
+        navigator.openPicturePreview(listOf("https://example.com/a.jpg"))
+
+        assertEquals(listOf("a", "b"), navigator.selectedUris.value)
+    }
 }

@@ -25,7 +25,7 @@ import coil3.SingletonImageLoader
 import com.example.security.SecurityCheck
 import com.example.security.SecurityConfig
 import com.example.security.SecurityGuard
-import com.example.fragmject.core.webview.WebViewPool
+import com.example.fragmject.core.webview.pool.WebViewPool
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 

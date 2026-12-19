@@ -24,7 +24,6 @@ import com.example.fragmject.core.ui.components.ArticlePagingList
 import com.example.fragmject.core.ui.components.ContentStateBox
 import com.example.fragmject.core.ui.components.contentPhase
 import com.example.fragmject.core.ui.components.refreshablePhaseOf
-import com.example.fragmject.core.ui.components.SkeletonRows
 import com.example.fragmject.core.ui.components.TabBar
 import com.example.fragmject.core.ui.utils.dataOrEmpty
 import kotlinx.coroutines.launch
@@ -82,7 +81,6 @@ fun ProjectScreen(
             ContentStateBox(
                 phase = phase,
                 modifier = Modifier.fillMaxSize(),
-                loadingContent = { SkeletonRows(it) },
                 onRetry = onRetry,
             ) {
                 if (pagingItems != null) {

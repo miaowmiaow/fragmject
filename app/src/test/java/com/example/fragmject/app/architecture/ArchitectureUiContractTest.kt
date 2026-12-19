@@ -179,7 +179,7 @@ class ArchitectureUiContractTest {
     @Test
     fun `webview container does not expose native callbacks`() {
         val container = productionFiles.single {
-            it.projectPath.endsWith("/core/webview/src/main/java/com/example/fragmject/core/webview/WebViewContainer.kt")
+            it.projectPath.endsWith("/core/webview/src/main/java/com/example/fragmject/core/webview/ui/WebViewContainer.kt")
         }
         val source = readSource(container)
         val parameters = source.substringAfter("fun WebViewContainer(").substringBefore("\n) {")

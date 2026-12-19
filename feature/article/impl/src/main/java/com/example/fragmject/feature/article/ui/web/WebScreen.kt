@@ -45,9 +45,9 @@ import com.example.fragmject.core.ui.components.TitleBar
 import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
 import com.example.fragmject.feature.article.impl.R
-import com.example.fragmject.core.webview.WebViewControl
+import com.example.fragmject.core.webview.ui.WebViewControl
 import com.example.fragmject.core.webview.di.WebViewPoolEntryPoint
-import com.example.fragmject.core.webview.rememberWebViewControl
+import com.example.fragmject.core.webview.ui.rememberWebViewControl
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch

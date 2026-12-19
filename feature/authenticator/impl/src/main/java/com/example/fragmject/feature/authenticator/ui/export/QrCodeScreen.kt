@@ -21,8 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.fragmject.core.webview.WebViewContainer
-import com.example.fragmject.core.webview.rememberWebViewControl
+import com.example.fragmject.core.webview.ui.WebViewContainer
+import com.example.fragmject.core.webview.ui.rememberWebViewControl
 import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject

@@ -14,13 +14,11 @@
     ":core:network": { "kind": "core", "package": "com.example.fragmject.core.network" },
     ":core:android-platform": { "kind": "core", "package": "com.example.fragmject.core.android.platform" },
     ":core:webview": { "kind": "core", "package": "com.example.fragmject.core.webview" },
-    ":core:qrscanner": { "kind": "core", "package": "com.example.fragmject.core.qrscanner" },
     ":core:image-editor": { "kind": "core", "package": "com.example.fragmject.core.image.editor" },
     ":core:navigation-contract": { "kind": "core", "package": "com.example.fragmject.core.navigation.contract" },
     ":core:navigation-runtime": { "kind": "core", "package": "com.example.fragmject.core.navigation.runtime" },
     ":core:designsystem": { "kind": "core", "package": "com.example.fragmject.core.designsystem" },
     ":core:ui": { "kind": "core", "package": "com.example.fragmject.core.ui" },
-    ":core:pet": { "kind": "core", "package": "com.example.fragmject.core.pet" },
     ":core:testing": { "kind": "core", "package": "com.example.fragmject.core.testing" },
     ":feature:article:api": { "kind": "feature-api", "package": "com.example.fragmject.feature.article" },
     ":feature:article:impl": { "kind": "feature-impl", "package": "com.example.fragmject.feature.article" },
@@ -51,7 +49,6 @@
     ":core:navigation-contract",
     ":core:network",
     ":core:webview",
-    ":core:pet",
     ":feature:article:impl",
     ":feature:authenticator:impl",
     ":feature:auth:impl",
@@ -78,7 +75,6 @@
     ":core:model",
     ":core:navigation-runtime",
     ":core:navigation-contract",
-    ":core:qrscanner",
     ":core:ui",
     ":core:webview"
   ],
@@ -96,10 +92,8 @@
     ":core:database": [":core:android-platform", ":core:data-contract", ":core:model"],
     ":core:network": [":core:android-platform", ":core:data-contract", ":core:model"],
     ":core:data-repository": [":core:domain", ":core:android-platform", ":core:data-contract", ":core:model"],
-    ":core:pet": [":core:designsystem"],
     ":core:ui": [":core:designsystem"],
     ":core:image-editor": [":core:domain", ":core:android-platform"],
-    ":core:qrscanner": [],
     ":core:webview": [":core:android-platform", ":core:domain"],
     ":core:testing": []
   },
@@ -141,8 +135,7 @@
   ],
   "appAggregateCap": 7,
   "appCapabilityReasons": {
-    ":core:webview": "组合根在 Application.onCreate 调用一次 webViewPool.install(debuggable) 完成装配（调试开关、预热、onTrimMemory/onLowMemory 回收由池内自管）；install() 是直接调用能力而非 Hilt 装配，故不放入 appAggregates 白名单",
-    ":core:pet": "漂浮宠物是全局装饰层，只有组合根能同时覆盖首页/详情/WebView，且 feature 之间禁止互相依赖；feature 侧由 featureAllowedCore 不收录 :core:pet 强制。成模块依据是 dependencies-policy §6.2 条件②，不是引擎模块"
+    ":core:webview": "组合根在 Application.onCreate 调用一次 webViewPool.install(debuggable) 完成装配（调试开关、预热、onTrimMemory/onLowMemory 回收由池内自管）；install() 是直接调用能力而非 Hilt 装配，故不放入 appAggregates 白名单"
   },
   "appDataImportAllowlist": {
     "FragmjectApplication.kt": [

@@ -150,9 +150,8 @@ dependencies {
     implementation(project(":core:navigation-contract"))
     implementation(project(":core:network"))
     implementation(project(":core:webview"))
-    // 全局装饰层（漂浮宠物）：叠在导航图之上，必须由组合根持有。
-    // 宠物已独立为 :core:pet（feature 白名单不含它）；组合根不再需要 :core:ui 全部组件。
-    implementation(project(":core:pet"))
+    // 全局装饰层（漂浮宠物）位于 app 源码内：叠在导航图之上，只由组合根持有；
+    // 其他 core/feature 模块不得依赖 :app，因此 feature 无法引用它。
     // feature:*:impl —— 组合根聚合 NavContent / Hilt 入口
     implementation(project(":feature:article:impl"))
     implementation(project(":feature:authenticator:impl"))

@@ -1,7 +1,7 @@
 package com.example.fragmject.core.webview.di
 
 import com.example.fragmject.core.domain.session.CookieStore
-import com.example.fragmject.core.webview.WebViewCookieStore
+import com.example.fragmject.core.webview.session.WebViewCookieStore
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn

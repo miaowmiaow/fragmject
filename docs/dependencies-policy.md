@@ -145,7 +145,7 @@
 | R4/R7 | `core` 不得反向依赖 `feature`；core/feature 不得依赖 `:app` |
 | R1/R5 | `domain` 不依赖 data/network/database；`data-repository` 不依赖 network/database |
 | R2/R3/R6 | feature impl 不依赖其他 feature 的 impl/api；feature api 不依赖 feature impl |
-| R8 | feature → core 必须在 `featureAllowedCore` 内（该表**不含** `:core:pet`：宠物是全局装饰层，只有组合根能挂） |
+| R8 | feature → core 必须在 `featureAllowedCore` 内（宠物已并入 `:app`，不属于 core 模块） |
 | R9 | `feature:*:api` → core 走 `featureApiAllowedCore` 正向声明；`feature:*:impl` → core 走 `featureAllowedCore`（更宽）。契约层不得引入 domain/ui/runtime 等机制模块 |
 | R10 | `feature:*:api` 不得依赖其他 `feature:*:api`（契约层禁横向边；补 Gradle R2/R3 与 Konsist 规则 3 的交叉盲区） |
 | core→core 矩阵 | `coreBase` ∪ `coreExceptions` 正向声明，未登记即失败；例外理由见 §6.6 |
@@ -160,14 +160,14 @@
 | 分组 | 模块 |
 |---|---|
 | core 聚合（`appAggregates`） | `:core:data-repository`、`:core:database`、`:core:designsystem`、`:core:domain`、`:core:navigation-contract`、`:core:navigation-runtime`、`:core:network` |
-| core 能力型（§6.6 登记） | `:core:pet`、`:core:webview` |
+| core 能力型（§6.6 登记） | `:core:webview` |
 | feature impl | `:feature:article:impl`、`:feature:auth:impl`、`:feature:authenticator:impl`、`:feature:collection:impl`、`:feature:demo:impl`、`:feature:home:impl`、`:feature:picture:impl`、`:feature:search:impl`、`:feature:user:impl` |
 | feature api | `:feature:article:api`、`:feature:auth:api`、`:feature:authenticator:api`、`:feature:collection:api`、`:feature:demo:api`、`:feature:home:api`、`:feature:picture:api`、`:feature:search:api`、`:feature:user:api` |
 | 其他 | `:security` |
 
 **`feature:*:impl` → `core:*` 白名单（`featureAllowedCore`）**
 
-`:core:designsystem`、`:core:domain`、`:core:image-editor`、`:core:model`、`:core:navigation-contract`、`:core:navigation-runtime`、`:core:qrscanner`、`:core:ui`、`:core:webview`
+`:core:designsystem`、`:core:domain`、`:core:image-editor`、`:core:model`、`:core:navigation-contract`、`:core:navigation-runtime`、`:core:ui`、`:core:webview`
 
 **`feature:*:api` → `core:*` 白名单（`featureApiAllowedCore`）**
 
@@ -188,8 +188,6 @@
 | `:core:navigation-contract` | — | — |
 | `:core:navigation-runtime` | — | — |
 | `:core:network` | `:core:android-platform`、`:core:data-contract`、`:core:domain`（登记例外）、`:core:model` | 含 1 条登记例外，见 §6.6 |
-| `:core:pet` | `:core:designsystem` | — |
-| `:core:qrscanner` | — | — |
 | `:core:testing` | `:core:domain`（登记例外） | 含 1 条登记例外，见 §6.6 |
 | `:core:ui` | `:core:designsystem`、`:core:domain`（登记例外）、`:core:model`（登记例外） | 含 2 条登记例外，见 §6.6 |
 | `:core:webview` | `:core:android-platform`、`:core:domain` | — |
@@ -208,7 +206,7 @@
 **B. 源码与 API 回归规则** — `app/src/test/.../architecture/`（按主题拆分为 `ArchitectureLayeringTest` / `ArchitecturePlatformApiTest` / `ArchitectureUiContractTest` / `ArchitectureModelTest` / `ArchitectureGuardTest`，共享逻辑在 `ArchitectureSupport`），含 Konsist import 检查、公开 WebView 容器参数检查与选择器守卫
 运行：`./gradlew :app:testDebugUnitTest --tests "*Architecture*"`
 
-规则 1–7（分层方向）、8–11（Android framework 白名单/黑名单）、**12（feature 不得依赖数据平台与数据实现）**、**13（`android.webkit.*` 仅限 `core:webview`）**、**14（feature 内必须使用 `hiltViewModel()`）**、**15（`CookieStore` 实现仅限 `core:webview`）**、16（feature api 仅依赖导航契约）、17（database 领域端口例外白名单）、**18/19（业务成功码与 `runCatching`）**、**20（导航契约完整接入：方法禁止默认实现 + `Navigators` 字段/`noop()`/app 实现必须齐全）**、**21（`:app` 不得引用数据实现层，白名单登记制）**、**22（`core:designsystem` 不得 import 任何项目内模块，只放颜色/间距/主题）**、**23（UI 层 `core:ui` / `core:pet` 不得下探 data/network/database）**、**24（`feature:*:impl` 不得硬编码 `Color(0x...)`，见 §6.7）**、**31（`coreExceptions` 与 §6.6 双向一致）**、**31b（`app` → `core:*` 的能力型边必须在 §6.6 登记，聚合边除外）**、**34（CameraX / ML Kit 仅限 `core:qrscanner`）**，以及公开 WebView 容器参数回归检查与 `boundary selectors match real files`（防止选择器写错导致规则空转）。规则 31 / 31b 从单一数据源 `config/architecture-policy.json` 读取矩阵，不再解析守卫源码文本。
+规则 1–7（分层方向）、8–11（Android framework 白名单/黑名单）、**12（feature 不得依赖数据平台与数据实现）**、**13（`android.webkit.*` 仅限 `core:webview`）**、**14（feature 内必须使用 `hiltViewModel()`）**、**15（`CookieStore` 实现仅限 `core:webview`）**、16（feature api 仅依赖导航契约）、17（database 领域端口例外白名单）、**18/19（业务成功码与 `runCatching`）**、**20（导航契约完整接入：方法禁止默认实现 + `Navigators` 字段/`noop()`/app 实现必须齐全）**、**21（`:app` 不得引用数据实现层，白名单登记制）**、**22（`core:designsystem` 不得 import 任何项目内模块，只放颜色/间距/主题）**、**23（UI 层 `core:ui` / `app/pet` 不得下探 data/network/database）**、**24（`feature:*:impl` 不得硬编码 `Color(0x...)`，见 §6.7）**、**31（`coreExceptions` 与 §6.6 双向一致）**、**31b（`app` → `core:*` 的能力型边必须在 §6.6 登记，聚合边除外）**、**34（CameraX / ML Kit 仅限 `feature:authenticator:impl` 的 `scanner` 子包）**，以及公开 WebView 容器参数回归检查与 `boundary selectors match real files`（防止选择器写错导致规则空转）。规则 31 / 31b 从单一数据源 `config/architecture-policy.json` 读取矩阵，不再解析守卫源码文本。
 
 > Gradle 守卫与 Konsist 互补：`implementation(project(...))` 不产生 import 时 Konsist 感知不到；反之 Gradle 看不到源码内的越界引用。二者必须同时维护。
 
@@ -231,7 +229,6 @@
 | `core:testing` 依赖 `core:domain` | `config/architecture-policy.json` `coreExceptions` | 共享认证测试 fake 需要领域端口类型（AuthGateway / UserRepository / CookieStore）；只被 testImplementation 消费，不进生产包 |
 | `core:ui` 依赖 `core:domain` | `config/architecture-policy.json` `coreExceptions` | CollectInteraction 引用 domain 的 CollectState 契约；业务文案/图标必须参数化可覆盖（ArticleFeedLabels / FeedCard），不得下探 data-repository / network / database |
 | `core:ui` 依赖 `core:model` | `config/architecture-policy.json` `coreExceptions` | ArticleFeedMapper 展示领域模型；只允许这一条例外边，不得下探 data-repository / network / database |
-| `app` → `core:pet` | `config/architecture-policy.json` `appCapabilityReasons` | 漂浮宠物是全局装饰层，只有组合根能同时覆盖首页/详情/WebView，且 feature 之间禁止互相依赖；feature 侧由 featureAllowedCore 不收录 :core:pet 强制。成模块依据是 dependencies-policy §6.2 条件②，不是引擎模块 |
 | `app` → `core:webview` | `config/architecture-policy.json` `appCapabilityReasons` | 组合根在 Application.onCreate 调用一次 webViewPool.install(debuggable) 完成装配（调试开关、预热、onTrimMemory/onLowMemory 回收由池内自管）；install() 是直接调用能力而非 Hilt 装配，故不放入 appAggregates 白名单 |
 <!-- END:GENERATED dependency-exceptions -->
 
@@ -243,7 +240,7 @@
 | `:app` 组合根使用 lifecycle 的 `viewModel()` | 规则 14 仅过滤 `/feature/` | `AppNavViewModel` 在 `NavDisplay` 之外，本就应是 Activity 作用域 |
 | 大屏 DetailPane 用 `ProvideDetailPaneViewModelStore` 自建 owner | `core:navigation-runtime` | DetailPane 不在 `NavEntry` 内，拿不到 entry 级 store，需按 key 提供等价作用域 |
 | `CookieStore` 实现放 `core:webview`，由 `:app` 聚合注入 | `config/architecture-policy.json` + Konsist 规则 15 | network 不得依赖 webview；实现必须经 Hilt 绑定，network 只允许注入使用 |
-| 新增引擎模块 `core:qrscanner` | `settings.gradle.kts` + `config/architecture-policy.json` | §6.2 门槛 + §6.10 引擎类别：CameraX / ML Kit 为第三方 SDK 需集中持有；扫码属平台相关 UI 能力，且需被 Authenticator 复用（feature 之间不得互相依赖），必须有共享落点。demo 的扫码示例已于 2026-12 移除，引擎仍由认证器消费 |
+| 扫码实现并入 `feature:authenticator:impl` 的 `scanner` 子包（2026-12 由 `core:qrscanner` 删除迁入） | `settings.gradle.kts` + `config/architecture-policy.json` + 规则 34 选择器 | 扫码唯一消费方是认证器，demo 扫码示例已于 2026-12 移除、无跨 feature 复用方；按用户决策认定其属于认证器业务 UI，是对 §6.10「不得以单消费者下沉」的显式例外。CameraX / ML Kit 独占由规则 34 收窄到 `scanner` 子包强制；若未来出现第二个 feature 需要扫码，必须重新抽回 core 引擎 |
 | `:app` 的 `FragmjectApplication` import `core.network.di.NoCacheOkHttpClient` | 规则 21 白名单 `appDataImportAllowlist`（`config/architecture-policy.json`） | Coil 需要无磁盘缓存 OkHttpClient 的 qualifier（与下载共用同一实例）。彻底消除需把 ImageLoader 装配下沉到同时可见 coil 与 network 的 core 模块，属独立重构 |
 | `:benchmark` 不参与 Gradle 依赖方向校验 | 守卫 `TEST_ONLY_MODULES` | `com.android.test` 模块经 `baselineProfile` 配置被 `:app` 驱动，又经 `targetProjectPath` 反向持有 `:app` 的 testedApk，这条边既非运行期依赖，也会被环检测误判成 `:app ↔ :benchmark`。测试模块不产出生产代码，方向校验对其无意义 |
 
@@ -258,8 +255,9 @@
 | 禁止 | import 任何项目内模块；出现 Composable 组件 | 下探 `data-repository` / `network` / `database` |
 | 允许依赖 | 仅第三方（Compose / Material3） | `designsystem` + 例外 `model` / `domain` |
 
-另有 `core:pet`（漂浮宠物）：遵守与 `core:ui` 相同的禁止项（不下探数据层、色值入 `AppColors`），
-但**允许依赖只有 `designsystem`**——不进 model / domain，且只被 `:app` 消费（§6.6 已登记）。
+漂浮宠物位于 `:app` 的 `app/pet` 包（2026-12 由 `:core:pet` 并入）：遵守与 `core:ui` 相同的禁止项
+（不下探数据层、色值入 `AppColors`），只被组合根挂载；feature / core 不得依赖 `:app`（R7），
+因此其他模块无法使用宠物。`isUiLayerFile()` 匹配 `/app/pet/` 以保留规则 11 / 23 覆盖。
 
 约定：
 
@@ -317,14 +315,13 @@ core:domain → domain:content   （文章 / 收藏 / 搜索 / 积分）
 `app`（`COIL`）与 `SystemStorage` 的清理排除表（`PROTECTED`）全部引用同一常量。
 分散硬编码时，任一侧改名不报错但会**删掉正在使用的缓存**。
 
-### 6.10 core 引擎模块（`webview` / `qrscanner` / `image-editor`）
+### 6.10 core 引擎模块（`webview` / `image-editor`）
 
-这三个模块是一类**独立于「共享复用」逻辑之外的落点**，与 `core:ui` / `core:designsystem` 等「通用库」不同：
+这两个模块是一类**独立于「共享复用」逻辑之外的落点**，与 `core:ui` / `core:designsystem` 等「通用库」不同：
 
 | 模块 | 持有的平台能力 / 第三方 SDK |
 |---|---|
 | `core:webview` | `android.webkit.*` 门面 + 池化 + CookieStore |
-| `core:qrscanner` | CameraX / ML Kit |
 | `core:image-editor` | 位图解码（`android-platform`）+ Canvas 自绘编辑 |
 
 > 曾有的 `core:player`（media3 / ExoPlayer）已于 2026-10 移除：播放能力随「视频播放」示例页一并下线，
@@ -332,7 +329,7 @@ core:domain → domain:content   （文章 / 收藏 / 搜索 / 积分）
 
 **准入条件**（满足其一，且需被 feature 直接调用；否则按 §6.3 走「domain 端口 + data 实现」路径）：
 
-> `core:pet` **不属于**本类别：引擎模块要求「被 feature 直接调用」，而宠物恰恰**禁止** feature 使用
+> 漂浮宠物（现位于 `:app` 的 `app/pet` 包）**不属于**本类别：引擎模块要求「被 feature 直接调用」，而宠物恰恰**禁止** feature 使用
 > （全局装饰层只能由组合根挂一次），也不持有平台 API / 第三方 SDK。它的成模块依据是 §6.2 条件②。
 
 1. 需要 Android platform API 或第三方 SDK API，**且该能力以 UI 形态存在**（画布、相机等），无法用 domain 端口表达；
@@ -340,16 +337,17 @@ core:domain → domain:content   （文章 / 收藏 / 搜索 / 积分）
 
 **明确排除一条误判**：**不得以「当前只有 1 个消费者」为由把引擎模块下沉回 feature。**
 引擎化的目的是消灭平台类型泄漏与 domain 端口污染，不是共享复用；消费者数量是结果，不是判据。
-（`core:image-editor` 当前仅 `feature/picture/impl` 消费，属预期。）
+（`core:image-editor` 当前仅 `feature/picture/impl` 消费，属预期；扫码是 2026-12 的显式例外，见 §6.10 上表与 §6.6 例外表。）
 
 约束：
 
 - 引擎可依赖 `core:domain`（如 `image-editor` 用 `MediaRepository` 落盘）与 `core:android-platform`，但**不得反向依赖 feature**；
-- feature 依赖引擎必须走 `featureAllowedCore` 白名单（已含上述三个）；
+- feature 依赖引擎必须走 `featureAllowedCore` 白名单（已含上述两个）；
 - 引擎内部的业务语义（如图片保存结果）只表达「引擎输出」，不含具体业务规则；
-- 2026-12 起 `qrscanner` 的相机权限与扫描会话收敛到 `QrScannerSession`（`rememberQrScannerSession`）：
-  永久拒绝判定、设置页跳转、`restart()` 都在引擎内；feature 不再维护 `restartKey` 或自建权限 launcher；
-- CameraX / ML Kit 的独占由 Konsist 规则 34 强制（只允许出现在 `core:qrscanner`），不再只是文档约定；
+- 2026-12 起扫码实现已并入 `feature:authenticator:impl` 的 `scanner` 子包（`core:qrscanner` 删除）：
+  相机权限与扫描会话仍收敛在 `QrScannerSession`（`rememberQrScannerSession`），永久拒绝判定、
+  设置页跳转、`restart()` 都在其中；CameraX / ML Kit 的独占由 Konsist 规则 34 收窄到
+  `.../feature/authenticator/scanner/` 路径强制，认证器其余代码与其它 feature 不得直接引入；
 - 2026-12 起 `image-editor` 的会话编排收敛到 `ImageEditorSession`（唯一入口）：保存、裁剪合成、
   贴纸解码、释放时机都在引擎内，`feature/picture/impl` 只保留产品外壳；`ImageSaveCoordinator` 收为 `internal`。
 

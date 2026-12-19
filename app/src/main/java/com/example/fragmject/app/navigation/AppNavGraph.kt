@@ -36,8 +36,6 @@ import com.example.fragmject.core.designsystem.NAV_TRANSITION_DURATION_MS
 import com.example.fragmject.core.domain.AuthStatus
 import com.example.fragmject.core.navigation.contract.AuthFlowNavKey
 import com.example.fragmject.core.navigation.contract.DetailPaneNavKey
-import com.example.fragmject.core.navigation.contract.FlowScopedNavKey
-import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.contract.RequiresAuth
 import com.example.fragmject.core.navigation.runtime.LocalDetailContent
 import com.example.fragmject.core.navigation.runtime.LocalOnClearDetail
@@ -147,12 +145,7 @@ fun AppNavGraph(
     // 路由变化 → 通知组合根（只观察 key 列表，不订阅页面内容）
     ObserveRouteChanges(backStack, selectedDetailKeys, onRouteChanged)
 
-    // ---- 副作用：选图结果清理 / 登录态放行 / 深链守卫 ----
-    val hasPictureFlow = backStack.any { it is FlowScopedNavKey }
-    ClearPictureSelectionOnEnter(
-        hasPictureFlow = hasPictureFlow,
-        clearSelection = LocalNavigators.current.picture::clearSelection,
-    )
+    // ---- 副作用：登录态放行 / 深链守卫 ----
     ConsumeDeferredNavigation(
         authStatus = authStatus,
         deferredNavigation = navViewModel.deferredNavigationState,

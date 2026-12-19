@@ -80,7 +80,6 @@ If you prefer a codebase with less abstraction and more straightforward code to 
 |  ├── navigation-contract                          navigation contracts (semantic Navigator, cross-feature decoupling)
 |  ├── navigation-runtime                           navigation capability (Navigation 3 type-safe routes)
 |  ├── network                                      network layer (Retrofit + OkHttp)
-|  ├── qrscanner                                    scanning capability (CameraX / ML Kit)
 |  ├── ui                                           UI component library (FeedCard / PagingSwipeRefreshBox etc.)
 |  └── webview                                      WebView capability (pooling / caching / CookieStore)
 | 

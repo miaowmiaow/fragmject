@@ -51,8 +51,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fragmject.core.domain.otp.OtpAlgorithm
 import com.example.fragmject.core.domain.otp.OtpType
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
-import com.example.fragmject.core.qrscanner.QrScannerSession
-import com.example.fragmject.core.qrscanner.rememberQrScannerSession
+import com.example.fragmject.feature.authenticator.scanner.QrScannerSession
+import com.example.fragmject.feature.authenticator.scanner.rememberQrScannerSession
 import com.example.fragmject.feature.authenticator.components.AnimatedTabBar
 import com.example.fragmject.feature.authenticator.components.AuthenticatorAppBar
 import com.example.fragmject.feature.authenticator.components.OptionButton

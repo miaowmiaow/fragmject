@@ -23,8 +23,6 @@ graph TB
     n_core_navigation_contract[":core:navigation-contract"]
     n_core_navigation_runtime[":core:navigation-runtime"]
     n_core_network[":core:network"]
-    n_core_pet[":core:pet"]
-    n_core_qrscanner[":core:qrscanner"]
     n_core_testing[":core:testing"]
     n_core_ui[":core:ui"]
     n_core_webview[":core:webview"]
@@ -62,7 +60,6 @@ graph TB
   n_app --> n_core_navigation_contract
   n_app --> n_core_navigation_runtime
   n_app --> n_core_network
-  n_app --> n_core_pet
   n_app --> n_core_webview
   n_app --> n_feature_article_api
   n_app --> n_feature_article_impl
@@ -99,7 +96,6 @@ graph TB
   n_core_network --> n_core_data_contract
   n_core_network --> n_core_domain
   n_core_network --> n_core_model
-  n_core_pet --> n_core_designsystem
   n_core_testing --> n_core_domain
   n_core_ui --> n_core_designsystem
   n_core_ui --> n_core_domain
@@ -127,7 +123,6 @@ graph TB
   n_feature_authenticator_impl --> n_core_domain
   n_feature_authenticator_impl --> n_core_navigation_contract
   n_feature_authenticator_impl --> n_core_navigation_runtime
-  n_feature_authenticator_impl --> n_core_qrscanner
   n_feature_authenticator_impl --> n_core_ui
   n_feature_authenticator_impl --> n_core_webview
   n_feature_authenticator_impl --> n_feature_authenticator_api

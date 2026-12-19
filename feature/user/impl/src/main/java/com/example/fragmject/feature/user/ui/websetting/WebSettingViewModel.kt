@@ -2,7 +2,7 @@ package com.example.fragmject.feature.user.ui.websetting
 
 import androidx.lifecycle.ViewModel
 import com.example.fragmject.core.domain.system.WebLinkOpenSettings
-import com.example.fragmject.core.webview.WebCacheSettings
+import com.example.fragmject.core.webview.settings.WebCacheSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject

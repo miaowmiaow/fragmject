@@ -87,7 +87,7 @@ internal object ArchitectureSupport {
      * 这些边是 Hilt 聚合与导航装配的必需品（app 源码往往零 import），不需要逐条写理由，
      * 因此不必进 §6.6。判据是「**有没有直接使用能力**」，不是「是不是 core 模块」：
      * - 在名单内：`:app` 只是为了装配（`@Module` / 导航渲染器 / 主题包装），源码里不调用具体能力；
-     * - 不在名单内（如 `:core:pet`、`:core:webview`）：`:app` 直接调用了它的能力
+     * - 不在名单内（如 `:core:webview`）：`:app` 直接调用了它的能力
      *   （`webViewPool.install()`、`FishPetHost`），必须在 §6.6 登记并写理由。
      *
      * 条目数受 [APP_CORE_AGGREGATE_CAP] 约束（只允许减少）。
@@ -109,16 +109,16 @@ internal object ArchitectureSupport {
         projectPath.contains("/feature/") && projectPath.contains("/impl/")
 
     /**
-     * UI 层选择器：`core:ui`（通用组件）与 `core:pet`（漂浮宠物，2026-11 拆出的独立模块）。
+     * UI 层选择器：`core:ui`（通用组件）与 `app/pet`（漂浮宠物，2026-12 合并回 `:app`）。
      *
      * 两条约束按同一口径作用于两者——「UI 层不得下探数据层」「UI 层不得混入数据/媒体提供类 API」。
-     * 抽成共用判定而不是各写一份 `contains("/core/ui/")`，是为了以后再加 UI 层模块时不再漏一处
-     * （宠物拆模块时正是因此差点让规则 11 / 23 对宠物静默失效）。
+     * 抽成共用判定而不是各写一份路径判断，是为了以后调整宠物位置时不再漏一处
+     * （宠物迁移时正因此差点让规则 11 / 23 对宠物静默失效）。
      *
-     * 允许依赖不同：`core:ui` 另有 model / domain 两条登记例外，`core:pet` 只允许 designsystem。
+     * 允许依赖不同：`core:ui` 另有 model / domain 两条登记例外；`app/pet` 目前仅使用 designsystem。
      */
     fun KoFileDeclaration.isUiLayerFile(): Boolean =
-        projectPath.contains("/core/ui/") || projectPath.contains("/core/pet/")
+        projectPath.contains("/core/ui/") || projectPath.contains("/app/pet/")
 
     fun KoFileDeclaration.isFeatureApi(): Boolean =
         projectPath.contains("/feature/") && projectPath.contains("/api/")
@@ -170,29 +170,140 @@ internal object ArchitectureSupport {
         }
     }
 
-    private val PROJECT_FQN = Regex("""\bcom\.example\.fragmject(?:\.[A-Za-z0-9_]+)+""")
-    private val ANDROID_FQN = Regex("""\bandroid(?:\.[A-Za-z0-9_]+)+|\bandroidx\.compose(?:\.[A-Za-z0-9_]+)+""")
-    private val BLOCK_COMMENT = Regex("""/\*[\s\S]*?\*/""")
-    private val LINE_COMMENT = Regex("""//[^\n]*""")
-    private val STRING_LITERAL = Regex("\"(?:\\\\.|[^\"\\\\])*\"")
+    private const val PROJECT_ROOT = "com.example.fragmject"
 
-    /** 去掉注释、字符串与 import/package 行，避免把文档示例或字符串内容误判为代码引用。 */
-    fun codeOnly(source: String): String = source
-        .replace(BLOCK_COMMENT, "")
-        .replace(LINE_COMMENT, "")
-        .replace(STRING_LITERAL, "\"\"")
-        .lineSequence()
+    /** ASCII 标识符字符（与 `[A-Za-z0-9_]` 一致），FQN 分段判定用。 */
+    private fun isFqnSegmentChar(c: Char): Boolean =
+        c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '_'
+
+    /**
+     * 去掉注释、字符串与 import/package 行，避免把文档示例或字符串内容误判为代码引用。
+     *
+     * 使用逐字符状态机而不是正则：`"(?:\\.|[^"\\])*"` 这类带嵌套量词的模式在
+     * Java 正则引擎里按字符递归，遇到较长字符串字面量（几百字符以上）或较小线程栈时
+     * 会抛 [StackOverflowError]（CI 曾因此在规则 35 崩掉）。
+     */
+    fun codeOnly(source: String): String = buildString(source.length) {
+        var i = 0
+        val n = source.length
+        while (i < n) {
+            val c = source[i]
+            when {
+                // 块注释（与旧正则一致：匹配到最近的 */）
+                c == '/' && i + 1 < n && source[i + 1] == '*' -> {
+                    i += 2
+                    while (i + 1 < n && !(source[i] == '*' && source[i + 1] == '/')) i++
+                    i = if (i + 1 < n) i + 2 else n
+                }
+                // 行注释
+                c == '/' && i + 1 < n && source[i + 1] == '/' -> {
+                    i += 2
+                    while (i < n && source[i] != '\n') i++
+                }
+                // Kotlin 原始字符串 """..."""
+                c == '"' && i + 2 < n && source[i + 1] == '"' && source[i + 2] == '"' -> {
+                    append("\"\"")
+                    i += 3
+                    while (i < n) {
+                        if (source[i] == '"' && i + 2 < n &&
+                            source[i + 1] == '"' && source[i + 2] == '"'
+                        ) {
+                            i += 3
+                            break
+                        }
+                        i++
+                    }
+                }
+                // 普通字符串字面量（保留转义语义）
+                c == '"' -> {
+                    append("\"\"")
+                    i++
+                    while (i < n) {
+                        when {
+                            source[i] == '\\' -> i += 2
+                            source[i] == '"' -> {
+                                i++
+                                break
+                            }
+                            source[i] == '\n' -> break
+                            else -> i++
+                        }
+                    }
+                }
+                // 字符字面量整体跳过，避免内部的引号被误判为字符串起点
+                c == '\'' -> {
+                    append(c)
+                    i++
+                    while (i < n) {
+                        val ch = source[i]
+                        append(ch)
+                        i++
+                        if (ch == '\\' && i < n) {
+                            append(source[i])
+                            i++
+                        } else if (ch == '\'' || ch == '\n') {
+                            break
+                        }
+                    }
+                }
+                else -> {
+                    append(c)
+                    i++
+                }
+            }
+        }
+    }.lineSequence()
         .filterNot { line ->
             val trimmed = line.trimStart()
             trimmed.startsWith("import ") || trimmed.startsWith("package ")
         }
         .joinToString("\n")
 
+    /** 从 [start] 处的 [root] 起消费连续 `.segment`，要求至少一个分段。 */
+    private fun matchDottedReference(text: String, start: Int, root: String): String? {
+        if (!text.startsWith(root, start)) return null
+        var i = start + root.length
+        if (i >= text.length || text[i] != '.') return null
+        val matched = StringBuilder(root)
+        while (i < text.length && text[i] == '.') {
+            var j = i + 1
+            while (j < text.length && isFqnSegmentChar(text[j])) j++
+            if (j == i + 1) break
+            matched.append(text, i, j)
+            i = j
+        }
+        return if (matched.length > root.length) matched.toString() else null
+    }
+
+    /**
+     * 线性扫描 FQN（替代 `\bprefix(?:\.[A-Za-z0-9_]+)+` 正则）。
+     *
+     * 与旧正则语义对齐：左边界为 `\b`（前一个字符不是标识符字符），左到右非重叠匹配，
+     * 根前缀后必须至少跟一个 `.segment`。
+     */
+    private fun findDottedReferences(text: String, roots: List<String>): List<String> {
+        val result = mutableListOf<String>()
+        var i = 0
+        while (i < text.length) {
+            val prevIsSegment = i > 0 && isFqnSegmentChar(text[i - 1])
+            if (isFqnSegmentChar(text[i]) && !prevIsSegment) {
+                val matched = roots.firstNotNullOfOrNull { root -> matchDottedReference(text, i, root) }
+                if (matched != null) {
+                    result += matched
+                    i += matched.length
+                    continue
+                }
+            }
+            i++
+        }
+        return result
+    }
+
     fun findProjectFqnReferences(source: String): List<String> =
-        PROJECT_FQN.findAll(codeOnly(source)).map { it.value }.toList()
+        findDottedReferences(codeOnly(source), listOf(PROJECT_ROOT))
 
     fun findAndroidFqnReferences(source: String): List<String> =
-        ANDROID_FQN.findAll(codeOnly(source)).map { it.value }.toList()
+        findDottedReferences(codeOnly(source), listOf("android", "androidx.compose"))
 
     fun KoFileDeclaration.fullyQualifiedProjectReferences(): List<String> =
         findProjectFqnReferences(readSource(this))

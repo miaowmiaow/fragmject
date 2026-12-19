@@ -26,24 +26,6 @@ import com.example.fragmject.feature.home.MainNavKey
  * 这里全部是 `internal` 而不是 `private`：同包内只被 AppNavGraph 调用，但跨文件。
  */
 
-/**
- * 图片流程退出期间清空上一次的选图结果。
- *
- * 结果只在「确认选择」时写入（PictureNavContentContributor.onConfirm），而系统返回/手势返回
- * 不会走选择器的取消回调，否则发起方下次进入仍会看到上一次选中的图片。
- * 在**进入**时清空比在退出时清空更可靠：退出时清空会把刚确认的结果一并擦掉。
- */
-@Composable
-internal fun ClearPictureSelectionOnEnter(
-    hasPictureFlow: Boolean,
-    clearSelection: () -> Unit,
-) {
-    val currentClearSelection by rememberUpdatedState(clearSelection)
-    LaunchedEffect(hasPictureFlow) {
-        if (hasPictureFlow) currentClearSelection()
-    }
-}
-
 /** 登录态确定后放行暂存的受保护目标（未知时先暂存，确定后统一交给 navigate 守卫）。 */
 @Composable
 internal fun ConsumeDeferredNavigation(

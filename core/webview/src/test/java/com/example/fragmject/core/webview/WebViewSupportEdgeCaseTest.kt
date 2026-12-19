@@ -4,6 +4,17 @@ import android.Manifest
 import android.content.Context
 import android.net.Uri
 import android.webkit.PermissionRequest
+import com.example.fragmject.core.webview.cache.WebHtmlCacheMeta
+import com.example.fragmject.core.webview.settings.SharedPreferencesWebCacheSettings
+import com.example.fragmject.core.webview.ui.WEB_PERMISSIONS
+import com.example.fragmject.core.webview.ui.WEB_PERMISSION_LABELS
+import com.example.fragmject.core.webview.ui.WebPermissionHost
+import com.example.fragmject.core.webview.ui.answerDeny
+import com.example.fragmject.core.webview.ui.answerGrant
+import com.example.fragmject.core.webview.ui.handleDownload
+import com.example.fragmject.core.webview.ui.hasTrustedOrigin
+import com.example.fragmject.core.webview.ui.supportedWebResources
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -17,7 +28,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])

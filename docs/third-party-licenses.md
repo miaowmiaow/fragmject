@@ -59,7 +59,7 @@
 
 - **不是开源组件**：适用 Google ML Kit Terms of Service，不得按 Apache-2.0 处理。
 - 使用的是 bundled 变体：识别模型随 APK 分发，条码识别全程在设备端完成，不上传相机图像、
-  不发起网络请求（`core/qrscanner` 内无网络调用）。
+  不发起网络请求（`feature/authenticator/impl` 的 `scanner` 子包内无网络调用）。
 - 对外分发时必须在隐私政策中单列该 SDK，并说明「相机画面仅本地处理」。
 
 ### 3.2 Apache-2.0 的署名与声明义务

@@ -37,8 +37,8 @@ import com.example.fragmject.core.domain.text.FontScaleState
 import com.example.fragmject.core.domain.repository.HomeRepository
 import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.contract.Navigators
+import com.example.fragmject.app.pet.FishPetHost
 import com.example.fragmject.core.navigation.runtime.NavContentContributor
-import com.example.fragmject.core.pet.FishPetHost
 import com.example.security.SecurityGuard
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -141,14 +141,14 @@ class MainActivity : ComponentActivity() {
             }
             // 宠物设置读应用级状态（StateFlow，Eagerly）：Activity 重建后首帧就是真实值，
             // 不会先按「关闭」渲染一帧（鱼不会闪一下再出现）。
-            // 注意它只管「开关读得准」：鱼的位置延续由 core:pet 自己的 FishMotionSaver 负责。
+            // 注意它只管「开关读得准」：鱼的位置延续由 app/pet 的 FishMotionSaver 负责。
             // 冷启动首帧仍可能读到默认「关闭」，那是 Room 异步首发射的已知限制（见 PetSettingsState KDoc）。
             val petSettings by petSettingsState.settings.collectAsStateWithLifecycle()
             AppTheme(window = window, darkTheme = darkTheme, fontScale = fontScale) {
                 rememberWindowSizeClass {
                     CompositionLocalProvider(LocalNavigators provides navigators) {
                         // 观察器、事件中枢与装饰层都在 FishPetHost 内部：这里只把设置翻译成参数，
-                        // 并把路由变化信号交给导航图（挂载顺序与清理见 core:pet 的 FishPetHost）。
+                        // 并把路由变化信号交给导航图（挂载顺序与清理见 app/pet 的 FishPetHost）。
                         FishPetHost(
                             enabled = petSettings.enabled,
                             sizeScale = petSettings.sizeScale,

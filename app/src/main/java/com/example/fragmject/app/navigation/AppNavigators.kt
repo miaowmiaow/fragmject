@@ -107,7 +107,11 @@ class AppPictureNavigator @Inject constructor(
     private val _selectedUris = MutableStateFlow<List<String>>(emptyList())
     override val selectedUris: StateFlow<List<String>> = _selectedUris.asStateFlow()
 
-    override fun openPictureSelector() = dispatcher.navigate(PictureSelectorNavKey)
+    override fun openPictureSelector() {
+        // 进入选图流程先清空上一次结果：系统返回不会经过选择器的 onDismiss 回调
+        clearSelection()
+        dispatcher.navigate(PictureSelectorNavKey)
+    }
 
     override fun onPictureSelected(uris: List<String>) {
         _selectedUris.value = uris

@@ -97,7 +97,6 @@
 |  ├── navigation-contract                          导航契约（语义 Navigator，跨 feature 解耦）
 |  ├── navigation-runtime                           导航能力（Navigation 3 类型安全路由）
 |  ├── network                                      网络层（Retrofit + OkHttp）
-|  ├── qrscanner                                    扫码能力（CameraX / ML Kit）
 |  ├── ui                                           UI 组件库（FeedCard / PagingSwipeRefreshBox 等）
 |  └── webview                                      WebView 能力（池化 / 缓存 / CookieStore）
 | 

@@ -37,6 +37,12 @@
   它会把注释里的版本一起改掉，因此**不要手工把 SHA 改回 tag**。
 - Runner 镜像固定为 `ubuntu-24.04`（不用 `ubuntu-latest`）：镜像标签迁移会静默改变
   JDK / KVM / GPU 行为，表现是「代码没动但 CI 变红」。
+- **JDK 版本对齐（本地与 CI）**：根目录 `.java-version` 固定为 `25`，CI 使用 Temurin 25，
+  本地 Gradle 也须运行在 JDK 25（Android Studio 自带 JBR 25 即可）；字节码目标仍为 JVM 21。
+  修改 Java 主版本属于平台行为变更（正则栈深度、detekt 类型解析等）必须同步 CI 与本地，
+  并跑全量 CI 工作流验证；不允许「本地能过」但 CI 运行 JDK 不同。
+- **OS 差异边界**：本地 macOS 与 CI Ubuntu 的差异保留，Roborazzi 截图基线按
+  `src/test/screenshots/macos/` 与 `linux/` 分平台维护，不追求跨 OS 像素一致。
 
 ## 4. 升级 checklist
 

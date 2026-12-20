@@ -25,13 +25,21 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
+      # JDK 主版本与本地对齐（根目录 .java-version=25，字节码目标仍为 JVM 21）：
+      # 运行 JDK 不一致会改变正则栈深度、detekt 类型解析等行为，导致「本地能过、CI 变红」。
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
-          # 版本号只在仓库根 .java-version 维护，四个 workflow 共用
+          # 版本号只在仓库根 .java-version 维护，各 workflow 共用
           java-version-file: .java-version
 
       - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+
+      # 输出实际运行 JDK/Gradle 版本，便于排查环境漂移。
+      - name: Show build environment
+        run: |
+          java -version
+          ./gradlew --version
 
       # Compose 1.13 起，AAR 元数据要求 compileSdk ≥ 37.1（本项目：compileSdkVersion=37 +
       # compileSdkMinorVersion=1 → android-37.1）。运行器镜像的预装平台列表不会自动跟随，

@@ -39,7 +39,7 @@
 - 字节码插桩（ASM...）
 
 ## 开发环境
-- **JDK 21 及以上**：构建逻辑（`build-logic`）以 JVM 21 为目标编译，Gradle 需运行在 JDK 21 或更高版本上，低版本会在配置阶段报 `requires at least JVM runtime version 21`。Android Studio 请在 `Settings > Build Tools > Gradle` 中选择 `Android Studio default JDK`（内置 JBR 满足要求）；命令行请让 `JAVA_HOME` 指向 JDK 21+。项目未配置 toolchain 自动下载，也不强制某个精确版本。
+- **JDK 25（与 CI 对齐）**：构建逻辑（`build-logic`）、模块 `compileOptions` 与 detekt 的字节码目标仍为 JVM 21，但 Gradle 运行 JDK 必须为 **JDK 25**（根目录 `.java-version` 统一维护，CI 使用 Temurin 25）。Android Studio 请在 `Settings > Build Tools > Gradle` 中选择 `Android Studio default JDK`（内置 JBR 25 满足要求）；命令行请让 `JAVA_HOME` 指向 JDK 25。低于 JDK 21 会在配置阶段报 `requires at least JVM runtime version 21`，JDK 21–24 虽能构建但与 CI 运行 JDK 不一致（正则栈深度、detekt 解析等可能只在单侧暴露）。项目未引入 Gradle toolchain 解析器，不声明精确补丁版本；本地与 CI 使用同一 Java 主版本，允许 JBR/Temurin 的补丁号差异。
 - **Android SDK**：`compileSdkVersion` 为 37 + `compileSdkMinorVersion=1`（即 android-37.1，Compose 1.13 起要求 ≥ 37.1），`targetSdkVersion` 为 37，`minSdkVersion` 为 26（见 `config.properties`），需在 SDK Manager 中安装 **Android 37.1** 平台。
 - **NDK 与 CMake**：`:security` 模块编译原生 so，需安装 NDK `28.2.13676358` 与 CMake `3.22.1`（见 `config.properties` 中的 `ndkVersion` / `cmakeVersion`）。
 - **构建工具链**：Gradle 9.9.3（由 Wrapper 自动下载，无需本地安装）、AGP 9.5.3、Kotlin 2.5.0，版本统一维护在 `gradle/libs.versions.toml`。
@@ -423,7 +423,7 @@ Calendar(
 CI 执行的步骤都能在本地跑（与 `.github/workflows/ci.yml` 一致），排查失败时按顺序执行：
 
 ```bash
-# 需要 JDK 21+；macOS 上可直接用 Android Studio 自带的 JBR
+# 需要 JDK 25（与 CI 一致）；macOS 上可直接用 Android Studio 自带的 JBR 25
 export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 
 # 1. 架构守卫：依赖方向 + Compose 稳定性（与单测分开执行只为失败时定位更快，两者都兼容配置缓存）

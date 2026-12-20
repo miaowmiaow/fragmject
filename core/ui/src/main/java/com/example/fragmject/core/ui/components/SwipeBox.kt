@@ -71,7 +71,15 @@ fun SwipeBox(
         )
     }
     LaunchedEffect(control, state) {
-        bindSwipeBoxControl(control = control, state = state, scope = scope)
+        // handleControlEvents 是 suspend 函数，直接在 suspend 的 LaunchedEffect 作用域调用；
+        // 不抽独立 suspend 包装函数，避免 detekt 类型解析误判 RedundantSuspendModifier。
+        control.handleControlEvents(
+            onStart = { scope.launch { state.animateTo(DragAnchors.Start) } },
+            onStartFill = { scope.launch { state.animateTo(DragAnchors.StartFill) } },
+            onCenter = { scope.launch { state.animateTo(DragAnchors.Center) } },
+            onEnd = { scope.launch { state.animateTo(DragAnchors.End) } },
+            onEndFill = { scope.launch { state.animateTo(DragAnchors.EndFill) } },
+        )
     }
     Box(
         modifier = modifier
@@ -223,24 +231,6 @@ private fun endFillOffsetX(
     (contentWidth + offset / endActionSize).roundToInt()
 } else {
     (contentWidth + endWidth + offset).roundToInt()
-}
-
-/** 把控制器的五个动作接到锚点动画上。 */
-// handleControlEvents 是 suspend 函数（内部 via with 调用），类型解析下被误判为 RedundantSuspendModifier
-private suspend fun bindSwipeBoxControl(
-    control: SwipeBoxControl,
-    state: AnchoredDraggableState<DragAnchors>,
-    scope: CoroutineScope,
-) {
-    with(control) {
-        handleControlEvents(
-            onStart = { scope.launch { state.animateTo(DragAnchors.Start) } },
-            onStartFill = { scope.launch { state.animateTo(DragAnchors.StartFill) } },
-            onCenter = { scope.launch { state.animateTo(DragAnchors.Center) } },
-            onEnd = { scope.launch { state.animateTo(DragAnchors.End) } },
-            onEndFill = { scope.launch { state.animateTo(DragAnchors.EndFill) } },
-        )
-    }
 }
 
 @Stable

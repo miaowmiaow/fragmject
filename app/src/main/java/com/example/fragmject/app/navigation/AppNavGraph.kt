@@ -98,29 +98,11 @@ fun AppNavGraph(
     ) { NavBackStack() }
 
     // ---- 服务端会话失效：清本地会话 → 回首页 + 登录页 ----
-    // 业务失败仍是 HTTP 200，OkHttp 拦截器识别 -1001 后经 SessionExpiryNotifier 通知到这里。
-    // 用 StateFlow 而不是一次性事件：Activity 在后台时发生的失效，回前台仍会消费。
-    val sessionExpired by navViewModel.sessionExpired.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    LaunchedEffect(sessionExpired) {
-        if (!sessionExpired) return@LaunchedEffect
-        val alreadyOnLogin = backStack.lastOrNull() == LoginNavKey
-        navViewModel.clearPendingRedirect()
-        navViewModel.deferredNavigationState.value = null
-        selectedDetailKeys.clear()
-        // 受保护页面已无法工作，回栈里保留它们只会让返回键再次触发 -1001。
-        // 收敛到首页 + 登录页，登录成功后仍可从首页重新进入。
-        while (backStack.size > 1) backStack.removeLastOrNull()
-        if (backStack.firstOrNull() != MainNavKey) {
-            backStack.clear()
-            backStack.add(MainNavKey)
-        }
-        if (!alreadyOnLogin) {
-            Toast.makeText(context, R.string.session_expired_relogin, Toast.LENGTH_SHORT).show()
-        }
-        backStack.add(LoginNavKey)
-        navViewModel.consumeSessionExpired()
-    }
+    HandleSessionExpired(
+        navViewModel = navViewModel,
+        backStack = backStack,
+        selectedDetailKeys = selectedDetailKeys,
+    )
 
     // ---- 未登录请求收到 -1001：直接引导登录页，不提示「登录已过期」 ----
     val loginRequired by navViewModel.loginRequired.collectAsStateWithLifecycle()
@@ -188,6 +170,41 @@ fun AppNavGraph(
         onBack = actions.navigateUp,
         modifier = modifier,
     )
+}
+
+/**
+ * 服务端会话失效：清本地会话 → 回首页 + 登录页。
+ *
+ * 业务失败仍是 HTTP 200，OkHttp 拦截器识别 -1001 后经 SessionExpiryNotifier 通知到这里。
+ * 用 StateFlow 而不是一次性事件：Activity 在后台时发生的失效，回前台仍会消费。
+ */
+@Composable
+private fun HandleSessionExpired(
+    navViewModel: AppNavViewModel,
+    backStack: NavBackStack<NavKey>,
+    selectedDetailKeys: NavBackStack<NavKey>,
+) {
+    val sessionExpired by navViewModel.sessionExpired.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LaunchedEffect(sessionExpired) {
+        if (!sessionExpired) return@LaunchedEffect
+        val alreadyOnLogin = backStack.lastOrNull() == LoginNavKey
+        navViewModel.clearPendingRedirect()
+        navViewModel.deferredNavigationState.value = null
+        selectedDetailKeys.clear()
+        // 受保护页面已无法工作，回栈里保留它们只会让返回键再次触发 -1001。
+        // 收敛到首页 + 登录页，登录成功后仍可从首页重新进入。
+        while (backStack.size > 1) backStack.removeLastOrNull()
+        if (backStack.firstOrNull() != MainNavKey) {
+            backStack.clear()
+            backStack.add(MainNavKey)
+        }
+        if (!alreadyOnLogin) {
+            Toast.makeText(context, R.string.session_expired_relogin, Toast.LENGTH_SHORT).show()
+        }
+        backStack.add(LoginNavKey)
+        navViewModel.consumeSessionExpired()
+    }
 }
 
 /**

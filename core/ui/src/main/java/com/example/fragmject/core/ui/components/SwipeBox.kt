@@ -70,17 +70,7 @@ fun SwipeBox(
             ),
         )
     }
-    LaunchedEffect(control, state) {
-        // handleControlEvents 是 suspend 函数，直接在 suspend 的 LaunchedEffect 作用域调用；
-        // 不抽独立 suspend 包装函数，避免 detekt 类型解析误判 RedundantSuspendModifier。
-        control.handleControlEvents(
-            onStart = { scope.launch { state.animateTo(DragAnchors.Start) } },
-            onStartFill = { scope.launch { state.animateTo(DragAnchors.StartFill) } },
-            onCenter = { scope.launch { state.animateTo(DragAnchors.Center) } },
-            onEnd = { scope.launch { state.animateTo(DragAnchors.End) } },
-            onEndFill = { scope.launch { state.animateTo(DragAnchors.EndFill) } },
-        )
-    }
+    BindSwipeBoxControl(control = control, state = state, scope = scope)
     Box(
         modifier = modifier
             .anchoredDraggable(
@@ -128,6 +118,29 @@ fun SwipeBox(
                 contentHeight = height
             },
         ) { content() }
+    }
+}
+
+/**
+ * 把控制器的五个动作接到锚点动画上。
+ *
+ * 用 `@Composable` 包装而不是独立 `suspend` 函数：直接调用 suspend 的 [SwipeBoxControl.handleControlEvents]
+ * 会让 detekt 类型解析误判包装函数为 `RedundantSuspendModifier`；在 `LaunchedEffect` 作用域内调用则无此问题。
+ */
+@Composable
+private fun BindSwipeBoxControl(
+    control: SwipeBoxControl,
+    state: AnchoredDraggableState<DragAnchors>,
+    scope: CoroutineScope,
+) {
+    LaunchedEffect(control, state) {
+        control.handleControlEvents(
+            onStart = { scope.launch { state.animateTo(DragAnchors.Start) } },
+            onStartFill = { scope.launch { state.animateTo(DragAnchors.StartFill) } },
+            onCenter = { scope.launch { state.animateTo(DragAnchors.Center) } },
+            onEnd = { scope.launch { state.animateTo(DragAnchors.End) } },
+            onEndFill = { scope.launch { state.animateTo(DragAnchors.EndFill) } },
+        )
     }
 }
 

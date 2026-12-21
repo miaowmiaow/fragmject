@@ -339,8 +339,8 @@ python3 scripts/verify-splash-avd.py     # 退出码 0=通过
 | 模块 / 汇总 | 门槛 | 实测基准 | 说明 |
 |---|---|---|---|
 | `:app` | 25% | 27.1% | 2026-12-19 宠物并入后重校：JVM 逻辑（深链/语义导航/宠物物理与行为）可测；其余为 Activity / Compose 导航骨架 |
-| `:core:android-platform` | 32% | 34.1% | 文件 IO / 缓存 / 摘要 / Uri 转换可测；MediaStore 主体仍依赖设备 |
-| `:core:data-contract` | 64% | 66.7% | 其余为 Retrofit / DataSource 接口，无实现逻辑 |
+| `:core:android-platform` | 25% | 27.5% | 2026-12-21 死代码清理后重校（原 32/34.1）：删除高覆盖的文件 IO 冗余函数及对应单测后占比下降；文件 IO / 缓存 / 摘要 / Uri 转换可测，MediaStore 主体仍依赖设备 |
+| `:core:data-contract` | 60% | 62.5% | 2026-12-21 死代码清理后重校（原 64/66.7）：SslConfig 的 equals/hashCode 样板压缩后占比下降；其余为 Retrofit / DataSource 接口，无实现逻辑 |
 | `:core:data-repository` | 79% | 81.5% | 2026-12-17 补测后实测 |
 | `:core:database` | 58% | 60.1% | 映射 / LocalDataSource / KV 可测；Keystore 与迁移属设备 / 长链 |
 | `:core:domain` | 94% | 96.5% | 2026-12-17 补测后实测 |

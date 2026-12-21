@@ -14,14 +14,14 @@
       "note": "StringFog 插桩后的产物；检测链 / 策略层可测"
     },
     ":core:android-platform": {
-      "gate": 32.0,
-      "measured": 34.1,
-      "note": "文件 IO / 缓存 / 摘要 / Uri 转换可测；MediaStore 主体仍依赖设备"
+      "gate": 25.0,
+      "measured": 27.5,
+      "note": "2026-12-21 死代码清理后重校（原 32/34.1）：删除高覆盖的文件 IO 冗余函数及对应单测后占比下降；文件 IO / 缓存 / 摘要 / Uri 转换可测，MediaStore 主体仍依赖设备"
     },
     ":core:data-contract": {
-      "gate": 64.0,
-      "measured": 66.7,
-      "note": "其余为 Retrofit / DataSource 接口，无实现逻辑"
+      "gate": 60.0,
+      "measured": 62.5,
+      "note": "2026-12-21 死代码清理后重校（原 64/66.7）：SslConfig 的 equals/hashCode 样板压缩后占比下降；其余为 Retrofit / DataSource 接口，无实现逻辑"
     },
     ":core:data-repository": {
       "gate": 79.0,

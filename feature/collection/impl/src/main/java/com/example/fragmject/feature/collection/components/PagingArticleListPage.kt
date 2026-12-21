@@ -4,8 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
@@ -13,11 +13,11 @@ import com.example.fragmject.core.designsystem.NAV_TRANSITION_DURATION_MS
 import com.example.fragmject.core.domain.CollectState
 import com.example.fragmject.core.model.Article
 import com.example.fragmject.core.navigation.contract.LocalNavigators
+import com.example.fragmject.core.navigation.contract.articleListCallbacks
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
 import com.example.fragmject.core.ui.components.ArticlePagingList
-import com.example.fragmject.core.ui.components.ContentStateBox
-import com.example.fragmject.core.ui.components.TitleBar
-import com.example.fragmject.core.ui.components.contentPhase
+import com.example.fragmject.core.ui.components.PagingContentBox
+import com.example.fragmject.core.ui.components.TitleScaffold
 import com.example.fragmject.core.ui.components.rememberCollectInteraction
 
 /**
@@ -30,35 +30,25 @@ fun PagingArticleListPage(
     pagingItems: LazyPagingItems<Article>,
     collectState: CollectState,
 ) {
-    val articleNavigator = LocalNavigators.current.article
-    val userNavigator = LocalNavigators.current.user
-    val homeNavigator = LocalNavigators.current.home
-    val pictureNavigator = LocalNavigators.current.picture
+    val navigators = LocalNavigators.current
+    val callbacks = remember(navigators) { navigators.articleListCallbacks() }
     val onNavigateUp = LocalOnNavigateUp.current
     val collectInteraction = rememberCollectInteraction(collectState)
-    Scaffold(
-        topBar = {
-            TitleBar(
-                title = title,
-                onNavigateUp = onNavigateUp,
-            )
-        },
-    ) { innerPadding ->
-        ContentStateBox(
-            phase = pagingItems.contentPhase(),
+    TitleScaffold(title = title, onNavigateUp = onNavigateUp) { innerPadding ->
+        PagingContentBox(
+            pagingItems = pagingItems,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             minShowMillis = NAV_TRANSITION_DURATION_MS,
-            onRetry = { pagingItems.retry() },
         ) {
             ArticlePagingList(
                 pagingItems = pagingItems,
                 collectInteraction = collectInteraction,
-                onArticleClick = articleNavigator::openArticle,
-                onUserClick = userNavigator::openUserProfile,
-                onFooterClick = homeNavigator::openSystemTree,
-                onCoverClick = { url -> pictureNavigator.openPicturePreview(listOf(url)) },
+                onArticleClick = callbacks.onArticleClick,
+                onUserClick = callbacks.onUserClick,
+                onFooterClick = callbacks.onFooterClick,
+                onCoverClick = callbacks.onCoverClick,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),

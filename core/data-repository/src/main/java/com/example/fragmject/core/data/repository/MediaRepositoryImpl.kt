@@ -39,80 +39,66 @@ class MediaRepositoryImpl @Inject constructor(
 ) : MediaRepository {
 
     override suspend fun saveImageToAlbum(url: String): MediaSaveResult =
-        withContext(Dispatchers.IO) {
-            guardedMediaSave(onFailure = { Log.e(TAG, "saveImageToAlbum(url) failed", it) }) {
-                val savePath = CacheUtils.getDirPath(context, Environment.DIRECTORY_PICTURES)
-                val fileName = "image_${System.currentTimeMillis()}"
-                val file = File(savePath, fileName)
-                val ready = file.discardOnFailure {
-                    val result = downloadRepository.download(url, savePath, fileName)
-                    if (!result.success) {
-                        Log.w(TAG, "download image failed: ${LogSanitizer.url(url)}, msg=${result.message}")
-                        file.delete()
-                        false
-                    } else {
-                        // 交接前确认仍未取消：取消在此抛出，由 discardOnFailure 清理文件
-                        currentCoroutineContext().ensureActive()
-                        file.isFile
-                    }
+        guarded("saveImageToAlbum(url)") {
+            val savePath = CacheUtils.getDirPath(context, Environment.DIRECTORY_PICTURES)
+            val fileName = "image_${System.currentTimeMillis()}"
+            val file = File(savePath, fileName)
+            val ready = file.discardOnFailure {
+                val result = downloadRepository.download(url, savePath, fileName)
+                if (!result.success) {
+                    Log.w(TAG, "download image failed: ${LogSanitizer.url(url)}, msg=${result.message}")
+                    file.delete()
+                    false
+                } else {
+                    // 交接前确认仍未取消：取消在此抛出，由 discardOnFailure 清理文件
+                    currentCoroutineContext().ensureActive()
+                    file.isFile
                 }
-                if (ready) handOffImage(file) else MediaSaveResult(success = false)
             }
+            if (ready) handOffImage(file) else MediaSaveResult(success = false)
         }
 
     override suspend fun saveImageToAlbum(imageBytes: ByteArray): MediaSaveResult =
-        withContext(Dispatchers.IO) {
-            guardedMediaSave(onFailure = { Log.e(TAG, "saveImageToAlbum(bytes) failed", it) }) {
-                handOffImage(writeTempPng(imageBytes))
-            }
-        }
+        guarded("saveImageToAlbum(bytes)") { handOffImage(writeTempPng(imageBytes)) }
 
     override suspend fun saveImageFileToAlbum(filePath: String): MediaSaveResult =
-        withContext(Dispatchers.IO) {
-            guardedMediaSave(onFailure = { Log.e(TAG, "saveImageFileToAlbum failed", it) }) {
-                val file = File(filePath)
-                if (!file.isFile) {
-                    MediaSaveResult(success = false)
-                } else {
-                    // 文件由调用方创建；成功后 MediaStoreUtils 负责删除，
-                    // 失败时 handOffImage 会兜底删除。
-                    handOffImage(file)
-                }
+        guarded("saveImageFileToAlbum") {
+            val file = File(filePath)
+            if (!file.isFile) {
+                MediaSaveResult(success = false)
+            } else {
+                // 文件由调用方创建；成功后 MediaStoreUtils 负责删除，
+                // 失败时 handOffImage 会兜底删除。
+                handOffImage(file)
             }
         }
 
     override suspend fun saveBase64ImageToAlbum(base64: String): MediaSaveResult =
-        withContext(Dispatchers.IO) {
-            guardedMediaSave(onFailure = { Log.e(TAG, "saveBase64ImageToAlbum failed", it) }) {
-                val bytes = BitmapCodec.base64ToPngBytes(base64)
-                handOffImage(writeTempPng(bytes))
-            }
+        guarded("saveBase64ImageToAlbum") {
+            val bytes = BitmapCodec.base64ToPngBytes(base64)
+            handOffImage(writeTempPng(bytes))
         }
 
     override suspend fun saveVideoToAlbum(filePath: String): MediaSaveResult =
-        withContext(Dispatchers.IO) {
-            guardedMediaSave(onFailure = { Log.e(TAG, "saveVideoToAlbum failed", it) }) {
-                // 文件归调用方所有，不在此清理
-                val file = File(filePath)
-                if (!file.exists()) {
-                    MediaSaveResult(success = false)
-                } else {
-                    val (path, uri) = MediaStoreUtils.saveVideo(context, file)
-                    MediaSaveResult(success = uri.isNotBlank(), path = path, uri = uri)
-                }
+        guarded("saveVideoToAlbum") {
+            // 文件归调用方所有，不在此清理
+            val file = File(filePath)
+            if (!file.exists()) {
+                MediaSaveResult(success = false)
+            } else {
+                val (path, uri) = MediaStoreUtils.saveVideo(context, file)
+                MediaSaveResult(success = uri.isNotBlank(), path = path, uri = uri)
             }
         }
 
     override suspend fun notifyMediaAdded(filePath: String): MediaSaveResult =
-        withContext(Dispatchers.IO) {
-            guardedMediaSave(onFailure = { Log.e(TAG, "notifyMediaAdded failed", it) }) {
-                val file = File(filePath)
-                if (!file.exists()) {
-                    MediaSaveResult(success = false)
-                } else {
-                    val (path, uri) = MediaStoreUtils.notifyAdded(context, file)
-                    MediaSaveResult(success = uri.isNotBlank(), path = path, uri = uri)
-                }
+        guarded("notifyMediaAdded") {
+            val file = File(filePath)
+            if (!file.exists()) {
+                MediaSaveResult(success = false)
+            } else {
+                val (path, uri) = MediaStoreUtils.notifyAdded(context, file)
+                MediaSaveResult(success = uri.isNotBlank(), path = path, uri = uri)
             }
         }
 
@@ -127,6 +113,11 @@ class MediaRepositoryImpl @Inject constructor(
     override suspend fun deleteImageUri(uri: String): Boolean = withContext(Dispatchers.IO) {
         MediaStoreUtils.deleteImageUri(context, uri)
     }
+
+    private suspend fun guarded(label: String, block: suspend () -> MediaSaveResult): MediaSaveResult =
+        withContext(Dispatchers.IO) {
+            guardedMediaSave(onFailure = { Log.e(TAG, "$label failed", it) }, block = block)
+        }
 
     /** 把字节写入临时 PNG 文件；写入失败或交接前被取消时删除该文件。 */
     private suspend fun writeTempPng(bytes: ByteArray): File {

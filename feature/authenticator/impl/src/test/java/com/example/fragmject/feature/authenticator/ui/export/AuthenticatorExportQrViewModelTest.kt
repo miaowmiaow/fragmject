@@ -1,10 +1,10 @@
 package com.example.fragmject.feature.authenticator.ui.export
 
+import com.example.fragmject.feature.authenticator.FakeOtpAccountRepository
+
 import com.example.fragmject.core.domain.otp.OtpAccount
-import com.example.fragmject.core.domain.repository.OtpAccountRepository
 import com.example.fragmject.core.testing.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -26,7 +26,7 @@ class AuthenticatorExportQrViewModelTest {
 
     @Test
     fun `init - selection is not applied yet`() = runTest {
-        val viewModel = AuthenticatorExportQrViewModel(FakeOtpRepository(listOf(account(1))))
+        val viewModel = AuthenticatorExportQrViewModel(FakeOtpAccountRepository(listOf(account(1))))
         val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 
         assertFalse(viewModel.uiState.value.initialized)
@@ -37,7 +37,7 @@ class AuthenticatorExportQrViewModelTest {
 
     @Test
     fun `single account selection produces one otpauth qr`() = runTest {
-        val viewModel = AuthenticatorExportQrViewModel(FakeOtpRepository(listOf(account(1), account(2))))
+        val viewModel = AuthenticatorExportQrViewModel(FakeOtpAccountRepository(listOf(account(1), account(2))))
         val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 
         viewModel.setSelection(listOf(1), batch = false)
@@ -53,7 +53,7 @@ class AuthenticatorExportQrViewModelTest {
 
     @Test
     fun `unknown ids are ignored`() = runTest {
-        val viewModel = AuthenticatorExportQrViewModel(FakeOtpRepository(listOf(account(1))))
+        val viewModel = AuthenticatorExportQrViewModel(FakeOtpAccountRepository(listOf(account(1))))
         val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 
         viewModel.setSelection(listOf(99), batch = false)
@@ -67,7 +67,7 @@ class AuthenticatorExportQrViewModelTest {
     @Test
     fun `batch selection produces migration qr with batch caption`() = runTest {
         val viewModel = AuthenticatorExportQrViewModel(
-            FakeOtpRepository(listOf(account(1), account(2), account(3))),
+            FakeOtpAccountRepository(listOf(account(1), account(2), account(3))),
         )
         val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 
@@ -88,16 +88,4 @@ class AuthenticatorExportQrViewModelTest {
         accountName = "user$id",
         secret = "JBSWY3DPEHPK3PXP",
     )
-}
-
-private class FakeOtpRepository(initial: List<OtpAccount>) : OtpAccountRepository {
-    private val accounts = MutableStateFlow(initial)
-
-    override fun observeAll() = accounts
-    override suspend fun getById(id: Long): OtpAccount? = accounts.value.firstOrNull { it.id == id }
-    override suspend fun add(account: OtpAccount): Long = 0L
-    override suspend fun addAll(accounts: List<OtpAccount>): List<Long> =
-        accounts.map { add(it) }
-    override suspend fun update(account: OtpAccount) = Unit
-    override suspend fun delete(id: Long) = Unit
 }

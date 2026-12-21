@@ -9,7 +9,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 
 /**
@@ -64,31 +63,15 @@ internal object ArchitecturePolicyLoader {
     private const val SYSTEM_PROPERTY = "fragmject.architecturePolicy"
 
     private val defaultPolicy: ArchitecturePolicy by lazy {
-        val override = System.getProperty(SYSTEM_PROPERTY)?.takeIf { it.isNotBlank() }
-        val file = if (override != null) {
-            File(override)
-        } else {
-            val root = generateSequence(File(System.getProperty("user.dir") ?: ".").absoluteFile) { it.parentFile }
-                .firstOrNull { File(it, "settings.gradle.kts").isFile }
-                ?: error("未找到仓库根目录（settings.gradle.kts），无法定位 $RELATIVE_PATH")
-            File(root, RELATIVE_PATH)
-        }
-        load(file)
+        load(resolvePolicyFile(RELATIVE_PATH, System.getProperty(SYSTEM_PROPERTY)))
     }
 
     /** 读取并校验配置；此处依赖系统属性定位仓库文件，仅供单测 / 兜底使用。 */
     fun loadDefault(): ArchitecturePolicy = defaultPolicy
 
     /** 读取并校验指定配置文件，校验失败抛出 [IllegalArgumentException] 并列出全部问题。 */
-    fun load(file: File): ArchitecturePolicy {
-        require(file.isFile) { "架构策略配置不存在：${file.absolutePath}" }
-        val policy = parse(file.readText())
-        val errors = policy.validate()
-        require(errors.isEmpty()) {
-            "架构策略配置无效（${file.name}）：\n" + errors.joinToString("\n") { "  - $it" }
-        }
-        return policy
-    }
+    fun load(file: File): ArchitecturePolicy =
+        loadValidatedPolicy(file, "架构策略", ::parse, ArchitecturePolicy::validate)
 
     /** 纯文本解析（便于 JVM 单测直接构造输入）。 */
     fun parse(text: String): ArchitecturePolicy {        val root = Json.parseToJsonElement(text).jsonObject
@@ -192,7 +175,7 @@ internal fun ArchitecturePolicy.validate(): List<String> {
         if (missingReasons.isNotEmpty()) {
             errors += "app 能力型 core 边缺少 appCapabilityReasons 说明：$missingReasons"
         }
-        val staleReasons = (appCapabilityReasons.keys - capabilityEdges).sorted()
+        val staleReasons = (appCapabilityReasons.keys - capabilityEdges.toSet()).sorted()
         if (staleReasons.isNotEmpty()) {
             errors += "appCapabilityReasons 包含非能力型边或未在 appAllowed 的模块：$staleReasons"
         }
@@ -203,7 +186,7 @@ internal fun ArchitecturePolicy.validate(): List<String> {
         appDataImportAllowlist.forEach { (file, imports) ->
             if (file.isBlank()) errors += "appDataImportAllowlist 存在空文件名"
             if (imports.isEmpty()) errors += "appDataImportAllowlist[$file] 不能为空"
-            imports.filter { it.isBlank() }.forEach { errors += "appDataImportAllowlist[$file] 存在空 import" }
+            imports.filter { it.isBlank() }.forEach { _ -> errors += "appDataImportAllowlist[$file] 存在空 import" }
         }
     return errors
 }

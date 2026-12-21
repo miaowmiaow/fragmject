@@ -1,16 +1,14 @@
 package com.example.fragmject.feature.article.ui.web
 
-import com.example.fragmject.core.domain.repository.HistoryRepository
+import com.example.fragmject.core.testing.FakeHistoryRepository
 import com.example.fragmject.core.domain.repository.MediaRepository
 import com.example.fragmject.core.domain.result.MediaSaveResult
 import com.example.fragmject.core.domain.system.WebLinkOpenSettings
 import com.example.fragmject.core.model.History
 import com.example.fragmject.core.testing.MainDispatcherRule
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,7 +31,7 @@ class WebViewModelTest {
     @Test
     fun `init - bookmark reflects history matching current url`() = runTest {
         val historyRepo = FakeHistoryRepository(
-            bookmarks = listOf(History(id = 1, key = "bookmark", value = "标题", url = "https://a.com")),
+            bookmarks = flowOf(listOf(History(id = 1, key = "bookmark", value = "标题", url = "https://a.com"))),
         )
         val viewModel = WebViewModel(historyRepo, FakeMediaRepository(), FakeWebLinkOpenSettings())
 
@@ -45,7 +43,7 @@ class WebViewModelTest {
     @Test
     fun `init - bookmark stays null for a different url`() = runTest {
         val historyRepo = FakeHistoryRepository(
-            bookmarks = listOf(History(id = 1, key = "bookmark", value = "标题", url = "https://a.com")),
+            bookmarks = flowOf(listOf(History(id = 1, key = "bookmark", value = "标题", url = "https://a.com"))),
         )
         val viewModel = WebViewModel(historyRepo, FakeMediaRepository(), FakeWebLinkOpenSettings())
 
@@ -69,7 +67,7 @@ class WebViewModelTest {
     @Test
     fun `toggle bookmark - deletes bookmark when present`() = runTest {
         val existing = History(id = 1, key = "bookmark", value = "标题", url = "https://a.com")
-        val historyRepo = FakeHistoryRepository(bookmarks = listOf(existing))
+        val historyRepo = FakeHistoryRepository(bookmarks = flowOf(listOf(existing)))
         val viewModel = WebViewModel(historyRepo, FakeMediaRepository(), FakeWebLinkOpenSettings())
         viewModel.init("https://a.com")
 
@@ -140,40 +138,6 @@ class WebViewModelTest {
         assertTrue(result ?: false)
     }
 }
-
-private class FakeHistoryRepository(
-    bookmarks: List<History> = emptyList(),
-) : HistoryRepository {
-
-    private val bookmarkFlow = MutableStateFlow(bookmarks)
-    val setBookmarks = mutableListOf<Pair<String, String>>()
-    val visits = mutableListOf<Pair<String, String>>()
-    val deleted = mutableListOf<History>()
-
-    override fun observeBookmarks(): Flow<List<History>> = bookmarkFlow
-
-    override fun observeBrowseHistory(): Flow<List<History>> = emptyFlow()
-
-    override fun observeSearchHistory(): Flow<List<History>> = emptyFlow()
-
-    override fun observeBookmark(url: String): Flow<History?> =
-        bookmarkFlow.map { list -> list.firstOrNull { it.url == url } }
-
-    override suspend fun setBookmark(value: String, url: String) {
-        setBookmarks += value to url
-    }
-
-    override suspend fun recordBrowseVisit(value: String, url: String) {
-        visits += value to url
-    }
-
-    override suspend fun recordSearchQuery(value: String) = Unit
-
-    override suspend fun deleteHistory(history: History) {
-        deleted += history
-    }
-}
-
 private class FakeMediaRepository : MediaRepository {
 
     val urlSaves = mutableListOf<String>()

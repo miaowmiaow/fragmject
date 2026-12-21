@@ -1,7 +1,6 @@
 package com.example.fragmject.core.android.platform.file
 
 import android.os.Environment
-import android.os.StatFs
 import android.util.Log
 import java.io.File
 import java.math.BigDecimal
@@ -62,9 +61,4 @@ internal fun formatSizeInternal(size: Double): String {
     }
     val result = BigDecimal(teraBytes)
     return result.setScale(2, RoundingMode.HALF_UP).toPlainString() + "TB"
-}
-
-internal fun getAvailableStorageInternal(): Long {
-    val stat = StatFs(Environment.getExternalStorageDirectory().path)
-    return stat.blockSizeLong * stat.availableBlocksLong
 }

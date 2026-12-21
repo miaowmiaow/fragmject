@@ -3,14 +3,12 @@ package com.example.fragmject.feature.picture.ui.editor
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -104,46 +102,34 @@ private fun BoxScope.ClipTopBar(
     onReset: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(AppColors.editorBackground.copy(alpha = 0.6f))
-            .windowInsetsPadding(WindowInsets.systemBars)
-            .align(Alignment.TopCenter)
+    PictureTopBar(
+        insets = WindowInsets.systemBars,
+        modifier = Modifier.align(Alignment.TopCenter),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(45.dp)
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        TextButton(onClick = onDismiss) {
+            Text(stringResource(R.string.picture_cancel), color = AppColors.editorOnBackground, fontSize = 16.sp)
+        }
+        Row {
+            IconButton(onClick = onRotate, enabled = !isBusy) {
+                Icon(
+                    LocalIcons.RotateRight,
+                    contentDescription = stringResource(R.string.picture_rotate),
+                    tint = AppColors.editorOnBackground
+                )
+            }
+            IconButton(onClick = onReset, enabled = !isBusy) {
+                Icon(
+                    Icons.Filled.Refresh,
+                    contentDescription = stringResource(R.string.picture_reset),
+                    tint = AppColors.editorOnBackground
+                )
+            }
+        }
+        TextButton(
+            onClick = onConfirm,
+            enabled = !isBusy
         ) {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.picture_cancel), color = AppColors.editorOnBackground, fontSize = 16.sp)
-            }
-            Row {
-                IconButton(onClick = onRotate, enabled = !isBusy) {
-                    Icon(
-                        LocalIcons.RotateRight,
-                        contentDescription = stringResource(R.string.picture_rotate),
-                        tint = AppColors.editorOnBackground
-                    )
-                }
-                IconButton(onClick = onReset, enabled = !isBusy) {
-                    Icon(
-                        Icons.Filled.Refresh,
-                        contentDescription = stringResource(R.string.picture_reset),
-                        tint = AppColors.editorOnBackground
-                    )
-                }
-            }
-            TextButton(
-                onClick = onConfirm,
-                enabled = !isBusy
-            ) {
-                Text(stringResource(R.string.picture_confirm), color = AppColors.editorOnBackground, fontSize = 16.sp)
-            }
+            Text(stringResource(R.string.picture_confirm), color = AppColors.editorOnBackground, fontSize = 16.sp)
         }
     }
 }

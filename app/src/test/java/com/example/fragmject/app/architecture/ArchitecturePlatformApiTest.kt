@@ -1,5 +1,6 @@
 package com.example.fragmject.app.architecture
 
+import com.example.fragmject.app.architecture.ArchitectureSupport.assertNoImport
 import com.example.fragmject.app.architecture.ArchitectureSupport.isUiLayerFile
 import com.example.fragmject.app.architecture.ArchitectureSupport.productionFiles
 import com.example.fragmject.app.architecture.ArchitectureSupport.readSource
@@ -21,17 +22,13 @@ class ArchitecturePlatformApiTest {
      */
     @Test
     fun `core contract layers do not depend on android framework`() {
-        productionFiles
-            .filter {
-                it.projectPath.contains("/core/model/") ||
-                    it.projectPath.contains("/core/domain/") ||
-                    it.projectPath.contains("/core/data-contract/")
-            }
-            .assertFalse(
-                additionalMessage = "core:model / core:domain / core:data-contract 不得依赖 android.*（framework）",
-            ) { file ->
-                file.hasImport { imp -> imp.name.startsWith("android.") }
-            }
+        productionFiles.filter {
+            it.projectPath.contains("/core/model/") ||
+                it.projectPath.contains("/core/domain/") ||
+                it.projectPath.contains("/core/data-contract/")
+        }.assertNoImport("core:model / core:domain / core:data-contract 不得依赖 android.*（framework）") {
+            it.startsWith("android.")
+        }
     }
 
     /**
@@ -41,19 +38,10 @@ class ArchitecturePlatformApiTest {
      */
     @Test
     fun `core data repository only allows whitelisted android imports`() {
-        productionFiles
-            .filter { it.projectPath.contains("/core/data-repository/") }
-            .assertFalse(
-                additionalMessage = "core:data-repository 仅允许 Context/Environment/Log",
-            ) { file ->
-                file.hasImport { imp ->
-                    imp.name.startsWith("android.") &&
-                        imp.name !in setOf(
-                            "android.content.Context",
-                            "android.os.Environment",
-                            "android.util.Log",
-                        )
-                }
+        val allowed = setOf("android.content.Context", "android.os.Environment", "android.util.Log")
+        productionFiles.filter { it.projectPath.contains("/core/data-repository/") }
+            .assertNoImport("core:data-repository 仅允许 Context/Environment/Log") {
+                it.startsWith("android.") && it !in allowed
             }
     }
 
@@ -65,18 +53,8 @@ class ArchitecturePlatformApiTest {
      */
     @Test
     fun `core designsystem does not depend on data provider apis`() {
-        productionFiles
-            .filter { it.projectPath.contains("/core/designsystem/") }
-            .assertFalse(
-                additionalMessage = "core:designsystem 不得依赖 android.provider.* / android.content.ContentResolver / android.media.* / android.database.*",
-            ) { file ->
-                file.hasImport { imp ->
-                    imp.name.startsWith("android.provider.") ||
-                        imp.name == "android.content.ContentResolver" ||
-                        imp.name.startsWith("android.media.") ||
-                        imp.name.startsWith("android.database.")
-                }
-            }
+        productionFiles.filter { it.projectPath.contains("/core/designsystem/") }
+            .assertNoImport(DATA_PROVIDER_MESSAGE) { isDataProviderImport(it) }
     }
 
     /**
@@ -90,19 +68,8 @@ class ArchitecturePlatformApiTest {
      */
     @Test
     fun `ui layer does not depend on data provider apis`() {
-        productionFiles
-            .filter { it.isUiLayerFile() }
-            .assertFalse(
-                additionalMessage = "UI 层（core:ui / app/pet）不得依赖 android.provider.* / " +
-                    "android.content.ContentResolver / android.media.* / android.database.*",
-            ) { file ->
-                file.hasImport { imp ->
-                    imp.name.startsWith("android.provider.") ||
-                        imp.name == "android.content.ContentResolver" ||
-                        imp.name.startsWith("android.media.") ||
-                        imp.name.startsWith("android.database.")
-                }
-            }
+        productionFiles.filter { it.isUiLayerFile() }
+            .assertNoImport(DATA_PROVIDER_MESSAGE) { isDataProviderImport(it) }
     }
 
     /**
@@ -121,16 +88,10 @@ class ArchitecturePlatformApiTest {
             "扫码实现路径选择器匹配 0 文件，检查 scannerPath 是否与目录一致（规则 34 会静默失效）",
             scannerFiles.isNotEmpty(),
         )
-        productionFiles
-            .filterNot { it.projectPath.contains(scannerPath) }
-            .assertFalse(
-                additionalMessage = "CameraX / ML Kit 只允许出现在 feature:authenticator:impl 的 scanner 子包（其它代码不得直接引入）",
-            ) { file ->
-                file.hasImport { imp ->
-                    imp.name.startsWith("androidx.camera.") ||
-                        imp.name.startsWith("com.google.mlkit.")
-                }
-            }
+        productionFiles.filterNot { it.projectPath.contains(scannerPath) }
+            .assertNoImport(
+                "CameraX / ML Kit 只允许出现在 feature:authenticator:impl 的 scanner 子包（其它代码不得直接引入）",
+            ) { name -> name.startsWith("androidx.camera.") || name.startsWith("com.google.mlkit.") }
     }
 
     /**
@@ -146,14 +107,11 @@ class ArchitecturePlatformApiTest {
      */
     @Test
     fun `android webkit is confined to core webview`() {
-        productionFiles
-            .filterNot {
-                it.projectPath.contains("/core/webview/") ||
-                    it.projectPath.contains("/feature/demo/impl/")
-            }
-            .assertFalse(
-                additionalMessage = "android.webkit.* 只允许出现在 core:webview（feature:demo:impl 为演示模块例外）",
-            ) { file -> file.hasImport { imp -> imp.name.startsWith("android.webkit.") } }
+        productionFiles.filterNot {
+            it.projectPath.contains("/core/webview/") || it.projectPath.contains("/feature/demo/impl/")
+        }.assertNoImport("android.webkit.* 只允许出现在 core:webview（feature:demo:impl 为演示模块例外）") {
+            it.startsWith("android.webkit.")
+        }
     }
 
     /**
@@ -205,5 +163,16 @@ class ArchitecturePlatformApiTest {
                 .any { it.contains("runCatching") }
         }.map { it.projectPath }
         assertTrue("以下文件使用了 runCatching，会吞掉协程取消：$offenders", offenders.isEmpty())
+    }
+
+    private fun isDataProviderImport(name: String): Boolean =
+        name.startsWith("android.provider.") ||
+            name == "android.content.ContentResolver" ||
+            name.startsWith("android.media.") ||
+            name.startsWith("android.database.")
+
+    private companion object {
+        const val DATA_PROVIDER_MESSAGE =
+            "UI 层/设计系统不得依赖 android.provider.* / android.content.ContentResolver / android.media.* / android.database.*"
     }
 }

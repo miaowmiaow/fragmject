@@ -5,9 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlexBox
-import androidx.compose.foundation.layout.FlexBoxConfig
-import androidx.compose.foundation.layout.FlexWrap
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -28,8 +25,6 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -69,14 +64,17 @@ import com.example.fragmject.core.model.Article
 import com.example.fragmject.core.model.History
 import com.example.fragmject.core.model.HotKey
 import com.example.fragmject.core.navigation.contract.LocalNavigators
+import com.example.fragmject.core.navigation.contract.articleListCallbacks
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
+import com.example.fragmject.core.ui.components.PagingContentBox
+import com.example.fragmject.core.ui.components.PillChipFlow
+import com.example.fragmject.core.ui.components.PillChipButton
 import com.example.fragmject.core.ui.components.ArticlePagingList
 import com.example.fragmject.core.ui.components.ClearTextField
 import com.example.fragmject.core.ui.components.CollectInteraction
 import com.example.fragmject.core.ui.components.ContentPhase
 import com.example.fragmject.core.ui.components.ContentStateBox
 import com.example.fragmject.core.ui.components.SkeletonRows
-import com.example.fragmject.core.ui.components.contentPhase
 import com.example.fragmject.core.ui.components.rememberCollectInteraction
 import com.example.fragmject.feature.search.impl.R
 import kotlinx.coroutines.delay
@@ -281,9 +279,6 @@ private fun SearchSuggestionPanel(
     }
 }
 
-/** 换行的横向流式布局配置：左 / 上对齐、无间距，等价于原 FlowRow 的默认行为。提为常量避免每次重组新建。 */
-private val WrapRowConfig = FlexBoxConfig { wrap(FlexWrap.Wrap) }
-
 /** 热搜词区域。 */
 @Composable
 private fun HotKeySection(
@@ -295,27 +290,16 @@ private fun HotKeySection(
         modifier = Modifier.padding(15.dp),
         fontSize = 16.sp,
     )
-    FlexBox(modifier = Modifier.fillMaxWidth(), config = WrapRowConfig) {
+    PillChipFlow(modifier = Modifier.fillMaxWidth()) {
         hotKeys.forEach { hotKey ->
             Box(modifier = Modifier.padding(15.dp, 0.dp, 15.dp, 0.dp)) {
-                Button(
+                PillChipButton(
+                    text = hotKey.name,
                     onClick = { onClick(hotKey.name) },
                     modifier = Modifier
                         .height(40.dp)
                         .padding(top = 5.dp, bottom = 5.dp),
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    ),
-                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp),
-                    contentPadding = PaddingValues(10.dp, 0.dp, 10.dp, 0.dp)
-                ) {
-                    Text(
-                        text = hotKey.name,
-                        fontSize = 13.sp
-                    )
-                }
+                )
             }
         }
     }
@@ -373,23 +357,20 @@ private fun SearchResults(
     pagingItems: LazyPagingItems<Article>,
     collectInteraction: CollectInteraction,
 ) {
-    val articleNavigator = LocalNavigators.current.article
-    val userNavigator = LocalNavigators.current.user
-    val homeNavigator = LocalNavigators.current.home
-    val pictureNavigator = LocalNavigators.current.picture
-    ContentStateBox(
-        phase = pagingItems.contentPhase(),
+    val navigators = LocalNavigators.current
+    val callbacks = remember(navigators) { navigators.articleListCallbacks() }
+    PagingContentBox(
+        pagingItems = pagingItems,
         modifier = Modifier.fillMaxSize(),
         minShowMillis = NAV_TRANSITION_DURATION_MS,
-        onRetry = { pagingItems.retry() },
     ) {
         ArticlePagingList(
             pagingItems = pagingItems,
             collectInteraction = collectInteraction,
-            onArticleClick = articleNavigator::openArticle,
-            onUserClick = userNavigator::openUserProfile,
-            onFooterClick = homeNavigator::openSystemTree,
-            onCoverClick = { url -> pictureNavigator.openPicturePreview(listOf(url)) },
+            onArticleClick = callbacks.onArticleClick,
+            onUserClick = callbacks.onUserClick,
+            onFooterClick = callbacks.onFooterClick,
+            onCoverClick = callbacks.onCoverClick,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

@@ -79,44 +79,43 @@ class LocalDatabaseSourcesTest {
 
     @Test
     fun `hot key project tree system tree and home nav replace all`() = runBlocking {
-        val hotKeyRepo = HotKeyLocalDataSourceImpl(db.hotKeyDao())
-        hotKeyRepo.saveHotKey(listOf(HotKey(id = "1", name = "a"), HotKey(id = "2", name = "b")))
-        assertEquals(listOf("1", "2"), hotKeyRepo.observeHotKey().first().map { it.id })
-        hotKeyRepo.saveHotKey(listOf(HotKey(id = "3", name = "c")))
-        assertEquals(listOf("3"), hotKeyRepo.observeHotKey().first().map { it.id })
+        val cacheRepo = CacheLocalDataSourceImpl(
+            db.treeDao(), db.homeNavDao(), db.projectTreeDao(), db.hotKeyDao(),
+        )
+        cacheRepo.saveHotKey(listOf(HotKey(id = "1", name = "a"), HotKey(id = "2", name = "b")))
+        assertEquals(listOf("1", "2"), cacheRepo.observeHotKey().first().map { it.id })
+        cacheRepo.saveHotKey(listOf(HotKey(id = "3", name = "c")))
+        assertEquals(listOf("3"), cacheRepo.observeHotKey().first().map { it.id })
 
-        val projectRepo = ProjectTreeLocalDataSourceImpl(db.projectTreeDao())
-        projectRepo.saveProjectTree(
+        cacheRepo.saveProjectTree(
             listOf(
                 ProjectTree(id = "p1", name = "n1"),
                 ProjectTree(id = "p2", name = "n2"),
             ),
         )
-        assertEquals(listOf("p1", "p2"), projectRepo.observeProjectTree().first().map { it.id })
-        projectRepo.saveProjectTree(listOf(ProjectTree(id = "p3", name = "n3")))
-        assertEquals(listOf("p3"), projectRepo.observeProjectTree().first().map { it.id })
+        assertEquals(listOf("p1", "p2"), cacheRepo.observeProjectTree().first().map { it.id })
+        cacheRepo.saveProjectTree(listOf(ProjectTree(id = "p3", name = "n3")))
+        assertEquals(listOf("p3"), cacheRepo.observeProjectTree().first().map { it.id })
 
-        val systemRepo = SystemTreeLocalDataSourceImpl(db.treeDao())
-        systemRepo.saveSystemTree(listOf(Tree(id = "t1", name = "n1", children = listOf(Tree(id = "t2")))))
-        val trees = systemRepo.observeSystemTree().first()
+        cacheRepo.saveSystemTree(listOf(Tree(id = "t1", name = "n1", children = listOf(Tree(id = "t2")))))
+        val trees = cacheRepo.observeSystemTree().first()
         assertEquals("t1", trees.single().id)
         assertEquals("t2", trees.single().children?.single()?.id)
-        systemRepo.saveSystemTree(listOf(Tree(id = "t3", name = "n3")))
-        assertEquals(listOf("t3"), systemRepo.observeSystemTree().first().map { it.id })
+        cacheRepo.saveSystemTree(listOf(Tree(id = "t3", name = "n3")))
+        assertEquals(listOf("t3"), cacheRepo.observeSystemTree().first().map { it.id })
 
-        val homeNavRepo = HomeNavLocalDataSourceImpl(db.homeNavDao())
-        homeNavRepo.saveNavigation(
+        cacheRepo.saveNavigation(
             listOf(
                 NavTab(cid = "1", name = "A", articles = listOf(Article(id = "9"))),
                 NavTab(cid = "2", name = "B"),
             ),
         )
-        val tabs = homeNavRepo.observeNavigation().first()
+        val tabs = cacheRepo.observeNavigation().first()
         assertEquals(listOf("1", "2"), tabs.map { it.cid })
         assertEquals("9", tabs.first().articles?.single()?.id)
         assertNull(tabs[1].articles)
-        homeNavRepo.saveNavigation(listOf(NavTab(cid = "3", name = "C")))
-        assertEquals(listOf("3"), homeNavRepo.observeNavigation().first().map { it.cid })
+        cacheRepo.saveNavigation(listOf(NavTab(cid = "3", name = "C")))
+        assertEquals(listOf("3"), cacheRepo.observeNavigation().first().map { it.cid })
     }
 
     @Test

@@ -8,29 +8,6 @@ package com.example.fragmject.convention
  * [FragmjectAndroidDependencyGuardPlugin] 负责从 Gradle 依赖图构建边，并把边交给这里判定。
  */
 
-/**
- * 兼容旧测试 / 调用方的只读视图：从默认数据源（config/architecture-policy.json）加载后派生。
- * 守卫任务执行期不依赖这些全局属性，而是把 policy 文件作为任务输入显式传入 [checkRule]。
- */
-internal val APP_ALLOWED_DEPENDENCIES: Set<String>
-    get() = ArchitecturePolicyLoader.loadDefault().appAllowed
-
-internal val CORE_EXCEPTION_EDGES: Set<Pair<String, String>>
-    get() = ArchitecturePolicyLoader.loadDefault().coreExceptionEdges
-
-internal val CORE_BASE_DEPENDENCIES: Map<String, Set<String>>
-    get() = ArchitecturePolicyLoader.loadDefault().coreBase
-
-/** 守卫实际使用的 core 允许矩阵：常规边 ∪ 登记例外。 */
-internal val CORE_ALLOWED_DEPENDENCIES: Map<String, Set<String>>
-    get() = ArchitecturePolicyLoader.loadDefault().coreAllowed
-
-internal val FEATURE_ALLOWED_CORE_DEPENDENCIES: Set<String>
-    get() = ArchitecturePolicyLoader.loadDefault().featureAllowedCore
-
-internal val FEATURE_API_ALLOWED_CORE_DEPENDENCIES: Set<String>
-    get() = ArchitecturePolicyLoader.loadDefault().featureApiAllowedCore
-
 internal fun checkRule(
     from: String,
     to: String,

@@ -29,58 +29,26 @@ class ArchitectureGuardTest {
      */
     @Test
     fun `boundary selectors match real files`() {
-        assertTrue(
-            "core/domain 选择器匹配 0 文件，检查 projectPath 前缀",
-            productionFiles.any { it.projectPath.contains("/core/domain/") },
-        )
-        assertTrue(
-            "feature impl 选择器匹配 0 文件，检查 projectPath 前缀",
-            productionFiles.any { it.isFeatureImpl() },
-        )
-        assertTrue(
-            "feature api 选择器匹配 0 文件，检查 projectPath 前缀",
-            productionFiles.any { it.isFeatureApi() },
-        )
-        assertTrue(
-            "core/data-repository 选择器匹配 0 文件，检查 projectPath 前缀",
-            productionFiles.any { it.projectPath.contains("/core/data-repository/") },
-        )
-        assertTrue(
-            "core/designsystem 选择器匹配 0 文件，检查 projectPath 前缀",
-            productionFiles.any { it.projectPath.contains("/core/designsystem/") },
-        )
-        assertTrue(
-            "core/ui 选择器匹配 0 文件，检查 projectPath 前缀",
-            productionFiles.any { it.projectPath.contains("/core/ui/") },
-        )
-        assertTrue(
-            "app/pet 选择器匹配 0 文件，检查 projectPath 前缀（宠物已并入 :app）",
-            productionFiles.any { it.projectPath.contains("/app/pet/") },
-        )
-        assertTrue(
-            "core/model 选择器匹配 0 文件，检查 projectPath 前缀",
-            productionFiles.any { it.projectPath.contains("/core/model/") },
-        )
-        assertTrue(
-            "core/data-contract 选择器匹配 0 文件，检查 projectPath 前缀",
-            productionFiles.any { it.projectPath.contains("/core/data-contract/") },
-        )
-        assertTrue(
-            "feature 选择器匹配 0 文件，检查 projectPath 前缀",
-            productionFiles.any { it.projectPath.contains("/feature/") },
-        )
-        assertTrue(
-            "core/webview 选择器匹配 0 文件，检查 projectPath 前缀",
-            productionFiles.any { it.projectPath.contains("/core/webview/") },
-        )
-        assertTrue(
-            "core/android-platform 选择器匹配 0 文件，检查 projectPath 前缀",
-            productionFiles.any { it.projectPath.contains("/core/android-platform/") },
-        )
-        assertTrue(
-            "core/network 选择器匹配 0 文件，检查 projectPath 前缀",
-            productionFiles.any { it.projectPath.contains("/core/network/") },
-        )
+        listOf(
+            "/core/domain/" to "core/domain",
+            "/core/data-repository/" to "core/data-repository",
+            "/core/designsystem/" to "core/designsystem",
+            "/core/ui/" to "core/ui",
+            "/app/pet/" to "app/pet（宠物已并入 :app）",
+            "/core/model/" to "core/model",
+            "/core/data-contract/" to "core/data-contract",
+            "/feature/" to "feature",
+            "/core/webview/" to "core/webview",
+            "/core/android-platform/" to "core/android-platform",
+            "/core/network/" to "core/network",
+        ).forEach { (path, label) ->
+            assertTrue(
+                "$label 选择器匹配 0 文件，检查 projectPath 前缀",
+                productionFiles.any { it.projectPath.contains(path) },
+            )
+        }
+        assertTrue("feature impl 选择器匹配 0 文件，检查 projectPath 前缀", productionFiles.any { it.isFeatureImpl() })
+        assertTrue("feature api 选择器匹配 0 文件，检查 projectPath 前缀", productionFiles.any { it.isFeatureApi() })
     }
 
     /**
@@ -105,14 +73,7 @@ class ArchitectureGuardTest {
             .map { it to it.text.lines().size }
             .filter { (_, lines) -> lines > MAX_FILE_LINES }
             .map { (file, lines) -> "${file.projectPath.orEmpty()} ($lines 行)" }
-
-        assertTrue(
-            buildString {
-                appendLine("以下生产文件超过 $MAX_FILE_LINES 行，请按职责拆分：")
-                oversized.forEach { appendLine("  - $it") }
-            },
-            oversized.isEmpty(),
-        )
+        assertLinesWithinLimit("以下生产文件超过 $MAX_FILE_LINES 行，请按职责拆分：", oversized)
     }
 
     /**
@@ -133,13 +94,11 @@ class ArchitectureGuardTest {
             println("[warn] 原生源码 $name 已 $n 行，接近 $MAX_FILE_LINES 行上限")
         }
         val oversized = counts.filter { (_, n) -> n > MAX_FILE_LINES }.map { (name, n) -> "$name ($n 行)" }
-        assertTrue(
-            buildString {
-                appendLine("以下原生源码超过 $MAX_FILE_LINES 行，请按职责拆分：")
-                oversized.forEach { appendLine("  - $it") }
-            },
-            oversized.isEmpty(),
-        )
+        assertLinesWithinLimit("以下原生源码超过 $MAX_FILE_LINES 行，请按职责拆分：", oversized)
+    }
+
+    private fun assertLinesWithinLimit(header: String, oversized: List<String>) {
+        assertTrue(buildString { appendLine(header); oversized.forEach { appendLine("  - $it") } }, oversized.isEmpty())
     }
 
     /**

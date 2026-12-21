@@ -1,6 +1,7 @@
 package com.example.fragmject.app.architecture
 
 import com.example.fragmject.app.architecture.ArchitectureSupport.APP_DATA_IMPORT_ALLOWLIST
+import com.example.fragmject.app.architecture.ArchitectureSupport.assertNoImport
 import com.example.fragmject.app.architecture.ArchitectureSupport.featureName
 import com.example.fragmject.app.architecture.ArchitectureSupport.findProjectFqnReferences
 import com.example.fragmject.app.architecture.ArchitectureSupport.hasFeatureImplImport
@@ -31,16 +32,11 @@ class ArchitectureLayeringTest {
      */
     @Test
     fun `core domain does not depend on data network database`() {
-        productionFiles
-            .filter { it.projectPath.contains("/core/domain/") }
-            .assertFalse(
-                additionalMessage = "core:domain 不得依赖 core:data-repository / core:network / core:database",
-            ) { file ->
-                file.hasImport { imp ->
-                    imp.name.startsWith("com.example.fragmject.core.data.") ||
-                        imp.name.startsWith("com.example.fragmject.core.network.") ||
-                        imp.name.startsWith("com.example.fragmject.core.database.")
-                }
+        productionFiles.filter { it.projectPath.contains("/core/domain/") }
+            .assertNoImport("core:domain 不得依赖 core:data-repository / core:network / core:database") { name ->
+                name.startsWith("com.example.fragmject.core.data.") ||
+                    name.startsWith("com.example.fragmject.core.network.") ||
+                    name.startsWith("com.example.fragmject.core.database.")
             }
     }
 
@@ -50,14 +46,9 @@ class ArchitectureLayeringTest {
      */
     @Test
     fun `core domain only uses paging common not paging runtime`() {
-        productionFiles
-            .filter { it.projectPath.contains("/core/domain/") }
-            .assertFalse(
-                additionalMessage = "core:domain 分页依赖仅限 paging-common，禁止 paging-runtime（含 Android framework）",
-            ) { file ->
-                file.hasImport { imp ->
-                    imp.name.startsWith("androidx.paging.runtime.")
-                }
+        productionFiles.filter { it.projectPath.contains("/core/domain/") }
+            .assertNoImport("core:domain 分页依赖仅限 paging-common，禁止 paging-runtime（含 Android framework）") {
+                it.startsWith("androidx.paging.runtime.")
             }
     }
 
@@ -93,12 +84,9 @@ class ArchitectureLayeringTest {
      */
     @Test
     fun `core does not depend on feature`() {
-        productionFiles
-            .filter { it.projectPath.contains("/core/") }
-            .assertFalse(
-                additionalMessage = "core 模块不得反向依赖 feature 模块（依赖方向应为 feature → core）",
-            ) { file ->
-                file.hasImport { imp -> imp.name.startsWith("com.example.fragmject.feature.") }
+        productionFiles.filter { it.projectPath.contains("/core/") }
+            .assertNoImport("core 模块不得反向依赖 feature 模块（依赖方向应为 feature → core）") {
+                it.startsWith("com.example.fragmject.feature.")
             }
     }
 
@@ -109,15 +97,12 @@ class ArchitectureLayeringTest {
      */
     @Test
     fun `core data does not depend on network database`() {
-        productionFiles
-            .filter { it.projectPath.contains("/core/data-repository/") }
-            .assertFalse(
-                additionalMessage = "core:data-repository 不得依赖 core:network / core:database（Repository/PagingSource 只依赖 data-contract 端口）",
-            ) { file ->
-                file.hasImport { imp ->
-                    imp.name.startsWith("com.example.fragmject.core.network.") ||
-                        imp.name.startsWith("com.example.fragmject.core.database.")
-                }
+        productionFiles.filter { it.projectPath.contains("/core/data-repository/") }
+            .assertNoImport(
+                "core:data-repository 不得依赖 core:network / core:database（Repository/PagingSource 只依赖 data-contract 端口）",
+            ) { name ->
+                name.startsWith("com.example.fragmject.core.network.") ||
+                    name.startsWith("com.example.fragmject.core.database.")
             }
     }
 
@@ -140,13 +125,8 @@ class ArchitectureLayeringTest {
      */
     @Test
     fun `core and feature do not depend on app`() {
-        productionFiles
-            .filter { it.projectPath.contains("/core/") || it.projectPath.contains("/feature/") }
-            .assertFalse(
-                additionalMessage = "core / feature 模块不得依赖 :app",
-            ) { file ->
-                file.hasImport { imp -> imp.name.startsWith("com.example.fragmject.app.") }
-            }
+        productionFiles.filter { it.projectPath.contains("/core/") || it.projectPath.contains("/feature/") }
+            .assertNoImport("core / feature 模块不得依赖 :app") { it.startsWith("com.example.fragmject.app.") }
     }
 
     /**
@@ -160,21 +140,16 @@ class ArchitectureLayeringTest {
      */
     @Test
     fun `feature does not depend on data platform or data impl`() {
-        productionFiles
-            .filter { it.projectPath.contains("/feature/") }
-            .assertFalse(
-                additionalMessage = "feature 不得依赖 core:android-platform / data-repository / data-contract / network / database",
-            ) { file ->
-                file.hasImport { imp ->
-                    when {
-                        imp.name.startsWith("com.example.fragmject.core.android.platform.") -> true
-                        imp.name.startsWith("com.example.fragmject.core.data.repository.") -> true
-                        imp.name.startsWith("com.example.fragmject.core.data.contract.") -> true
-                        imp.name.startsWith("com.example.fragmject.core.network.") -> true
-                        imp.name.startsWith("com.example.fragmject.core.database.") -> true
-                        else -> false
-                    }
-                }
+        val forbidden = listOf(
+            "com.example.fragmject.core.android.platform.",
+            "com.example.fragmject.core.data.repository.",
+            "com.example.fragmject.core.data.contract.",
+            "com.example.fragmject.core.network.",
+            "com.example.fragmject.core.database.",
+        )
+        productionFiles.filter { it.projectPath.contains("/feature/") }
+            .assertNoImport("feature 不得依赖 core:android-platform / data-repository / data-contract / network / database") {
+                name -> forbidden.any { name.startsWith(it) }
             }
     }
 
@@ -190,21 +165,16 @@ class ArchitectureLayeringTest {
      */
     @Test
     fun `feature api only depends on navigation contract`() {
-        productionFiles
-            .filter { it.isFeatureApi() }
-            .assertFalse(
-                additionalMessage = "feature:*:api 只允许引用 core:navigation-contract，不得 import domain/ui/designsystem/navigation-runtime 等机制模块",
-            ) { file ->
-                file.hasImport { imp ->
-                    when {
-                        imp.name.startsWith("com.example.fragmject.core.domain.") -> true
-                        imp.name.startsWith("com.example.fragmject.core.ui.") -> true
-                        imp.name.startsWith("com.example.fragmject.core.designsystem.") -> true
-                        imp.name.startsWith("com.example.fragmject.core.navigation.runtime.") -> true
-                        else -> false
-                    }
-                }
-            }
+        val forbidden = listOf(
+            "com.example.fragmject.core.domain.",
+            "com.example.fragmject.core.ui.",
+            "com.example.fragmject.core.designsystem.",
+            "com.example.fragmject.core.navigation.runtime.",
+        )
+        productionFiles.filter { it.isFeatureApi() }
+            .assertNoImport(
+                "feature:*:api 只允许引用 core:navigation-contract，不得 import domain/ui/designsystem/navigation-runtime 等机制模块",
+            ) { name -> forbidden.any { name.startsWith(it) } }
     }
 
     /**
@@ -227,15 +197,12 @@ class ArchitectureLayeringTest {
             "ThemeRepository",
             "OtpAccountRepository",
         )
-        productionFiles
-            .filter { it.projectPath.contains("/core/database/") }
-            .assertFalse(
-                additionalMessage = "core:database 只允许实现 $whitelist（零逻辑链例外），其他 domain 端口的实现必须在 core:data-repository",
-            ) { file ->
-                file.hasImport { imp ->
-                    imp.name.startsWith("com.example.fragmject.core.domain.repository.") &&
-                        imp.name.substringAfterLast(".") !in whitelist
-                }
+        productionFiles.filter { it.projectPath.contains("/core/database/") }
+            .assertNoImport(
+                "core:database 只允许实现 $whitelist（零逻辑链例外），其他 domain 端口的实现必须在 core:data-repository",
+            ) { name ->
+                name.startsWith("com.example.fragmject.core.domain.repository.") &&
+                    name.substringAfterLast(".") !in whitelist
             }
     }
 
@@ -306,17 +273,14 @@ class ArchitectureLayeringTest {
      */
     @Test
     fun `ui layer does not depend on data implementation`() {
-        productionFiles
-            .filter { it.isUiLayerFile() }
-            .assertFalse(
-                additionalMessage = "UI 层（core:ui / app/pet）不得依赖 core:data-repository / network / database" +
+        productionFiles.filter { it.isUiLayerFile() }
+            .assertNoImport(
+                "UI 层（core:ui / app/pet）不得依赖 core:data-repository / network / database" +
                     "（core:ui 另允许 designsystem / model / domain）",
-            ) { file ->
-                file.hasImport { imp ->
-                    imp.name.startsWith("com.example.fragmject.core.data.") ||
-                        imp.name.startsWith("com.example.fragmject.core.network.") ||
-                        imp.name.startsWith("com.example.fragmject.core.database.")
-                }
+            ) { name ->
+                name.startsWith("com.example.fragmject.core.data.") ||
+                    name.startsWith("com.example.fragmject.core.network.") ||
+                    name.startsWith("com.example.fragmject.core.database.")
             }
     }
 

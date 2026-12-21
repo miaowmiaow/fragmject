@@ -10,8 +10,6 @@ import com.example.fragmject.core.designsystem.AppColors
  * 验证器页面用到的颜色——**本功能唯一的颜色定义处**（勿再散落到别的文件）。
  *
  * 全部引用 `core:designsystem` 的 [AppColors]，不在 feature 里另造色值：
- * - [appBar] = `AppColors.theme`(#272A36)：顶栏背景。两套明暗方案的
- *   `primaryContainer` 都是它，与全局 `TitleBar` 完全同一块色；
  * - [accent] = `AppColors.orange`(#FF8B80)：倒计时环 / 滑动指示条 / FAB / 选中态。
  *   两套明暗方案的 `secondary` 都是它；
  * - [onAccent] = `AppColors.theme`：强调色上的内容色（深字浅底，保证对比度）；
@@ -22,7 +20,6 @@ import com.example.fragmject.core.designsystem.AppColors
  * 都会落回 M3 默认紫色——强调元素必须显式走 [accent]。
  */
 object AuthenticatorColors {
-    val appBar: Color = AppColors.theme
     val accent: Color = AppColors.orange
     val onAccent: Color = AppColors.theme
 

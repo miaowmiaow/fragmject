@@ -1,11 +1,11 @@
 package com.example.fragmject.feature.authenticator.lock
 
-import com.example.fragmject.core.domain.authenticator.AuthenticatorLockSettings
+import com.example.fragmject.feature.authenticator.FakeClock
+import com.example.fragmject.feature.authenticator.FakeSettings
+import com.example.fragmject.feature.authenticator.FakeCapability
+
 import com.example.fragmject.core.testing.MainDispatcherRule
-import com.example.fragmject.feature.authenticator.utils.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -171,24 +171,4 @@ class AuthenticatorLockViewModelTest {
         session = session,
         capability = capability,
     )
-
-    private class FakeClock(var now: Long = 1_000L) : Clock {
-        override fun nowMillis(): Long = now
-    }
-
-    private class FakeSettings(enabled: Boolean) : AuthenticatorLockSettings {
-        val state = MutableStateFlow(enabled)
-        val writes = mutableListOf<Boolean>()
-
-        override fun observeEnabled(): Flow<Boolean> = state
-
-        override suspend fun setEnabled(enabled: Boolean) {
-            writes += enabled
-            state.value = enabled
-        }
-    }
-
-    private class FakeCapability(var available: Boolean) : BiometricCapability {
-        override fun canAuthenticate(): Boolean = available
-    }
 }

@@ -61,27 +61,6 @@ fun Project.loadConfigProperties(): Properties =
         load(FileInputStream(rootProject.file("config.properties")))
     }
 
-/**
- * 统一的 lint 策略，所有 android 模块共用。
- *
- * - `baseline` 必须显式指定：不指定时 `updateLintBaseline` 没有目标文件，跑完不会生成任何东西。
- *   基线按模块各自一份（路径相对模块目录），生成后需提交入库。
- * - 告警不阻断构建（warningsAsErrors = false），只让真正的 lint error 阻断；
- *   基线里冻结的是存量问题，新增问题仍会照常报错。
- * - 个别已知误报/业务需要项，优先在代码或资源里用 `tools:ignore` / `@Suppress` 局部抑制，
- *   例如 app/src/main/res/xml/network_security_config.xml 的 InsecureBaseConfiguration。
- */
-/**
- * 单测覆盖率（JaCoCo）。
- *
- * AGP 9 已移除内置的 `enableUnitTestCoverage` / `createDebugUnitTestCoverageReport`，
- * 因此直接挂 Gradle 自带的 `jacoco` 插件：给所有 [Test] 任务注入 agent，
- * 再注册一个聚合 debug 单测的 `unitTestCoverageReport`。
- *
- * class 目录取 AGP 的中间产物约定（Kotlin 编译输出 + Java 编译输出），
- * 报告落在 `build/reports/jacoco/unitTestCoverageReport/`。
- * 若升级 AGP 后产物路径变化，报告会变空——CI 里以"报告里有类"作为校验点。
- */
 /** 根目录 `keystore.properties`（不存在则为空）。app 与 :security 共用，避免两处解析各自漂移。 */
 fun Project.loadKeystoreProperties(): Properties = Properties().apply {
     val file = rootProject.file("keystore.properties")
@@ -92,6 +71,16 @@ fun Project.loadKeystoreProperties(): Properties = Properties().apply {
 val FRAGMJECT_JAVA_VERSION: org.gradle.api.JavaVersion = org.gradle.api.JavaVersion.VERSION_21
 
 /**
+ * 单测覆盖率（JaCoCo）。
+ *
+ * AGP 9 已移除内置的 `enableUnitTestCoverage` / `createDebugUnitTestCoverageReport`，
+ * 因此直接挂 Gradle 自带的 `jacoco` 插件：给所有 [Test] 任务注入 agent，
+ * 再注册一个聚合 debug 单测的 `unitTestCoverageReport`。
+ *
+ * class 目录取 AGP 的中间产物约定（Kotlin 编译输出 + Java 编译输出），
+ * 报告落在 `build/reports/jacoco/unitTestCoverageReport/`。
+ * 若升级 AGP 后产物路径变化，报告会变空——CI 里以"报告里有类"作为校验点。
+ *
  * @param classDirectoriesOverride 覆盖默认 class 产物目录。`:security` 的 StringFog 插桩属于
  *   默认开启的构建期字节码改写，测试运行时加载的是改写后的类，而默认产物目录是改写前的类，
  *   JaCoCo 会因 class id 对不上而全部计为 0%，此时需指向改写后的目录。
@@ -147,31 +136,7 @@ fun Project.configureUnitTestCoverage(
                     "**/*ContentKt.class",
                     "**/*ContentKt$*.class",
                     "**/Content*.class",
-                    "**/ComposableSingletons\$Content*.class",
-                    "**/*Sheet*.class",
-                    "**/*Card*.class",
-                    "**/*Bar*.class",
-                    "**/*Overlay*.class",
-                    "**/*Dialog*.class",
-                    "**/*Picker*.class",
-                    "**/*Canvas*.class",
-                    "**/*Button*.class",
-                    "**/*Indicator*.class",
-                    "**/*Ring*.class",
-                    "**/*Fab*.class",
-                    "**/*EmptyState*.class",
-                    "**/*Colors*.class",
-                    "**/*Page*.class",
-                    // 屏幕拆分后新增的纯 UI 文件（只含 @Composable），命名不在上面的后缀里，
-                    // 若不排除会把 Compose 代码算成"未覆盖的逻辑"，让分母虚高、口径失真。
-                    "**/*Grid*.class",
-                    "**/*Strip*.class",
-                    "**/*Section*.class",
-                    "**/*Actions*.class",
-                    "**/*States*.class",
-                    "**/*Row*.class",
-                    "**/*NavContentContributor*.class",
-                    "**/*NavModule*.class",
+                    $$"**/ComposableSingletons$Content*.class",
                     "**/MonthPager*.class",
                     "**/CalendarKt.class",
                     "**/CalendarKt$*.class",
@@ -187,6 +152,13 @@ fun Project.configureUnitTestCoverage(
                     "**/HiltWrapper_*.class",
                     "**/_com_*.class",
                 )
+                // 屏幕拆分后的纯 UI 文件（只含 @Composable）按统一后缀排除，避免 Compose 代码
+                // 算成"未覆盖的逻辑"让分母虚高、口径失真。
+                listOf(
+                    "Sheet", "Card", "Bar", "Overlay", "Dialog", "Picker", "Canvas", "Button",
+                    "Indicator", "Ring", "Fab", "EmptyState", "Colors", "Page", "Grid", "Strip",
+                    "Section", "Actions", "States", "Row", "NavContentContributor", "NavModule",
+                ).forEach { exclude("**/*$it*.class") }
             },
         )
         sourceDirectories.setFrom(files("src/main/java", "src/main/kotlin"))

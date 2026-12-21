@@ -1,9 +1,8 @@
 package com.example.fragmject.feature.authenticator.lock
 
-import com.example.fragmject.core.domain.authenticator.AuthenticatorLockSettings
+import com.example.fragmject.feature.authenticator.FakeSettings
+
 import com.example.fragmject.core.testing.MainDispatcherRule
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -57,16 +56,4 @@ class AuthenticatorLockSettingsViewModelTest {
         settings = settings,
         capability = { available },
     )
-
-    private class FakeSettings(enabled: Boolean) : AuthenticatorLockSettings {
-        val state = MutableStateFlow(enabled)
-        val writes = mutableListOf<Boolean>()
-
-        override fun observeEnabled(): Flow<Boolean> = state
-
-        override suspend fun setEnabled(enabled: Boolean) {
-            writes += enabled
-            state.value = enabled
-        }
-    }
 }

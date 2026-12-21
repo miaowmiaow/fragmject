@@ -1,5 +1,8 @@
 package com.example.fragmject.feature.authenticator.ui.list
 
+import com.example.fragmject.feature.authenticator.FakeOtpAccountRepository
+import com.example.fragmject.feature.authenticator.FakeClock
+
 import com.example.fragmject.core.domain.otp.OtpAccount
 import com.example.fragmject.core.domain.repository.OtpAccountRepository
 import com.example.fragmject.core.testing.MainDispatcherRule
@@ -7,10 +10,7 @@ import com.example.fragmject.feature.authenticator.utils.Clock
 import com.example.fragmject.feature.authenticator.utils.DRIFT_THRESHOLD_MS
 import com.example.fragmject.feature.authenticator.utils.TimeOffsetProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -136,33 +136,6 @@ class AuthenticatorViewModelTest {
         )
     }
 }
-
-private class FakeOtpAccountRepository(
-    initial: List<OtpAccount>,
-    private val failing: Boolean = false,
-) : OtpAccountRepository {
-    private val accounts = MutableStateFlow(initial)
-
-    override fun observeAll(): Flow<List<OtpAccount>> =
-        if (failing) flow { throw IllegalStateException("db read failed") } else accounts
-    override suspend fun getById(id: Long): OtpAccount? = accounts.value.firstOrNull { it.id == id }
-    override suspend fun add(account: OtpAccount): Long = 0L
-    override suspend fun addAll(accounts: List<OtpAccount>): List<Long> =
-        accounts.map { add(it) }
-    override suspend fun update(account: OtpAccount) = Unit
-    override suspend fun delete(id: Long) = Unit
-}
-
-private class FakeClock(var now: Long) : Clock {
-    var calls = 0
-        private set
-
-    override fun nowMillis(): Long {
-        calls++
-        return now
-    }
-}
-
 private class FakeOffset(private val offset: Long?) : TimeOffsetProvider {
     override suspend fun offsetMillis(): Long? = offset
 }

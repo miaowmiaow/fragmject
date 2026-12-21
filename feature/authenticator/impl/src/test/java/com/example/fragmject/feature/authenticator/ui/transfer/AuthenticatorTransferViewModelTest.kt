@@ -1,11 +1,11 @@
 package com.example.fragmject.feature.authenticator.ui.transfer
 
+import com.example.fragmject.feature.authenticator.FakeOtpAccountRepository
+
 import com.example.fragmject.core.domain.otp.OtpAccount
-import com.example.fragmject.core.domain.repository.OtpAccountRepository
 import com.example.fragmject.core.navigation.contract.AuthenticatorExportMode
 import com.example.fragmject.core.testing.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -27,7 +27,7 @@ class AuthenticatorTransferViewModelTest {
 
     @Test
     fun `init - accounts flow is published without preselecting`() = runTest {
-        val repo = FakeOtpRepository(listOf(account(1), account(2)))
+        val repo = FakeOtpAccountRepository(listOf(account(1), account(2)))
         val viewModel = AuthenticatorTransferViewModel(repo)
 
         // UI 订阅前：accounts 可能已被 Eagerly 收集，但 uiState 仍是未初始化的初值
@@ -45,7 +45,7 @@ class AuthenticatorTransferViewModelTest {
 
     @Test
     fun `toggle adds and removes the same account`() = runTest {
-        val viewModel = AuthenticatorTransferViewModel(FakeOtpRepository(listOf(account(1), account(2))))
+        val viewModel = AuthenticatorTransferViewModel(FakeOtpAccountRepository(listOf(account(1), account(2))))
         val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 
         viewModel.toggle(1)
@@ -60,7 +60,7 @@ class AuthenticatorTransferViewModelTest {
 
     @Test
     fun `select all toggles between all and none`() = runTest {
-        val viewModel = AuthenticatorTransferViewModel(FakeOtpRepository(listOf(account(1), account(2))))
+        val viewModel = AuthenticatorTransferViewModel(FakeOtpAccountRepository(listOf(account(1), account(2))))
         val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 
         viewModel.selectAll()
@@ -74,7 +74,7 @@ class AuthenticatorTransferViewModelTest {
 
     @Test
     fun `rapid toggles before subscription keep every selection`() = runTest {
-        val viewModel = AuthenticatorTransferViewModel(FakeOtpRepository(listOf(account(1), account(2))))
+        val viewModel = AuthenticatorTransferViewModel(FakeOtpAccountRepository(listOf(account(1), account(2))))
 
         // UI 尚未订阅时 uiState.value 仍是初值；旧实现用它算下一次集合，第二次会覆盖第一次。
         viewModel.toggle(1)
@@ -87,7 +87,7 @@ class AuthenticatorTransferViewModelTest {
 
     @Test
     fun `select all before subscription uses repository accounts`() = runTest {
-        val viewModel = AuthenticatorTransferViewModel(FakeOtpRepository(listOf(account(1), account(2))))
+        val viewModel = AuthenticatorTransferViewModel(FakeOtpAccountRepository(listOf(account(1), account(2))))
 
         viewModel.selectAll()
 
@@ -98,7 +98,7 @@ class AuthenticatorTransferViewModelTest {
 
     @Test
     fun `mode switch is independent from selection`() = runTest {
-        val viewModel = AuthenticatorTransferViewModel(FakeOtpRepository(listOf(account(1))))
+        val viewModel = AuthenticatorTransferViewModel(FakeOtpAccountRepository(listOf(account(1))))
         val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect() }
 
         viewModel.toggle(1)
@@ -116,16 +116,4 @@ class AuthenticatorTransferViewModelTest {
         accountName = "user$id",
         secret = "JBSWY3DPEHPK3PXP",
     )
-}
-
-private class FakeOtpRepository(initial: List<OtpAccount>) : OtpAccountRepository {
-    private val accounts = MutableStateFlow(initial)
-
-    override fun observeAll() = accounts
-    override suspend fun getById(id: Long): OtpAccount? = accounts.value.firstOrNull { it.id == id }
-    override suspend fun add(account: OtpAccount): Long = 0L
-    override suspend fun addAll(accounts: List<OtpAccount>): List<Long> =
-        accounts.map { add(it) }
-    override suspend fun update(account: OtpAccount) = Unit
-    override suspend fun delete(id: Long) = Unit
 }

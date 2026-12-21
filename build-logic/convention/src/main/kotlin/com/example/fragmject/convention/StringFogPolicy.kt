@@ -20,7 +20,7 @@ internal object StringFogPolicy {
     const val MIN_CHARS = 4
 
     /** 注入的解密方法名（`$` 前缀避免与业务方法冲突）。 */
-    const val DECODE_METHOD = "\$fog\$d"
+    const val DECODE_METHOD = $$"$fog$d"
 
     /** 解密方法描述符。 */
     const val DECODE_DESC = "(Ljava/lang/String;)Ljava/lang/String;"
@@ -32,12 +32,6 @@ internal object StringFogPolicy {
      *   因此库里的检测特征串必须在库自己的构建中加密。
      */
     val OWN_PACKAGES: List<String> = listOf("com/example/fragmject/", "com/example/security/")
-
-    /**
-     * 不插桩的包前缀。当前为空：原 `com/example/fragmject/app/security/` 已搬迁到 `:security`
-     * （由 [OWN_PACKAGES] 覆盖且必须插桩）。将来若出现「字符串必须保持明文」的包，在此登记。
-     */
-    val EXCLUDED_PREFIXES: List<String> = emptyList()
 
     /**
      * 不插桩的类名片段：**Hilt 生成的聚合类**。
@@ -80,15 +74,13 @@ internal object StringFogPolicy {
      */
     fun shouldInstrument(internalClassName: String): Boolean {
         if (OWN_PACKAGES.none { internalClassName.startsWith(it) }) return false
-        if (EXCLUDED_PREFIXES.any { internalClassName.startsWith(it) }) return false
         if (EXCLUDED_NAME_PARTS.any { internalClassName.contains(it) }) return false
         return true
     }
 
     /** 紧跟常量之后的那条调用是否是「按名查找」（是则常量必须保持明文）。 */
     fun isReflectiveCall(owner: String?, name: String?): Boolean {
-        if (owner == null || name == null) return false
-        return (owner to name) in REFLECTIVE_APIS
+        return !(owner == null || name == null) && (owner to name) in REFLECTIVE_APIS
     }
 
     /** 该常量是否需要加密：`null`（非字符串常量）与过短字符串都不动。 */
@@ -106,7 +98,5 @@ internal object StringFogPolicy {
      * 生产侧的解密在 [FragmjectStringFogPlugin] 注入的 `$fog$d` 字节码里，
      * 两处口径必须一致，任一处改动都会让产物启动即崩。
      */
-    fun decrypt(cipher: String, key: Int): String = String(
-        CharArray(cipher.length) { i -> ((cipher[i].code xor (key + i)) and 0xFFFF).toChar() },
-    )
+    fun decrypt(cipher: String, key: Int): String = encrypt(cipher, key)
 }

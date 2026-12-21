@@ -31,26 +31,20 @@ class AlbumRepositoryImpl @Inject constructor(
         val total = buckets.sumOf { it.count }
 
         // 「所有照片」固定第一位；空库也保留该入口，选择器始终有稳定的默认相册。
-        buildList {
-            add(
-                AlbumGroup(
-                    id = AlbumRepository.ALL_PHOTOS_ID,
-                    name = DEFAULT_BUCKET_NAME,
-                    coverUri = buckets.firstOrNull()?.coverUri.orEmpty(),
-                    count = total,
-                ),
+        val allPhotos = AlbumGroup(
+            id = AlbumRepository.ALL_PHOTOS_ID,
+            name = DEFAULT_BUCKET_NAME,
+            coverUri = buckets.firstOrNull()?.coverUri.orEmpty(),
+            count = total,
+        )
+        buckets.map { bucket ->
+            AlbumGroup(
+                id = bucket.id,
+                name = bucket.name.ifBlank { UNKNOWN_BUCKET_NAME },
+                coverUri = bucket.coverUri,
+                count = bucket.count,
             )
-            buckets.forEach { bucket ->
-                add(
-                    AlbumGroup(
-                        id = bucket.id,
-                        name = bucket.name.ifBlank { UNKNOWN_BUCKET_NAME },
-                        coverUri = bucket.coverUri,
-                        count = bucket.count,
-                    ),
-                )
-            }
-        }
+        }.let { listOf(allPhotos) + it }
     }
 
     override suspend fun queryImages(

@@ -175,14 +175,7 @@ class WebViewPoolManager @Inject constructor(
             reuseFromKeepAlive = false
         }
         (webView.context as? MutableContextWrapper)?.baseContext = context
-        if (webView.parent != null) {
-            (webView.parent as ViewGroup).removeView(webView)
-        }
-        // 复用前清掉残留的回调闭包，避免上一个页面的 client 污染当前页
-        webView.webChromeClient = null
-        webView.webViewClient = WebViewClient()
-        webView.setOnLongClickListener(null)
-        webView.setDownloadListener(null)
+        detachCallbacks(webView)
         if (!reuseFromKeepAlive && webView.url != url) {
             // 仅在"非 keep-alive 复用"路径上才清历史；keep-alive 命中时保留 WebView 现有状态
             webView.stopLoading()
@@ -204,13 +197,7 @@ class WebViewPoolManager @Inject constructor(
      */
     override fun recycle(webView: WebView) {
         try {
-            webView.webChromeClient = null
-            webView.webViewClient = WebViewClient()
-            webView.setOnLongClickListener(null)
-            webView.setDownloadListener(null)
-            if (webView.parent != null) {
-                (webView.parent as ViewGroup).removeView(webView)
-            }
+            detachCallbacks(webView)
             (webView.context as? MutableContextWrapper)?.let { wrapper ->
                 wrapper.baseContext = wrapper.baseContext.applicationContext
             }
@@ -242,6 +229,17 @@ class WebViewPoolManager @Inject constructor(
         } catch (e: LinkageError) {
             Log.e(TAG, "recycle failed (linkage)", e)
         }
+    }
+
+    /** 解绑父容器并清掉残留回调闭包，避免上一个页面的 client / listener 污染当前页。 */
+    private fun detachCallbacks(webView: WebView) {
+        if (webView.parent != null) {
+            (webView.parent as ViewGroup).removeView(webView)
+        }
+        webView.webChromeClient = null
+        webView.webViewClient = WebViewClient()
+        webView.setOnLongClickListener(null)
+        webView.setDownloadListener(null)
     }
 
     /** 超过容量时淘汰最久未访问的 WebView 实例。 */

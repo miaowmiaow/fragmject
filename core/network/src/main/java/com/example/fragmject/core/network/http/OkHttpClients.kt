@@ -48,14 +48,15 @@ class OkHttpClients internal constructor(
         .build()
     private val sharedCache by lazy(cacheFactory)
     private val privateApiCacheInterceptor = PrivateApiCacheInterceptor()
-    private val defaultHttpClient by lazy {
-        baseBuilder(null)
+    private val defaultHttpClient by lazy { buildHttp(null) }
+    private val defaultNoCacheClient by lazy { buildNoCache(null) }
+
+    private fun buildHttp(ssl: SslConfig?): OkHttpClient =
+        baseBuilder(ssl)
             .cache(sharedCache)
             .addInterceptor(privateApiCacheInterceptor)
             .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build()
-    }
-    private val defaultNoCacheClient by lazy { buildNoCache(null) }
 
     private fun baseBuilder(ssl: SslConfig?, logResponseBody: Boolean = true): OkHttpClient.Builder {
         val builder = sharedClient.newBuilder()
@@ -96,16 +97,7 @@ class OkHttpClients internal constructor(
 
     /** 业务请求 client：带共享磁盘缓存、总调用超时与 Debug 日志。 */
     fun http(ssl: SslConfig? = null): OkHttpClient =
-        if (ssl == null) {
-            defaultHttpClient
-        } else {
-            baseBuilder(ssl)
-                .cache(sharedCache)
-                .addInterceptor(privateApiCacheInterceptor)
-                // 只给 API 调用加总超时；下载/图片走 noCache，大文件不能被 30s 误杀
-                .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .build()
-        }
+        if (ssl == null) defaultHttpClient else buildHttp(ssl)
 
     /** 图片加载 / 流式下载复用连接池与线程池，不创建磁盘缓存。 */
     fun noCache(ssl: SslConfig? = null): OkHttpClient =

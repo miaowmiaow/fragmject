@@ -21,13 +21,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,26 +35,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.example.fragmject.core.ui.R
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.fragmject.core.designsystem.AppColors
 import com.example.fragmject.core.designsystem.AppTheme
+import com.example.fragmject.core.domain.text.FontScale
 import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
+import com.example.fragmject.core.ui.R
 import com.example.fragmject.core.ui.components.ArrowRightItem
 import com.example.fragmject.core.ui.components.LoadingContent
 import com.example.fragmject.core.ui.components.NightSwitchButton
 import com.example.fragmject.core.ui.components.StandardDialog
-import com.example.fragmject.core.designsystem.AppColors
-import com.example.fragmject.core.domain.text.FontScale
-import androidx.compose.ui.platform.LocalContext
-import com.example.fragmject.core.ui.components.TitleBar
+import com.example.fragmject.core.ui.components.TitleScaffold
 import com.example.fragmject.core.ui.text.resolve
-import androidx.compose.ui.res.stringResource
 import com.example.fragmject.feature.user.impl.R as UserR
 
 /**
@@ -110,34 +108,29 @@ fun SettingScreen(
         },
         onDismiss = { showDialog = false },
     )
-    Scaffold(
-        topBar = {
-            TitleBar(
-                title = stringResource(UserR.string.user_setting_title),
-                onNavigateUp = onNavigateUp,
-            )
-        },
+    TitleScaffold(
+        title = stringResource(UserR.string.user_setting_title),
+        onNavigateUp = onNavigateUp,
         snackbarHost = { SnackbarHost(snackbarHostState) { data -> Snackbar(snackbarData = data) } },
-        content = { innerPadding ->
-            LoadingContent(uiState.isLoading) {
-                SettingItems(
-                    innerPadding = innerPadding,
-                    uiState = uiState,
-                    cacheSize = cacheSize,
-                    isClearing = isClearing,
-                    actions = SettingActions(
-                        onDarkThemeChange = viewModel::updateDarkTheme,
-                        onBodyFontSpChange = viewModel::updateBodyFontSp,
-                        onWebSettingClick = userNavigator::openWebSetting,
-                        onPetSettingClick = userNavigator::openPetSetting,
-                        onClearCacheClick = { showDialog = true },
-                        onArticleClick = articleNavigator::openArticle,
-                        onLogoutClick = viewModel::logout,
-                    ),
-                )
-            }
+    ) { innerPadding ->
+        LoadingContent(uiState.isLoading) {
+            SettingItems(
+                innerPadding = innerPadding,
+                uiState = uiState,
+                cacheSize = cacheSize,
+                isClearing = isClearing,
+                actions = SettingActions(
+                    onDarkThemeChange = viewModel::updateDarkTheme,
+                    onBodyFontSpChange = viewModel::updateBodyFontSp,
+                    onWebSettingClick = userNavigator::openWebSetting,
+                    onPetSettingClick = userNavigator::openPetSetting,
+                    onClearCacheClick = { showDialog = true },
+                    onArticleClick = articleNavigator::openArticle,
+                    onLogoutClick = viewModel::logout,
+                ),
+            )
         }
-    )
+    }
 }
 
 /** 设置项的行内动作集合：收敛成 1 个参数，避免私有 composable 的参数列表超限。 */

@@ -85,10 +85,7 @@ class HomeFirstPagePrefetcher @Inject constructor(
 
     private suspend fun fetchFirstPage(): PageData<Article> {
         val data = remote.getArticleList(FIRST_PAGE).requirePagingData()
-        return PageData(
-            items = data.datas.requirePagingField("data.datas"),
-            over = data.over,
-        )
+        return pageData(data.datas, data.over)
     }
 
     private companion object {

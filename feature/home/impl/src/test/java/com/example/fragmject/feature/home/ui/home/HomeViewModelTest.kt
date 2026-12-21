@@ -1,11 +1,11 @@
 package com.example.fragmject.feature.home.ui.home
 
+import com.example.fragmject.core.testing.FakeCollectState
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
-import com.example.fragmject.core.domain.CollectState
 import com.example.fragmject.core.domain.repository.HomeRepository
 import com.example.fragmject.core.domain.result.DomainResult
 import com.example.fragmject.core.domain.usecase.HomeHeaderAggregateUseCase
@@ -13,8 +13,6 @@ import com.example.fragmject.core.model.Article
 import com.example.fragmject.core.model.Banner
 import com.example.fragmject.core.testing.MainDispatcherRule
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -104,10 +102,4 @@ private class FakeHomeRepository(
     override suspend fun fetchHomeBanners(): DomainResult<List<Banner>> = bannersResult
 
     override suspend fun fetchTopArticles(): DomainResult<List<Article>> = topResult
-}
-
-private class FakeCollectState : CollectState {
-    override val overrides = MutableStateFlow<Map<String, Boolean>>(emptyMap())
-    override val collectFailed: Flow<String> = emptyFlow()
-    override fun toggle(id: String, collect: Boolean) = Unit
 }

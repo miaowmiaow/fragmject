@@ -8,9 +8,6 @@ import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlexBox
-import androidx.compose.foundation.layout.FlexBoxConfig
-import androidx.compose.foundation.layout.FlexWrap
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,9 +27,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,8 +46,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.example.fragmject.core.model.Article
 import com.example.fragmject.core.model.NavTab
 import com.example.fragmject.core.navigation.contract.LocalNavigators
+import com.example.fragmject.core.navigation.contract.articleListCallbacks
 import com.example.fragmject.core.designsystem.AppTheme
 import com.example.fragmject.core.ui.components.ContentStateBox
+import com.example.fragmject.core.ui.components.PillChipFlow
+import com.example.fragmject.core.ui.components.PillChipButton
 import com.example.fragmject.core.ui.components.SkeletonChipSections
 import com.example.fragmject.core.ui.components.SkeletonSplitChipGrid
 import com.example.fragmject.core.ui.components.TabBar
@@ -93,7 +90,7 @@ fun NavLinkContent(
     viewModel: NavViewModel,
 ) {
     val navigators = LocalNavigators.current
-    val onArticleClick = remember(navigators) { { url: String -> navigators.article.openArticle(url) } }
+    val onArticleClick = remember(navigators) { navigators.articleListCallbacks().onArticleClick }
     val uiState by viewModel.navState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -216,37 +213,17 @@ private fun NavArticleGrid(
             key = { item -> item.link },
             contentType = { "article" },
         ) { item ->
-            NavArticleChip(
-                title = item.title,
+            PillChipButton(
+                text = item.title,
                 onClick = { onArticleClick(item.link) },
+                modifier = Modifier.fillMaxWidth(),
+                fontSize = 14.sp,
+                maxLines = 1,
             )
         }
     }
 }
 
-@Composable
-private fun NavArticleChip(
-    title: String,
-    onClick: () -> Unit,
-) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-        ),
-        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
-    ) {
-        Text(
-            text = title,
-            fontSize = 14.sp,
-            maxLines = 1
-        )
-    }
-}
 
 /**
  * 网格滚到边界后的惯性交给分页器：向下到底翻下一页，向上到顶翻上一页。
@@ -284,9 +261,6 @@ private class EdgePagingFlingBehavior(
     }
 }
 
-/** 换行的横向流式布局配置：左 / 上对齐、无间距，等价于原 FlowRow 的默认行为。提为常量避免每次重组新建。 */
-private val WrapRowConfig = FlexBoxConfig { wrap(FlexWrap.Wrap) }
-
 @Composable
 fun NavSystemContent(
     viewModel: NavViewModel,
@@ -317,29 +291,17 @@ fun NavSystemContent(
                     )
                 }
                 item(key = "body_${data.id}", contentType = "body") {
-                    FlexBox(
+                    PillChipFlow(
                         modifier = Modifier
                             .background(MaterialTheme.colorScheme.background)
                             .fillMaxWidth(),
-                        config = WrapRowConfig,
                     ) {
                         data.children?.forEach { children ->
                             Box(modifier = Modifier.padding(15.dp, 0.dp, 15.dp, 0.dp)) {
-                                Button(
+                                PillChipButton(
+                                    text = children.name,
                                     onClick = { onChapterClick(children.id) },
-                                    shape = RoundedCornerShape(50),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                    ),
-                                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp),
-                                    contentPadding = PaddingValues(10.dp, 0.dp, 10.dp, 0.dp)
-                                ) {
-                                    Text(
-                                        text = children.name,
-                                        fontSize = 13.sp
-                                    )
-                                }
+                                )
                             }
                         }
                     }

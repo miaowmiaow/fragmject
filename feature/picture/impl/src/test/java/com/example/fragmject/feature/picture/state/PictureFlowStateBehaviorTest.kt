@@ -1,15 +1,9 @@
 package com.example.fragmject.feature.picture.state
 
 import androidx.core.net.toUri
-import com.example.fragmject.core.domain.repository.AlbumGroup
-import com.example.fragmject.core.domain.repository.AlbumImage
-import com.example.fragmject.core.domain.repository.AlbumPage
 import com.example.fragmject.core.domain.repository.AlbumRepository
-import com.example.fragmject.core.domain.repository.MediaRepository
-import com.example.fragmject.core.domain.repository.PictureSelectionRepository
 import com.example.fragmject.core.domain.repository.PictureSelectionRepository.CaptureDisposition
 import com.example.fragmject.core.domain.repository.PictureSelectionRepository.PendingCapture
-import com.example.fragmject.core.domain.result.MediaSaveResult
 import com.example.fragmject.core.testing.MainDispatcherRule
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,7 +31,7 @@ class PictureFlowStateBehaviorTest {
 
     @Test
     fun `reset clears flags selection and persisted records`() = runTest {
-        val selection = FlexSelectionRepository(storedSelected = listOf(URI_A))
+        val selection = FakeSelectionRepository(stored = listOf(URI_A))
         val flow = createFlow(selection)
 
         flow.setAlbumMenuExpanded(true)
@@ -52,12 +46,12 @@ class PictureFlowStateBehaviorTest {
         assertFalse(flow.hasPermission.value)
         assertTrue(flow.selectedUris.value.isEmpty())
         assertTrue(flow.selectedUriSet.value.isEmpty())
-        assertTrue(selection.storedSelected.isEmpty())
+        assertTrue(selection.stored.isEmpty())
     }
 
     @Test
     fun `toggle selection returns early when max selection reached`() = runTest {
-        val flow = createFlow(FlexSelectionRepository())
+        val flow = createFlow(FakeSelectionRepository())
 
         flow.toggleSelection(URI_A, maxSelection = 1)
         flow.toggleSelection(URI_B, maxSelection = 1)
@@ -68,7 +62,7 @@ class PictureFlowStateBehaviorTest {
 
     @Test
     fun `restore with nothing persisted keeps empty selection`() = runTest {
-        val flow = createFlow(FlexSelectionRepository(storedSelected = emptyList()))
+        val flow = createFlow(FakeSelectionRepository(stored = emptyList()))
 
         flow.restorePersistedSelection()
 
@@ -77,7 +71,7 @@ class PictureFlowStateBehaviorTest {
 
     @Test
     fun `persistence failure in flow scope does not escape`() = runTest {
-        val selection = FlexSelectionRepository(saveSelectedFailure = IllegalStateException("kv down"))
+        val selection = FakeSelectionRepository(saveSelectedFailure = IllegalStateException("kv down"))
         val flow = createFlow(selection)
 
         flow.toggleSelection(URI_A)
@@ -89,8 +83,8 @@ class PictureFlowStateBehaviorTest {
 
     @Test
     fun `persist failure with delete failure keeps in memory capture for retry`() = runTest {
-        val selection = FlexSelectionRepository(savePendingDecision = { it == null })
-        val media = FlexMediaRepository(deleteResult = false)
+        val selection = FakeSelectionRepository(savePendingDecision = { it == null })
+        val media = FakeMediaRepository(deleteResult = false)
         val flow = createFlow(selection, media)
 
         val uri = flow.createTakePictureUri()
@@ -102,8 +96,8 @@ class PictureFlowStateBehaviorTest {
 
     @Test
     fun `create capture retries stale in memory uri when persisted differs`() = runTest {
-        val selection = FlexSelectionRepository()
-        val media = FlexMediaRepository()
+        val selection = FakeSelectionRepository()
+        val media = FakeMediaRepository()
         val flow = createFlow(selection, media)
 
         val first = flow.createTakePictureUri()
@@ -124,8 +118,8 @@ class PictureFlowStateBehaviorTest {
 
     @Test
     fun `recover persisted publish succeeds without deleting original`() = runTest {
-        val selection = FlexSelectionRepository(pending = PendingCapture(CAPTURE_URI, CaptureDisposition.PUBLISH))
-        val media = FlexMediaRepository()
+        val selection = FakeSelectionRepository(pending = PendingCapture(CAPTURE_URI, CaptureDisposition.PUBLISH))
+        val media = FakeMediaRepository()
         val flow = createFlow(selection, media)
 
         val uri = flow.createTakePictureUri()
@@ -138,8 +132,8 @@ class PictureFlowStateBehaviorTest {
 
     @Test
     fun `recover persisted publish falls back to delete when finish throws`() = runTest {
-        val selection = FlexSelectionRepository(pending = PendingCapture(CAPTURE_URI, CaptureDisposition.PUBLISH))
-        val media = FlexMediaRepository(finishFailure = IllegalStateException("publish failed"))
+        val selection = FakeSelectionRepository(pending = PendingCapture(CAPTURE_URI, CaptureDisposition.PUBLISH))
+        val media = FakeMediaRepository(finishFailure = IllegalStateException("publish failed"))
         val flow = createFlow(selection, media)
 
         val uri = flow.createTakePictureUri()
@@ -151,11 +145,11 @@ class PictureFlowStateBehaviorTest {
 
     @Test
     fun `recover persisted capture aborts when clearing record fails`() = runTest {
-        val selection = FlexSelectionRepository(
+        val selection = FakeSelectionRepository(
             pending = PendingCapture(CAPTURE_URI, CaptureDisposition.PUBLISH),
             savePendingDecision = { it != null },
         )
-        val media = FlexMediaRepository()
+        val media = FakeMediaRepository()
         val flow = createFlow(selection, media)
 
         assertNull(flow.createTakePictureUri())
@@ -164,8 +158,8 @@ class PictureFlowStateBehaviorTest {
 
     @Test
     fun `finish capture still publishes when persisting intent fails`() = runTest {
-        val selection = FlexSelectionRepository()
-        val media = FlexMediaRepository()
+        val selection = FakeSelectionRepository()
+        val media = FakeMediaRepository()
         val flow = createFlow(selection, media)
         flow.createTakePictureUri()
         selection.savePendingDecision = { it == null }
@@ -178,8 +172,8 @@ class PictureFlowStateBehaviorTest {
 
     @Test
     fun `finish capture exception deletes pending image and clears record`() = runTest {
-        val selection = FlexSelectionRepository()
-        val media = FlexMediaRepository(finishFailure = IllegalStateException("io failed"))
+        val selection = FakeSelectionRepository()
+        val media = FakeMediaRepository(finishFailure = IllegalStateException("io failed"))
         val flow = createFlow(selection, media)
         flow.createTakePictureUri()
 
@@ -192,8 +186,8 @@ class PictureFlowStateBehaviorTest {
 
     @Test
     fun `finish capture delete failure keeps pending disposition for retry`() = runTest {
-        val selection = FlexSelectionRepository()
-        val media = FlexMediaRepository(finishResult = false, deleteResult = false)
+        val selection = FakeSelectionRepository()
+        val media = FakeMediaRepository(finishResult = false, deleteResult = false)
         val flow = createFlow(selection, media)
         val uri = flow.createTakePictureUri()
 
@@ -205,8 +199,8 @@ class PictureFlowStateBehaviorTest {
 
     @Test
     fun `finish capture clear failure still clears in memory uri`() = runTest {
-        val selection = FlexSelectionRepository()
-        val media = FlexMediaRepository()
+        val selection = FakeSelectionRepository()
+        val media = FakeMediaRepository()
         val flow = createFlow(selection, media)
         flow.createTakePictureUri()
         selection.savePendingDecision = { it != null }
@@ -217,8 +211,8 @@ class PictureFlowStateBehaviorTest {
 
     @Test
     fun `finish capture cancellation propagates`() = runTest {
-        val selection = FlexSelectionRepository()
-        val media = FlexMediaRepository(finishFailure = CancellationException("cancelled"))
+        val selection = FakeSelectionRepository()
+        val media = FakeMediaRepository(finishFailure = CancellationException("cancelled"))
         val flow = createFlow(selection, media)
         flow.createTakePictureUri()
 
@@ -232,15 +226,15 @@ class PictureFlowStateBehaviorTest {
 
     @Test
     fun `delete capture without pending returns true`() = runTest {
-        val flow = createFlow(FlexSelectionRepository())
+        val flow = createFlow(FakeSelectionRepository())
 
         assertEquals(true, flow.deleteTakePictureUri())
     }
 
     @Test
     fun `delete capture clears pending on success and retains on failure`() = runTest {
-        val selection = FlexSelectionRepository()
-        val media = FlexMediaRepository()
+        val selection = FakeSelectionRepository()
+        val media = FakeMediaRepository()
         val flow = createFlow(selection, media)
         flow.createTakePictureUri()
 
@@ -248,8 +242,8 @@ class PictureFlowStateBehaviorTest {
         assertNull(selection.pending)
         assertNull(flow.takePictureUri.value)
 
-        val keptSelection = FlexSelectionRepository()
-        val keptMedia = FlexMediaRepository(deleteResult = false)
+        val keptSelection = FakeSelectionRepository()
+        val keptMedia = FakeMediaRepository(deleteResult = false)
         val keptFlow = createFlow(keptSelection, keptMedia)
         val uri = keptFlow.createTakePictureUri()
 
@@ -260,8 +254,8 @@ class PictureFlowStateBehaviorTest {
 
     @Test
     fun `delete capture maps exceptions to false and rethrows cancellation`() = runTest {
-        val selection = FlexSelectionRepository()
-        val media = FlexMediaRepository(deleteFailure = IllegalStateException("delete failed"))
+        val selection = FakeSelectionRepository()
+        val media = FakeMediaRepository(deleteFailure = IllegalStateException("delete failed"))
         val flow = createFlow(selection, media)
         flow.createTakePictureUri()
 
@@ -278,7 +272,7 @@ class PictureFlowStateBehaviorTest {
 
     @Test
     fun `apply edit result updates selection preview and resolver`() = runTest {
-        val selection = FlexSelectionRepository()
+        val selection = FakeSelectionRepository()
         val resolver = EditedUriResolver()
         val flow = createFlow(selection, resolver = resolver)
 
@@ -300,7 +294,7 @@ class PictureFlowStateBehaviorTest {
 
     @Test
     fun `start preview falls back for unknown and blank uris`() = runTest {
-        val flow = createFlow(FlexSelectionRepository())
+        val flow = createFlow(FakeSelectionRepository())
         flow.queryAlbum()
         advanceUntilIdle()
 
@@ -318,8 +312,8 @@ class PictureFlowStateBehaviorTest {
     }
 
     private fun createFlow(
-        selection: FlexSelectionRepository,
-        media: FlexMediaRepository = FlexMediaRepository(),
+        selection: FakeSelectionRepository,
+        media: FakeMediaRepository = FakeMediaRepository(),
         albumRepository: AlbumRepository = NoopAlbumRepository(),
         resolver: EditedUriResolver = EditedUriResolver(),
     ): PictureFlowState = PictureFlowState(
@@ -328,70 +322,4 @@ class PictureFlowStateBehaviorTest {
         editedUriResolver = resolver,
         selectionRepository = selection,
     )
-
-    private class FlexSelectionRepository(
-        var storedSelected: List<String> = emptyList(),
-        var pending: PendingCapture? = null,
-        var saveSelectedFailure: Exception? = null,
-        var savePendingDecision: (PendingCapture?) -> Boolean = { true },
-    ) : PictureSelectionRepository {
-        var saveSelectedCalls = 0
-
-        override suspend fun loadSelectedUris(): List<String> = storedSelected
-
-        override suspend fun saveSelectedUris(uris: List<String>) {
-            saveSelectedCalls++
-            saveSelectedFailure?.let { throw it }
-            storedSelected = uris
-        }
-
-        override suspend fun loadPendingCapture(): PendingCapture? = pending
-
-        override suspend fun savePendingCapture(capture: PendingCapture?): Boolean {
-            if (!savePendingDecision(capture)) return false
-            pending = capture
-            return true
-        }
-    }
-
-    private class FlexMediaRepository(
-        var finishResult: Boolean = true,
-        var deleteResult: Boolean = true,
-        var finishFailure: Exception? = null,
-        var deleteFailure: Exception? = null,
-    ) : MediaRepository {
-        val finishedUris = mutableListOf<String>()
-        val deletedUris = mutableListOf<String>()
-
-        override suspend fun saveImageToAlbum(url: String) = MediaSaveResult(false)
-        override suspend fun saveImageToAlbum(imageBytes: ByteArray) = MediaSaveResult(false)
-        override suspend fun saveImageFileToAlbum(filePath: String) = MediaSaveResult(false)
-        override suspend fun saveBase64ImageToAlbum(base64: String) = MediaSaveResult(false)
-        override suspend fun saveVideoToAlbum(filePath: String) = MediaSaveResult(false)
-        override suspend fun notifyMediaAdded(filePath: String) = MediaSaveResult(false)
-        override suspend fun createImageUri(): String = CAPTURE_URI
-        override suspend fun finishImageUri(uri: String): Boolean {
-            finishedUris += uri
-            finishFailure?.let { throw it }
-            return finishResult
-        }
-        override suspend fun deleteImageUri(uri: String): Boolean {
-            deletedUris += uri
-            deleteFailure?.let { throw it }
-            return deleteResult
-        }
-    }
-
-    private class NoopAlbumRepository : AlbumRepository {
-        override suspend fun queryAlbums(): List<AlbumGroup> = emptyList()
-        override suspend fun queryImages(albumId: String, offset: Int, limit: Int): AlbumPage =
-            AlbumPage(emptyList(), false)
-    }
-
-    private companion object {
-        const val URI_A = "content://media/external/images/media/1"
-        const val URI_B = "content://media/external/images/media/2"
-        const val OTHER_URI = "content://media/external/images/media/other"
-        const val CAPTURE_URI = "content://media/external/images/media/capture"
-    }
 }

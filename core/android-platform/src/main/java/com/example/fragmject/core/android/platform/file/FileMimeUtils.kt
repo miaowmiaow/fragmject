@@ -82,10 +82,6 @@ internal fun getFileTypeCodeInternal(file: File): String {
     return parseHeadCodeInternal(readFileHeadStringInternal(file))
 }
 
-internal fun getFileTypeCodeInternal(context: Context, fileUri: Uri): String {
-    return parseHeadCodeInternal(readFileHeadStringInternal(context, fileUri))
-}
-
 internal fun getFileMimeTypeInternal(context: Context, fileUri: Uri): String {
     var mimeType: String? = null
     val mmr = MediaMetadataRetriever()

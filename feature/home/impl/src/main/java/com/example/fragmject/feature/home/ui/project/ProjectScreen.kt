@@ -29,6 +29,7 @@ import com.example.fragmject.core.ui.utils.dataOrEmpty
 import kotlinx.coroutines.launch
 import com.example.fragmject.core.ui.components.rememberCollectInteraction
 import com.example.fragmject.core.navigation.contract.LocalNavigators
+import com.example.fragmject.core.navigation.contract.articleListCallbacks
 
 @Composable
 fun ProjectScreen(
@@ -36,12 +37,7 @@ fun ProjectScreen(
     projectListViewModel: ProjectListViewModel = hiltViewModel(),
 ) {
     val navigators = LocalNavigators.current
-    val onArticleClick = remember(navigators) { { url: String -> navigators.article.openArticle(url) } }
-    val onAuthorClick = remember(navigators) { { userId: String -> navigators.user.openUserProfile(userId) } }
-    val onChapterClick = remember(navigators) { { cid: String -> navigators.home.openSystemTree(cid) } }
-    val onCoverClick = remember(navigators) {
-        { url: String -> navigators.picture.openPicturePreview(listOf(url)) }
-    }
+    val callbacks = remember(navigators) { navigators.articleListCallbacks() }
     val projectTreeUiState by projectTreeViewModel.uiState.collectAsStateWithLifecycle()
     val categories = projectTreeUiState.dataOrEmpty()
     val scope = rememberCoroutineScope()
@@ -87,10 +83,10 @@ fun ProjectScreen(
                     ArticlePagingList(
                         pagingItems = pagingItems,
                         collectInteraction = collectInteraction,
-                        onArticleClick = onArticleClick,
-                        onUserClick = onAuthorClick,
-                        onFooterClick = onChapterClick,
-                        onCoverClick = onCoverClick,
+                        onArticleClick = callbacks.onArticleClick,
+                        onUserClick = callbacks.onUserClick,
+                        onFooterClick = callbacks.onFooterClick,
+                        onCoverClick = callbacks.onCoverClick,
                         modifier = Modifier.fillMaxSize(),
                         listState = listState,
                         contentPadding = PaddingValues(10.dp),

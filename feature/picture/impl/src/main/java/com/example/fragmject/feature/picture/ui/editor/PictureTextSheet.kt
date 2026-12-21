@@ -4,8 +4,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,10 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
@@ -38,7 +34,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -200,22 +195,15 @@ private fun ColorPickerRow(
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         ColorUtils.colorful.forEachIndexed { index, colorInt ->
-            val isSelected = index == selectedIndex
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 6.dp)
-                    .size(if (isSelected) 40.dp else 32.dp)
-                    .clip(CircleShape)
-                    .background(Color(colorInt))
-                    .border(
-                        if (isSelected) 3.dp else 0.dp,
-                        AppColors.editorOnBackground,
-                        CircleShape
-                    )
-                    .clickable { onSelect(index) }
+            ColorSwatch(
+                colorInt = colorInt,
+                isSelected = index == selectedIndex,
+                selectedSize = 40.dp,
+                unselectedSize = 32.dp,
+                onClick = { onSelect(index) },
             )
         }
     }

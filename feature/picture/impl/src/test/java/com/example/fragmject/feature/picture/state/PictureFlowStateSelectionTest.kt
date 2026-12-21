@@ -1,11 +1,6 @@
 package com.example.fragmject.feature.picture.state
 
-import com.example.fragmject.core.domain.repository.AlbumGroup
-import com.example.fragmject.core.domain.repository.AlbumPage
-import com.example.fragmject.core.domain.repository.AlbumRepository
-import com.example.fragmject.core.domain.repository.MediaRepository
 import com.example.fragmject.core.domain.repository.PictureSelectionRepository
-import com.example.fragmject.core.domain.result.MediaSaveResult
 import androidx.core.net.toUri
 import com.example.fragmject.core.testing.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -176,66 +171,4 @@ class PictureFlowStateSelectionTest {
         editedUriResolver = EditedUriResolver(),
         selectionRepository = selection,
     )
-
-    private class FakeSelectionRepository(
-        var stored: List<String> = emptyList(),
-        var pendingCapture: PictureSelectionRepository.PendingCapture? = null,
-        var pendingCaptureWriteSucceeds: Boolean = true,
-    ) : PictureSelectionRepository {
-        override suspend fun loadSelectedUris(): List<String> = stored
-
-        override suspend fun saveSelectedUris(uris: List<String>) {
-            stored = uris
-        }
-
-        override suspend fun loadPendingCapture(): PictureSelectionRepository.PendingCapture? = pendingCapture
-
-        override suspend fun savePendingCapture(
-            capture: PictureSelectionRepository.PendingCapture?,
-        ): Boolean {
-            if (!pendingCaptureWriteSucceeds) return false
-            pendingCapture = capture
-            return true
-        }
-    }
-
-    private class NoopAlbumRepository : AlbumRepository {
-        override suspend fun queryAlbums(): List<AlbumGroup> = emptyList()
-
-        override suspend fun queryImages(
-            albumId: String,
-            offset: Int,
-            limit: Int,
-        ): AlbumPage = AlbumPage(emptyList(), false)
-    }
-
-    private class FakeMediaRepository(
-        var finishResult: Boolean = true,
-        var deleteResult: Boolean = true,
-    ) : MediaRepository {
-        val finishedUris = mutableListOf<String>()
-        val deletedUris = mutableListOf<String>()
-
-        override suspend fun saveImageToAlbum(url: String) = MediaSaveResult(success = false)
-        override suspend fun saveImageToAlbum(imageBytes: ByteArray) = MediaSaveResult(success = false)
-        override suspend fun saveImageFileToAlbum(filePath: String) = MediaSaveResult(success = false)
-        override suspend fun saveBase64ImageToAlbum(base64: String) = MediaSaveResult(success = false)
-        override suspend fun saveVideoToAlbum(filePath: String) = MediaSaveResult(success = false)
-        override suspend fun notifyMediaAdded(filePath: String) = MediaSaveResult(success = false)
-        override suspend fun createImageUri(): String = CAPTURE_URI
-        override suspend fun finishImageUri(uri: String): Boolean {
-            finishedUris += uri
-            return finishResult
-        }
-        override suspend fun deleteImageUri(uri: String): Boolean {
-            deletedUris += uri
-            return deleteResult
-        }
-    }
-
-    private companion object {
-        const val URI_A = "content://media/external/images/media/1"
-        const val URI_B = "content://media/external/images/media/2"
-        const val CAPTURE_URI = "content://media/external/images/media/capture"
-    }
 }

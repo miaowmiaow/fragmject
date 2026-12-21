@@ -97,7 +97,7 @@
 
 > `core:ui` 的依赖边一共三条：`designsystem` 属**常规边**，`model` / `domain` 两条属**登记例外**（`coreExceptions`，见 `dependencies-policy.md` §6.6）——`ArticleFeedMapper`、`CollectInteraction` 需要这两个零 Android 依赖的契约层（此前仅依赖 designsystem 时，4 个 feature 各复制了一份映射）。业务文案/图标必须参数化可覆盖，且不得下探 data/network/database（规则 23）。
 >
-> 公开签名白名单：`core:ui` 对外暴露的类型只允许是 `Article`/`Banner` 等 model、`*State` 与 `DomainResult` 一类结果类型；**不得**把 `repository` / `usecase` 类型带进组件签名（新增导出类型需在此登记）。宠物（`app/pet`）的公开入口登记见 §四。
+> 公开签名白名单：`core:ui` 对外暴露的类型只允许是 `Article`/`Banner` 等 model、`*State` 与 `DomainResult` 一类结果类型；**不得**把 `repository` / `usecase` 类型带进组件签名（新增导出类型需在此登记）。宠物（`app/pet`）的公开入口登记见 §四。 通用容器/叶子组件 `TitleScaffold`、`PagingContentBox`、`PillChipFlow`、`PillChipButton` 及 `EmptyContent` 的扩展参数只接收 UI 参数（`String`/`Modifier`/`Composable` lambda/`TextUnit`），不暴露数据或领域类型。
 >
 > **模型分层已定案**：`core:model` 是共享协议模型唯一落点，不拆 DTO / 领域模型 / UI 模型（UI 侧只保留 `FeedCardUIState` 这一层）。依据、被否决方案与重启触发条件见 [ADR-0001](./adr/0001-shared-protocol-model.md)；守卫为 `ArchitectureTest` 规则 29，评审不再重复论证。
 

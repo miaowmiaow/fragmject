@@ -1,5 +1,6 @@
 package com.example.fragmject.feature.authenticator.ui.list
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -57,9 +59,9 @@ import kotlinx.coroutines.flow.StateFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
+import com.example.fragmject.core.ui.components.EmptyContent
 import com.example.fragmject.feature.authenticator.components.AccountCard
 import com.example.fragmject.feature.authenticator.components.AnimatedFab
-import com.example.fragmject.feature.authenticator.components.EmptyState
 import com.example.fragmject.feature.authenticator.model.OtpCodeItem
 import com.example.fragmject.feature.authenticator.utils.SecureWindowEffect
 import com.example.fragmject.feature.authenticator.utils.SensitiveClipboard
@@ -197,10 +199,20 @@ private fun AuthenticatorListSection(
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = onRetry) { Text(stringResource(R.string.authenticator_retry)) }
         }
-        items.isEmpty() -> EmptyState(
+        items.isEmpty() -> EmptyContent(
             title = stringResource(R.string.authenticator_empty_title),
             description = stringResource(R.string.authenticator_empty_description),
             modifier = modifier,
+            leading = {
+                Box(
+                    modifier = Modifier
+                        .size(80.dp)
+                        .background(color = MaterialTheme.colorScheme.surfaceVariant, shape = CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(text = "\uD83D\uDD10", fontSize = 36.sp)
+                }
+            },
         )
         else -> AuthenticatorAccountList(
             modifier = modifier,

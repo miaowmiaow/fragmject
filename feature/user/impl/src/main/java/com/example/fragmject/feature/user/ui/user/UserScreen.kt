@@ -40,15 +40,15 @@ import com.example.fragmject.core.designsystem.AppTheme
 import com.example.fragmject.core.designsystem.NAV_TRANSITION_DURATION_MS
 import com.example.fragmject.core.model.Article
 import com.example.fragmject.core.model.Coin
+import com.example.fragmject.core.navigation.contract.articleListCallbacks
 import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
+import com.example.fragmject.core.ui.components.PagingContentBox
 import com.example.fragmject.core.ui.components.CollapsingHeader
 import com.example.fragmject.core.ui.components.CollapsingHeaderState
 import com.example.fragmject.core.ui.components.CollectInteraction
-import com.example.fragmject.core.ui.components.ContentStateBox
 import com.example.fragmject.core.ui.components.FeedCard
 import com.example.fragmject.core.ui.components.PagingSwipeRefreshBox
-import com.example.fragmject.core.ui.components.contentPhase
 import com.example.fragmject.core.ui.components.rememberCollapsingHeaderState
 import com.example.fragmject.core.ui.components.rememberCollectInteraction
 import com.example.fragmject.core.ui.mapper.rememberArticleFeedData
@@ -185,17 +185,14 @@ private fun UserArticleList(
     collectInteraction: CollectInteraction,
     innerPadding: PaddingValues,
 ) {
-    val articleNavigator = LocalNavigators.current.article
-    val homeNavigator = LocalNavigators.current.home
-    val userNavigator = LocalNavigators.current.user
-    val pictureNavigator = LocalNavigators.current.picture
-    ContentStateBox(
-        phase = pagingItems.contentPhase(),
+    val navigators = LocalNavigators.current
+    val callbacks = androidx.compose.runtime.remember(navigators) { navigators.articleListCallbacks() }
+    PagingContentBox(
+        pagingItems = pagingItems,
         modifier = Modifier
             .fillMaxSize()
             .padding(innerPadding),
         minShowMillis = NAV_TRANSITION_DURATION_MS,
-        onRetry = { pagingItems.retry() },
     ) {
         PagingSwipeRefreshBox(
             pagingItems = pagingItems,
@@ -208,11 +205,11 @@ private fun UserArticleList(
         ) { item ->
             FeedCard(
                 data = rememberArticleFeedData(item, collectInteraction.overrides),
-                onItemClick = { articleNavigator.openArticle(it) },
-                onUserClick = { userNavigator.openUserProfile(it) },
-                onFooterClick = { homeNavigator.openSystemTree(it) },
+                onItemClick = callbacks.onArticleClick,
+                onUserClick = callbacks.onUserClick,
+                onFooterClick = callbacks.onFooterClick,
                 onToggleClick = collectInteraction.onToggleClick,
-                onCoverClick = { url -> pictureNavigator.openPicturePreview(listOf(url)) },
+                onCoverClick = callbacks.onCoverClick,
             )
         }
     }

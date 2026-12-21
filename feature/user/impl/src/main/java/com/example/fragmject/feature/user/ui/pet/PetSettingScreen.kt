@@ -1,27 +1,23 @@
 package com.example.fragmject.feature.user.ui.pet
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,11 +26,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fragmject.core.designsystem.AppTheme
 import com.example.fragmject.core.domain.pet.PetSettings
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
-import com.example.fragmject.core.ui.components.TitleBar
+import com.example.fragmject.core.ui.components.TitleScaffold
+import com.example.fragmject.feature.user.impl.R
+import com.example.fragmject.feature.user.ui.setting.SettingNote
+import com.example.fragmject.feature.user.ui.setting.SettingSwitchRow
 import java.util.Locale
 import kotlin.math.roundToInt
-import androidx.compose.ui.res.stringResource
-import com.example.fragmject.feature.user.impl.R
 
 /**
  * 漂浮宠物配置页：开关 + 透明度 / 大小 / 游动速度三个滑杆。
@@ -54,13 +51,9 @@ fun PetSettingScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val onNavigateUp = LocalOnNavigateUp.current
 
-    Scaffold(
-        topBar = {
-            TitleBar(
-                title = stringResource(R.string.user_pet_entry),
-                onNavigateUp = onNavigateUp,
-            )
-        },
+    TitleScaffold(
+        title = stringResource(R.string.user_pet_entry),
+        onNavigateUp = onNavigateUp,
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -68,7 +61,7 @@ fun PetSettingScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState()),
         ) {
-            PetSwitchRow(
+            SettingSwitchRow(
                 label = stringResource(R.string.user_pet_show),
                 checked = settings.enabled,
                 onCheckedChange = viewModel::setEnabled,
@@ -101,33 +94,8 @@ fun PetSettingScreen(
                 onCommit = viewModel::setSpeedScale,
             )
 
-            Text(
-                text = stringResource(R.string.user_pet_note),
-                modifier = Modifier.padding(horizontal = 25.dp, vertical = 16.dp),
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Start,
-            )
+            SettingNote(text = stringResource(R.string.user_pet_note))
         }
-    }
-}
-
-@Composable
-private fun PetSwitchRow(
-    label: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .fillMaxWidth()
-            .height(45.dp)
-            .padding(horizontal = 25.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text = label, modifier = Modifier.weight(1f), fontSize = 13.sp)
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

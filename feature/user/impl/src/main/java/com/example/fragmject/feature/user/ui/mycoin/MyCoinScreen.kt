@@ -42,11 +42,10 @@ import com.example.fragmject.core.designsystem.NAV_TRANSITION_DURATION_MS
 import com.example.fragmject.core.model.MyCoin
 import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
+import com.example.fragmject.core.ui.components.PagingContentBox
 import com.example.fragmject.core.ui.components.CollapsingHeader
 import com.example.fragmject.core.ui.components.CollapsingHeaderState
-import com.example.fragmject.core.ui.components.ContentStateBox
 import com.example.fragmject.core.ui.components.PagingSwipeRefreshBox
-import com.example.fragmject.core.ui.components.contentPhase
 import com.example.fragmject.core.ui.components.rememberCollapsingHeaderState
 import com.example.fragmject.feature.user.impl.R
 import kotlin.math.roundToInt
@@ -196,13 +195,12 @@ private fun MyCoinList(
     pagingItems: LazyPagingItems<MyCoin>,
     innerPadding: PaddingValues,
 ) {
-    ContentStateBox(
-        phase = pagingItems.contentPhase(),
+    PagingContentBox(
+        pagingItems = pagingItems,
         modifier = Modifier
             .fillMaxSize()
             .padding(innerPadding),
         minShowMillis = NAV_TRANSITION_DURATION_MS,
-        onRetry = { pagingItems.retry() },
     ) {
         PagingSwipeRefreshBox(
             pagingItems = pagingItems,

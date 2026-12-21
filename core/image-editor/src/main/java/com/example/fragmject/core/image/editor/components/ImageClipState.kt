@@ -15,7 +15,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.nativeCanvas
@@ -37,11 +36,6 @@ import kotlin.math.min
 /**
  * Compose 版本的图片裁剪视图
  */
-@Composable
-internal fun rememberImageClipState(): ImageClipState {
-    return remember { ImageClipState() }
-}
-
 @Stable
 class ImageClipState {
     var orgBitmap: Bitmap? by mutableStateOf(null)
@@ -55,9 +49,6 @@ class ImageClipState {
     private val bitmapRectF = RectF()
     val clipRectF = RectF()
     private val maxClipRectF = RectF()
-
-    private var paddingTop = 0f
-    private var paddingBottom = 0f
 
     private var isLeftDrag = false
     private var isTopDrag = false
@@ -83,16 +74,6 @@ class ImageClipState {
         orgBitmap = null
         _bitmap = null
         refreshTrigger++
-    }
-
-    fun setPadding(top: Float, bottom: Float) {
-        paddingTop = top
-        paddingBottom = bottom
-        if (orgBitmap != null) {
-            computeBitmapRectF()
-            computeDragRectF()
-            clipBorderCenter()
-        }
     }
 
     fun reset() {
@@ -235,9 +216,9 @@ class ImageClipState {
         if (viewSize == IntSize.Zero) return
         val bmp = _bitmap ?: return
         val maxClipLeft = DRAG_WIDTH
-        val maxClipTop = DRAG_WIDTH + paddingTop
+        val maxClipTop = DRAG_WIDTH
         val maxClipRight = viewSize.width - DRAG_WIDTH
-        val maxClipBottom = viewSize.height - DRAG_WIDTH - paddingBottom
+        val maxClipBottom = viewSize.height - DRAG_WIDTH
         maxClipRectF.set(maxClipLeft, maxClipTop, maxClipRight, maxClipBottom)
         val scaleFactor = if (bmp.width > bmp.height) {
             maxClipRectF.width() / bmp.width

@@ -51,18 +51,13 @@ internal class SecurityEventRecorder(private val config: SecurityConfig) {
             recent.addLast(event)
         }
 
-        config.sink?.let { sink ->
-            runCatching { sink.emit(event) }
-                .onFailure { Log.w(SecurityGuard.TAG, "event sink failed: ${it.javaClass.simpleName}") }
-        }
-        config.onEvent?.let { callback ->
-            runCatching { callback(event) }
-                .onFailure { Log.w(SecurityGuard.TAG, "onEvent failed: ${it.javaClass.simpleName}") }
-        }
-        config.onHit?.let { callback ->
-            runCatching { callback(hit) }
-                .onFailure { Log.w(SecurityGuard.TAG, "onHit failed: ${it.javaClass.simpleName}") }
-        }
+        config.sink?.let { sink -> notify("event sink") { sink.emit(event) } }
+        config.onEvent?.let { callback -> notify("onEvent") { callback(event) } }
+        config.onHit?.let { callback -> notify("onHit") { callback(hit) } }
+    }
+
+    private fun notify(name: String, action: () -> Unit) {
+        runCatching(action).onFailure { Log.w(SecurityGuard.TAG, "$name failed: ${it.javaClass.simpleName}") }
     }
 
     private companion object {

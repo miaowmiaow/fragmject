@@ -15,23 +15,14 @@ data class SslConfig(
     val clientCertificatePwd: String? = null,
     val serverCertificates: Array<InputStream>? = null,
 ) {
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
-
-        other as SslConfig
-
-        if (clientCertificate != other.clientCertificate) return false
-        if (clientCertificatePwd != other.clientCertificatePwd) return false
-        if (!serverCertificates.contentEquals(other.serverCertificates)) return false
-
-        return true
-    }
+    override fun equals(other: Any?): Boolean = this === other || (other is SslConfig &&
+        clientCertificate == other.clientCertificate &&
+        clientCertificatePwd == other.clientCertificatePwd &&
+        serverCertificates.contentEquals(other.serverCertificates))
 
     override fun hashCode(): Int {
         var result = clientCertificate.hashCode()
         result = 31 * result + clientCertificatePwd.hashCode()
-        result = 31 * result + (serverCertificates?.contentHashCode() ?: 0)
-        return result
+        return 31 * result + (serverCertificates?.contentHashCode() ?: 0)
     }
 }

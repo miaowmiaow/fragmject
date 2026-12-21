@@ -1,13 +1,12 @@
 package com.example.fragmject.feature.user.ui.user
 
+import com.example.fragmject.core.testing.FakeCollectState
 import androidx.paging.PagingData
-import com.example.fragmject.core.domain.CollectState
 import com.example.fragmject.core.domain.repository.UserCenterRepository
 import com.example.fragmject.core.model.Article
 import com.example.fragmject.core.model.Coin
 import com.example.fragmject.core.testing.MainDispatcherRule
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -82,10 +81,4 @@ private class FakeUserCenterRepository(
     }
 
     override fun getUserSharePagingData(userId: String): Flow<PagingData<Article>> = emptyFlow()
-}
-
-private class FakeCollectState : CollectState {
-    override val overrides = MutableStateFlow<Map<String, Boolean>>(emptyMap())
-    override val collectFailed: Flow<String> = emptyFlow()
-    override fun toggle(id: String, collect: Boolean) = Unit
 }

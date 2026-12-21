@@ -1,16 +1,9 @@
 package com.example.fragmject.feature.auth.ui.login
 
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,13 +15,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.fragmject.core.designsystem.AppTheme
@@ -38,6 +28,9 @@ import com.example.fragmject.core.ui.components.WhiteSecureTextField
 import com.example.fragmject.core.ui.components.WhiteTextField
 import com.example.fragmject.feature.auth.components.AccountForm
 import com.example.fragmject.feature.auth.components.AccountFormTexts
+import com.example.fragmject.feature.auth.components.AuthFieldModifier
+import com.example.fragmject.feature.auth.components.AuthFieldTextStyle
+import com.example.fragmject.feature.auth.components.AuthFormScaffold
 import com.example.fragmject.feature.auth.impl.R
 
 @Composable
@@ -76,55 +69,45 @@ fun LoginScreen(
     // rememberSaveable，等于换一种方式把密码写回 saved-state。
     var usernameText by remember { mutableStateOf("") }
     val passwordState = remember { TextFieldState() }
-    Scaffold(
-        modifier = Modifier.imePadding(),
-        snackbarHost = { SnackbarHost(snackbarHostState) { data -> Snackbar(snackbarData = data) } },
-        content = { innerPadding ->
-            AccountForm(
-                texts = AccountFormTexts(
-                    title = stringResource(R.string.auth_welcome),
-                    subtitle = stringResource(R.string.auth_wanandroid),
-                    buttonText = stringResource(R.string.auth_login),
-                    bottomLinkText = stringResource(R.string.auth_go_register),
-                    isLoading = isLoading,
+    AuthFormScaffold(snackbarHostState) { innerPadding ->
+        AccountForm(
+            texts = AccountFormTexts(
+                title = stringResource(R.string.auth_welcome),
+                subtitle = stringResource(R.string.auth_wanandroid),
+                buttonText = stringResource(R.string.auth_login),
+                bottomLinkText = stringResource(R.string.auth_go_register),
+                isLoading = isLoading,
+            ),
+            onBack = onNavigateUp,
+            onSubmit = { viewModel.login(usernameText, passwordState.text.toString()) },
+            onBottomLinkClick = { authNavigator.openRegister() },
+            contentPadding = innerPadding,
+        ) {
+            WhiteTextField(
+                value = usernameText,
+                onValueChange = { usernameText = it },
+                textStyle = AuthFieldTextStyle,
+                placeholder = { Text(stringResource(R.string.auth_username_hint)) },
+                keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Next),
+                modifier = AuthFieldModifier,
+            )
+            Spacer(Modifier.height(15.dp))
+            WhiteSecureTextField(
+                state = passwordState,
+                modifier = AuthFieldModifier,
+                textStyle = AuthFieldTextStyle,
+                placeholder = { Text(stringResource(R.string.auth_password_hint)) },
+                keyboardOptions = KeyboardOptions.Default.copy(
+                    keyboardType = KeyboardType.Password,
+                    imeAction = ImeAction.Go
                 ),
-                onBack = onNavigateUp,
-                onSubmit = { viewModel.login(usernameText, passwordState.text.toString()) },
-                onBottomLinkClick = { authNavigator.openRegister() },
-                contentPadding = innerPadding,
-            ) {
-                WhiteTextField(
-                    value = usernameText,
-                    onValueChange = { usernameText = it },
-                    textStyle = TextStyle.Default.copy(fontSize = 14.sp, lineHeight = 1.4.em),
-                    placeholder = { Text(stringResource(R.string.auth_username_hint)) },
-                    keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Next),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight()
-                        .padding(horizontal = 20.dp)
-                )
-                Spacer(Modifier.height(15.dp))
-                WhiteSecureTextField(
-                    state = passwordState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight()
-                        .padding(horizontal = 20.dp),
-                    textStyle = TextStyle.Default.copy(fontSize = 14.sp, lineHeight = 1.4.em),
-                    placeholder = { Text(stringResource(R.string.auth_password_hint)) },
-                    keyboardOptions = KeyboardOptions.Default.copy(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Go
-                    ),
-                    onKeyboardAction = {
-                        viewModel.login(usernameText, passwordState.text.toString())
-                        keyboardController?.hide()
-                    },
-                )
-            }
+                onKeyboardAction = {
+                    viewModel.login(usernameText, passwordState.text.toString())
+                    keyboardController?.hide()
+                },
+            )
         }
-    )
+    }
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFF0F0F0)

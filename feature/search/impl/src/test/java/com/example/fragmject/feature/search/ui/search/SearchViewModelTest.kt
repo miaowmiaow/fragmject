@@ -1,12 +1,12 @@
 package com.example.fragmject.feature.search.ui.search
 
+import com.example.fragmject.core.testing.FakeHistoryRepository
+import com.example.fragmject.core.testing.FakeCollectState
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
-import com.example.fragmject.core.domain.CollectState
-import com.example.fragmject.core.domain.repository.HistoryRepository
 import com.example.fragmject.core.domain.repository.SearchRepository
 import com.example.fragmject.core.domain.result.DomainResult
 import com.example.fragmject.core.model.Article
@@ -18,7 +18,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -193,39 +192,4 @@ private class FakeSearchRepository(
             }
         },
     ).flow
-}
-
-private class FakeHistoryRepository(
-    searchHistory: List<History> = emptyList(),
-) : HistoryRepository {
-
-    private val searchFlow = MutableStateFlow(searchHistory)
-    val recordedQueries = mutableListOf<String>()
-    val deletedHistories = mutableListOf<History>()
-
-    override fun observeBookmarks(): Flow<List<History>> = emptyFlow()
-
-    override fun observeBrowseHistory(): Flow<List<History>> = emptyFlow()
-
-    override fun observeSearchHistory(): Flow<List<History>> = searchFlow
-
-    override fun observeBookmark(url: String): Flow<History?> = emptyFlow()
-
-    override suspend fun setBookmark(value: String, url: String) = Unit
-
-    override suspend fun recordBrowseVisit(value: String, url: String) = Unit
-
-    override suspend fun recordSearchQuery(value: String) {
-        recordedQueries += value
-    }
-
-    override suspend fun deleteHistory(history: History) {
-        deletedHistories += history
-    }
-}
-
-private class FakeCollectState : CollectState {
-    override val overrides = MutableStateFlow<Map<String, Boolean>>(emptyMap())
-    override val collectFailed: Flow<String> = emptyFlow()
-    override fun toggle(id: String, collect: Boolean) = Unit
 }

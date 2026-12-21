@@ -26,9 +26,7 @@ abstract class GraphDumpTask : DefaultTask() {
 
     @TaskAction
     fun dump() {
-        val file = output.get().asFile
-        file.parentFile.mkdirs()
-        file.writeText(DependencyGraphRenderer.mermaid(moduleEdges.get().toEdgeSets()))
+        output.writeTextSafely(DependencyGraphRenderer.mermaid(moduleEdges.get().toEdgeSets()))
     }
 }
 
@@ -54,10 +52,14 @@ abstract class GraphUpdateTask : DefaultTask() {
 
     @TaskAction
     fun update() {
-        val file = output.get().asFile
-        file.parentFile.mkdirs()
-        file.writeText(DependencyGraphRenderer.markdown(moduleEdges.get().toEdgeSets()))
+        output.writeTextSafely(DependencyGraphRenderer.markdown(moduleEdges.get().toEdgeSets()))
     }
+}
+
+private fun RegularFileProperty.writeTextSafely(content: String) {
+    val file = get().asFile
+    file.parentFile.mkdirs()
+    file.writeText(content)
 }
 
 private fun Map<String, List<String>>.toEdgeSets(): Map<String, Set<String>> =

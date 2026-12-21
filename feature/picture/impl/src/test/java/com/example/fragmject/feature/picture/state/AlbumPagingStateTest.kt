@@ -1,12 +1,6 @@
 package com.example.fragmject.feature.picture.state
 
-import com.example.fragmject.core.domain.repository.AlbumGroup
-import com.example.fragmject.core.domain.repository.AlbumImage
-import com.example.fragmject.core.domain.repository.AlbumPage
-import com.example.fragmject.core.domain.repository.AlbumRepository
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -33,11 +27,7 @@ class AlbumPagingStateTest {
     @Test
     fun `first page and load more append until hasMore false`() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
-        val state = AlbumPagingState(
-            albumRepository = FakePagedAlbumRepository(pageSize = 2, total = 5),
-            scope = CoroutineScope(dispatcher + SupervisorJob()),
-            mapDispatcher = dispatcher,
-        )
+        val state = newPagingState(FakePagedAlbumRepository(pageSize = 2, total = 5), dispatcher)
 
         state.query(hasPermission = true)
         advanceUntilIdle()
@@ -58,11 +48,7 @@ class AlbumPagingStateTest {
     @Test
     fun `query with no permission clears albums`() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
-        val state = AlbumPagingState(
-            albumRepository = FakePagedAlbumRepository(pageSize = 2, total = 0),
-            scope = CoroutineScope(dispatcher + SupervisorJob()),
-            mapDispatcher = dispatcher,
-        )
+        val state = newPagingState(FakePagedAlbumRepository(pageSize = 2, total = 0), dispatcher)
 
         state.query(hasPermission = false)
         advanceUntilIdle()
@@ -75,11 +61,7 @@ class AlbumPagingStateTest {
     @Test
     fun `appending pages emits new list snapshots`() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
-        val state = AlbumPagingState(
-            albumRepository = FakePagedAlbumRepository(pageSize = 2, total = 4),
-            scope = CoroutineScope(dispatcher + SupervisorJob()),
-            mapDispatcher = dispatcher,
-        )
+        val state = newPagingState(FakePagedAlbumRepository(pageSize = 2, total = 4), dispatcher)
         val emittedSizes = mutableListOf<Int>()
         val collectJob = launch(dispatcher) {
             state.currAlbumResult.collect { emittedSizes += it.size }
@@ -98,11 +80,7 @@ class AlbumPagingStateTest {
     @Test
     fun `evicts least recently used non-current album`() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
-        val state = AlbumPagingState(
-            albumRepository = FakeMultiAlbumRepository(albumCount = 5),
-            scope = CoroutineScope(dispatcher + SupervisorJob()),
-            mapDispatcher = dispatcher,
-        )
+        val state = newPagingState(FakeMultiAlbumRepository(albumCount = 5), dispatcher)
 
         state.query(hasPermission = true)
         advanceUntilIdle()
@@ -115,65 +93,4 @@ class AlbumPagingStateTest {
         assertNull(state.mediaItem("content://media/external/images/media/album-0"))
         assertNotNull(state.mediaItem("content://media/external/images/media/album-4"))
     }
-}
-
-private class FakePagedAlbumRepository(
-    private val pageSize: Int,
-    private val total: Int,
-) : AlbumRepository {
-
-    private val images = (1..total).map { index ->
-        AlbumImage(
-            name = "image-$index",
-            uri = "content://media/external/images/media/$index",
-            width = 1,
-            height = 1,
-            mimeType = "image/jpeg",
-        )
-    }
-
-    override suspend fun queryAlbums(): List<AlbumGroup> = listOf(
-        AlbumGroup(
-            id = AlbumRepository.ALL_PHOTOS_ID,
-            name = "所有照片",
-            coverUri = images.firstOrNull()?.uri.orEmpty(),
-            count = total,
-        ),
-    )
-
-    override suspend fun queryImages(albumId: String, offset: Int, limit: Int): AlbumPage {
-        val end = minOf(offset + pageSize, images.size)
-        return AlbumPage(
-            images = images.subList(offset, end),
-            hasMore = end < images.size,
-        )
-    }
-}
-
-private class FakeMultiAlbumRepository(
-    private val albumCount: Int,
-) : AlbumRepository {
-
-    override suspend fun queryAlbums(): List<AlbumGroup> = (0 until albumCount).map { index ->
-        AlbumGroup(
-            id = "album-$index",
-            name = "album-$index",
-            coverUri = "",
-            count = 1,
-        )
-    }
-
-    override suspend fun queryImages(albumId: String, offset: Int, limit: Int): AlbumPage =
-        AlbumPage(
-            images = listOf(
-                AlbumImage(
-                    name = "$albumId.jpg",
-                    uri = "content://media/external/images/media/$albumId",
-                    width = 1,
-                    height = 1,
-                    mimeType = "image/jpeg",
-                ),
-            ),
-            hasMore = false,
-        )
 }

@@ -30,15 +30,9 @@ class MosaicLayer(state: ImageEditorState) : StrokeLayer(state) {
         paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
     }
 
-    fun setParentBitmap(bitmap: Bitmap) {
-        parentBitmap = bitmap
-    }
-
     fun setParentScale(scale: Float) = setPaintStrokeWidth(scale)
 
     fun undo(): Boolean = undoStroke(::drawParentBitmap)
-
-    fun redo(): Boolean = redoStroke(::drawParentBitmap)
 
     private fun drawParentBitmap() {
         parentBitmap?.let {

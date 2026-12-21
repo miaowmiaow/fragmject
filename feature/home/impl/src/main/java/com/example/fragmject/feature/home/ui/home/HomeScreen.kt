@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.example.fragmject.core.designsystem.AppTheme
 import com.example.fragmject.core.navigation.contract.LocalNavigators
+import com.example.fragmject.core.navigation.contract.articleListCallbacks
 import com.example.fragmject.core.ui.components.ContentPhase
 import com.example.fragmject.core.ui.components.contentPhase
 import com.example.fragmject.core.ui.components.rememberCollectInteraction
@@ -30,13 +31,7 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val navigators = LocalNavigators.current
-    val onArticleClick = remember(navigators) { { url: String -> navigators.article.openArticle(url) } }
-    val onAuthorClick = remember(navigators) { { userId: String -> navigators.user.openUserProfile(userId) } }
-    val onChapterClick = remember(navigators) { { cid: String -> navigators.home.openSystemTree(cid) } }
-    // 点封面开大图预览：网络图，纯看图（不可编辑）
-    val onCoverClick = remember(navigators) {
-        { url: String -> navigators.picture.openPicturePreview(listOf(url)) }
-    }
+    val callbacks = remember(navigators) { navigators.articleListCallbacks() }
     val banners by viewModel.banners.collectAsStateWithLifecycle()
     val topArticles by viewModel.topArticles.collectAsStateWithLifecycle()
     val pagingItems = viewModel.pagingFlow.collectAsLazyPagingItems()
@@ -60,10 +55,10 @@ fun HomeScreen(
             collectInteraction = collectInteraction,
         ),
         actions = HomeFeedActions(
-            onArticleClick = onArticleClick,
-            onAuthorClick = onAuthorClick,
-            onChapterClick = onChapterClick,
-            onCoverClick = onCoverClick,
+            onArticleClick = callbacks.onArticleClick,
+            onAuthorClick = callbacks.onUserClick,
+            onChapterClick = callbacks.onFooterClick,
+            onCoverClick = callbacks.onCoverClick,
             onRetry = { pagingItems.retry() },
             onRefreshHeader = viewModel::loadHeader,
         ),

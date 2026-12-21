@@ -56,19 +56,8 @@ class OtpAccountRepositoryImpl @Inject constructor(
         // created_at 不属于领域模型，沿用库中原有值
         val existing = otpAccountDao.getById(account.id) ?: return@withContext
         otpAccountDao.update(
-            OtpAccountEntity(
-                id = account.id,
-                issuer = account.issuer,
-                accountName = account.accountName,
-                secretCipher = KeystoreSecretCipher.encrypt(account.secret),
-                algorithm = account.algorithm.ordinal,
-                digits = account.digits,
-                period = account.period,
-                type = account.type.ordinal,
-                counter = account.counter,
-                sortOrder = account.sortOrder,
-                createdAt = existing.createdAt,
-            )
+            account.toEntity(sortOrder = account.sortOrder, createdAt = existing.createdAt)
+                .copy(id = account.id),
         )
     }
 

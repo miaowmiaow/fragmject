@@ -15,7 +15,6 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.kotlin.dsl.register
 import org.gradle.process.ExecOperations
 import java.io.File
-import java.util.Properties
 import java.util.zip.ZipFile
 import javax.inject.Inject
 
@@ -50,10 +49,7 @@ internal fun Project.configureDexShell() {
     if (!enabled) return
 
     val config = FragmjectConfig.load(this)
-    val sdkDirectory = extensions
-        .getByType(com.android.build.api.variant.ApplicationAndroidComponentsExtension::class.java)
-        .sdkComponents
-        .sdkDirectory
+    val sdkDirectory = androidSdkDirectory()
 
     val baseDir = projectDir.absolutePath
     val shellProject = project(":shell")
@@ -153,7 +149,7 @@ abstract class PackShellTask : DefaultTask() {
     @TaskAction
     fun run() {
         val work = temporaryDir.apply { deleteRecursively(); mkdirs() }
-        val tools = resolveBuildTools(sdkDir.get().asFile, "d8 / zipalign / apksigner")
+        val tools = resolveBuildToolsDir(sdkDir.get().asFile.resolve("build-tools"), "d8", "d8 / zipalign / apksigner")
         val shellDex = shellDexFile.get().asFile
         check(shellDex.exists()) { "缺少壳 dex：${shellDex.absolutePath}（先运行 generateShellDex）" }
 
@@ -173,28 +169,12 @@ abstract class PackShellTask : DefaultTask() {
         }
 
         // 3. 对齐 + 重签
-        val aligned = File(work, "aligned.apk")
-        exec.exec {
-            commandLine(
-                File(tools, "zipalign").absolutePath, "-p", "-f", "4",
-                rebuilt.absolutePath, aligned.absolutePath,
-            )
-        }
-        val signed = File(work, "signed.apk")
-        val signing = readSigningConfig()
-        exec.exec {
-            commandLine(
-                File(tools, "apksigner").absolutePath, "sign",
-                "--ks", signing.storeFile,
-                "--ks-pass", "pass:${signing.storePassword}",
-                "--ks-key-alias", signing.keyAlias,
-                "--key-pass", "pass:${signing.keyPassword}",
-                "--out", signed.absolutePath, aligned.absolutePath,
-            )
-            standardOutput = java.io.ByteArrayOutputStream()
-            errorOutput = java.io.ByteArrayOutputStream()
-        }
-
+        val signing = readSigningConfig(
+            signingPropertiesFile.get().asFile,
+            signingBaseDir.get(),
+            "打壳后必须用发布证书重签",
+        )
+        val signed = exec.alignAndSignApk(tools, rebuilt, work, signing)
         outputApk.get().asFile.apply { parentFile?.mkdirs() }.also { signed.copyTo(it, overwrite = true) }
         logger.lifecycle("DEX 壳完成：${outputApk.get().asFile.absolutePath}")
     }
@@ -213,27 +193,6 @@ abstract class PackShellTask : DefaultTask() {
         return ShellPayload.GadgetPayload(so.readBytes(), config.takeIf { it.exists() }?.readBytes())
     }
 
-    private data class Signing(
-        val storeFile: String,
-        val storePassword: String,
-        val keyAlias: String,
-        val keyPassword: String,
-    )
-
-    private fun readSigningConfig(): Signing {
-        val file = signingPropertiesFile.get().asFile
-        check(file.exists()) { "缺少 ${file.absolutePath}：打壳后必须用发布证书重签" }
-        val props = Properties().apply { file.inputStream().use { load(it) } }
-        val storePath = props.getProperty("storeFile") ?: error("keystore.properties 缺少 storeFile")
-        val store = File(signingBaseDir.get()).resolve(storePath).canonicalFile
-        check(store.exists()) { "找不到 keystore：${store.absolutePath}" }
-        return Signing(
-            storeFile = store.absolutePath,
-            storePassword = props.getProperty("storePassword").orEmpty(),
-            keyAlias = props.getProperty("keyAlias").orEmpty(),
-            keyPassword = props.getProperty("keyPassword").orEmpty(),
-        )
-    }
 }
 
 /**
@@ -272,7 +231,7 @@ abstract class GenerateShellDexTask : DefaultTask() {
     fun run() {
         val out = outputDir.get().asFile.apply { mkdirs() }
         val work = temporaryDir.apply { deleteRecursively(); mkdirs() }
-        val tools = resolveBuildTools(sdkDir.get().asFile, "d8")
+        val tools = resolveBuildToolsDir(sdkDir.get().asFile.resolve("build-tools"), "d8", "d8")
         val androidJar = resolveAndroidJar()
 
         val shellJar = File(work, "shell-classes.jar")
@@ -294,12 +253,6 @@ abstract class GenerateShellDexTask : DefaultTask() {
         val dex = File(dexOut, "classes.dex")
         check(dex.exists()) { "d8 未产出 classes.dex" }
         dex.copyTo(File(out, "shell.dex"), overwrite = true)
-
-        // 壳 dex 的 CRC 由打包任务写进 assets/payload/shell.txt（壳自己校验）。
-        // 刻意不再注入 native：so 已搬到可复用的 :security 库，
-        // 库里不该内置「某个宿主 App 的壳 dex 摘要」。
-        val crc = java.util.zip.CRC32().apply { update(dex.readBytes()) }.value
-        logger.lifecycle("壳 dex ${dex.length()} B，CRC=0x%08x".format(crc))
     }
 
     private fun extractClassesJar(aar: File, target: File) {
@@ -320,14 +273,3 @@ abstract class GenerateShellDexTask : DefaultTask() {
         return File(chosen, "android.jar")
     }
 }
-
-/**
- * 定位 SDK build-tools：取含 `d8` 的最高版本目录。
- *
- * 两个任务原本各自复制了一份，[requirement] 只用于还原各自的错误文案。
- */
-private fun resolveBuildTools(sdkDir: File, requirement: String): File =
-    sdkDir.resolve("build-tools").listFiles()
-        ?.filter { it.isDirectory && File(it, "d8").exists() }
-        ?.maxByOrNull { it.name }
-        ?: error("未找到 build-tools（需要 $requirement）")

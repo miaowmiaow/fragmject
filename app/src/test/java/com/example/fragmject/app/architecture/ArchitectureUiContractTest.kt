@@ -1,5 +1,6 @@
 package com.example.fragmject.app.architecture
 
+import com.example.fragmject.app.architecture.ArchitectureSupport.assertNoImport
 import com.example.fragmject.app.architecture.ArchitectureSupport.isFeatureImpl
 import com.example.fragmject.app.architecture.ArchitectureSupport.productionFiles
 import com.example.fragmject.app.architecture.ArchitectureSupport.readSource
@@ -26,15 +27,10 @@ class ArchitectureUiContractTest {
      */
     @Test
     fun `feature creates viewmodel with hiltViewModel`() {
-        productionFiles
-            .filter { it.projectPath.contains("/feature/") }
-            .assertFalse(
-                additionalMessage = "feature 必须使用 hiltViewModel()，禁止 androidx.lifecycle.viewmodel.compose.viewModel",
-            ) { file ->
-                file.hasImport { imp ->
-                    imp.name == "androidx.lifecycle.viewmodel.compose.viewModel"
-                }
-            }
+        productionFiles.filter { it.projectPath.contains("/feature/") }
+            .assertNoImport(
+                "feature 必须使用 hiltViewModel()，禁止 androidx.lifecycle.viewmodel.compose.viewModel",
+            ) { it == "androidx.lifecycle.viewmodel.compose.viewModel" }
     }
 
     /**

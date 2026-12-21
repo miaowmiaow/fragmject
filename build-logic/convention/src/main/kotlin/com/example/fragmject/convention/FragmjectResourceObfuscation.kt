@@ -1,6 +1,5 @@
 package com.example.fragmject.convention
 
-import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import org.gradle.api.DefaultTask
 import org.gradle.api.Project
 import org.gradle.api.file.DirectoryProperty
@@ -14,7 +13,6 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.kotlin.dsl.register
 import org.gradle.process.ExecOperations
 import java.io.File
-import java.util.Properties
 import javax.inject.Inject
 
 /**
@@ -38,10 +36,7 @@ internal fun Project.configureResourceObfuscation() {
     val enabled = providers.gradleProperty(PROP_ENABLE_RES_OBF).map(String::toBoolean).getOrElse(false)
     if (!enabled) return
 
-    val sdkDirectory = extensions
-        .getByType(ApplicationAndroidComponentsExtension::class.java)
-        .sdkComponents
-        .sdkDirectory
+    val sdkDirectory = androidSdkDirectory()
 
     val baseDir = projectDir.absolutePath
     val signingProperties = rootProject.layout.projectDirectory.file("keystore.properties")
@@ -107,64 +102,27 @@ abstract class ObfuscateResourcesTask : DefaultTask() {
 
         val optimized = File(work, "optimized.apk")
         val shorteningMap = File(work, "resource-paths.map")
-        run(tools, "aapt2", "optimize", "--shorten-resource-paths",
+        exec.runTool(
+            tools, "aapt2", "optimize", "--shorten-resource-paths",
             "--resource-path-shortening-map", shorteningMap.absolutePath,
-            "-o", optimized.absolutePath, base.absolutePath)
-
-        val aligned = File(work, "aligned.apk")
-        run(tools, "zipalign", "-p", "-f", "4", optimized.absolutePath, aligned.absolutePath)
-
-        val signed = File(work, "signed.apk")
-        val signing = readSigningConfig()
-        run(tools, "apksigner", "sign",
-            "--ks", signing.storeFile,
-            "--ks-pass", "pass:${signing.storePassword}",
-            "--ks-key-alias", signing.keyAlias,
-            "--key-pass", "pass:${signing.keyPassword}",
-            "--out", signed.absolutePath, aligned.absolutePath)
-
+            "-o", optimized.absolutePath, base.absolutePath,
+        )
+        val signing = readSigningConfig(
+            signingPropertiesFile.get().asFile,
+            signingBaseDir.get(),
+            "资源混淆重签需要发布证书",
+        )
+        val signed = exec.alignAndSignApk(tools, optimized, work, signing)
         val output = outputApk.get().asFile
         output.parentFile?.mkdirs()
         signed.copyTo(output, overwrite = true)
         logger.lifecycle("资源混淆完成：${output.absolutePath}（${output.length() / 1024} KB）")
     }
 
-    private fun run(tools: File, tool: String, vararg args: String) {
-        val executable = File(tools, tool)
-        check(executable.exists()) { "找不到 $tool（${executable.absolutePath}）" }
-        exec.exec {
-            commandLine(listOf(executable.absolutePath) + args)
-            // 不把命令行写进日志：apksigner 的参数里带密码
-            standardOutput = java.io.ByteArrayOutputStream()
-            errorOutput = java.io.ByteArrayOutputStream()
-        }
-    }
-
     private fun resolveBuildTools(): File =
-        buildToolsRoot.get().asFile.listFiles()
-            ?.filter { it.isDirectory && File(it, "aapt2").exists() }
-            ?.maxByOrNull { it.name }
-            ?: error("未找到 build-tools（需要 aapt2 / zipalign / apksigner）：${buildToolsRoot.get().asFile}")
-
-    private data class Signing(
-        val storeFile: String,
-        val storePassword: String,
-        val keyAlias: String,
-        val keyPassword: String,
-    )
-
-    private fun readSigningConfig(): Signing {
-        val file = signingPropertiesFile.get().asFile
-        check(file.exists()) { "缺少 ${file.absolutePath}：资源混淆重签需要发布证书" }
-        val props = Properties().apply { file.inputStream().use { load(it) } }
-        val storePath = props.getProperty("storeFile") ?: error("keystore.properties 缺少 storeFile")
-        val store = File(signingBaseDir.get()).resolve(storePath).canonicalFile
-        check(store.exists()) { "找不到 keystore：${store.absolutePath}" }
-        return Signing(
-            storeFile = store.absolutePath,
-            storePassword = props.getProperty("storePassword").orEmpty(),
-            keyAlias = props.getProperty("keyAlias").orEmpty(),
-            keyPassword = props.getProperty("keyPassword").orEmpty(),
+        resolveBuildToolsDir(
+            buildToolsRoot.get().asFile,
+            "aapt2",
+            "aapt2 / zipalign / apksigner",
         )
-    }
 }

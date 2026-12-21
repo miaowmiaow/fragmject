@@ -2,6 +2,7 @@ package com.example.fragmject.app.architecture
 
 import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
+import com.lemonappdev.konsist.api.verify.assertFalse
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.intOrNull
@@ -104,6 +105,16 @@ internal object ArchitectureSupport {
 
     /** 判断文件是否属于 main 生产源集（路径包含 `/src/main/`）。 */
     fun KoFileDeclaration.isMainSource(): Boolean = projectPath.contains("/src/main/")
+
+    /** 断言这些文件不存在命中 [forbidden] 的 import，统一 Konsist 断言样板与失败提示。 */
+    fun List<KoFileDeclaration>.assertNoImport(
+        message: String,
+        forbidden: (String) -> Boolean,
+    ) {
+        assertFalse(additionalMessage = message) { file ->
+            file.hasImport { imp -> forbidden(imp.name) }
+        }
+    }
 
     fun KoFileDeclaration.isFeatureImpl(): Boolean =
         projectPath.contains("/feature/") && projectPath.contains("/impl/")

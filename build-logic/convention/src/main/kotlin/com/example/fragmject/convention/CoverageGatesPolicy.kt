@@ -69,29 +69,13 @@ internal object CoverageGatesPolicyLoader {
     private const val SYSTEM_PROPERTY = "fragmject.coverageGates"
 
     private val defaultPolicy: CoverageGatesPolicy by lazy {
-        val override = System.getProperty(SYSTEM_PROPERTY)?.takeIf { it.isNotBlank() }
-        val file = if (override != null) {
-            File(override)
-        } else {
-            val root = generateSequence(File(System.getProperty("user.dir") ?: ".").absoluteFile) { it.parentFile }
-                .firstOrNull { File(it, "settings.gradle.kts").isFile }
-                ?: error("未找到仓库根目录（settings.gradle.kts），无法定位 $RELATIVE_PATH")
-            File(root, RELATIVE_PATH)
-        }
-        load(file)
+        load(resolvePolicyFile(RELATIVE_PATH, System.getProperty(SYSTEM_PROPERTY)))
     }
 
     fun loadDefault(): CoverageGatesPolicy = defaultPolicy
 
-    fun load(file: File): CoverageGatesPolicy {
-        require(file.isFile) { "覆盖率门槛配置不存在：${file.absolutePath}" }
-        val policy = parse(file.readText())
-        val errors = policy.validate()
-        require(errors.isEmpty()) {
-            "覆盖率门槛配置无效（${file.name}）：\n" + errors.joinToString("\n") { "  - $it" }
-        }
-        return policy
-    }
+    fun load(file: File): CoverageGatesPolicy =
+        loadValidatedPolicy(file, "覆盖率门槛", ::parse, CoverageGatesPolicy::validate)
 
     fun parse(text: String): CoverageGatesPolicy {
         val root = Json.parseToJsonElement(text).jsonObject

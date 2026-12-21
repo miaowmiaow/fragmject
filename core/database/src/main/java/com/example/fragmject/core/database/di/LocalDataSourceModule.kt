@@ -10,14 +10,11 @@ import com.example.fragmject.core.domain.repository.HistoryRepository
 import com.example.fragmject.core.domain.repository.OtpAccountRepository
 import com.example.fragmject.core.domain.repository.ScheduleRepository
 import com.example.fragmject.core.domain.repository.ThemeRepository
+import com.example.fragmject.core.database.local.CacheLocalDataSourceImpl
 import com.example.fragmject.core.database.local.HistoryLocalDataSourceImpl
-import com.example.fragmject.core.database.local.HomeNavLocalDataSourceImpl
-import com.example.fragmject.core.database.local.HotKeyLocalDataSourceImpl
 import com.example.fragmject.core.database.local.KeyValueLocalDataSourceImpl
 import com.example.fragmject.core.database.local.OtpAccountRepositoryImpl
-import com.example.fragmject.core.database.local.ProjectTreeLocalDataSourceImpl
 import com.example.fragmject.core.database.local.ScheduleLocalDataSourceImpl
-import com.example.fragmject.core.database.local.SystemTreeLocalDataSourceImpl
 import com.example.fragmject.core.database.local.ThemeLocalDataSourceImpl
 import com.example.fragmject.core.database.local.UserLocalDataSourceImpl
 import dagger.Binds
@@ -46,11 +43,11 @@ abstract class LocalDataSourceModule {
 
     @Binds
     @Singleton
-    abstract fun bindHomeNavLocalDataSource(impl: HomeNavLocalDataSourceImpl): HomeNavLocalDataSource
+    abstract fun bindHomeNavLocalDataSource(impl: CacheLocalDataSourceImpl): HomeNavLocalDataSource
 
     @Binds
     @Singleton
-    abstract fun bindSystemTreeLocalDataSource(impl: SystemTreeLocalDataSourceImpl): SystemTreeLocalDataSource
+    abstract fun bindSystemTreeLocalDataSource(impl: CacheLocalDataSourceImpl): SystemTreeLocalDataSource
 
     @Binds
     @Singleton
@@ -62,11 +59,11 @@ abstract class LocalDataSourceModule {
 
     @Binds
     @Singleton
-    abstract fun bindHotKeyLocalDataSource(impl: HotKeyLocalDataSourceImpl): HotKeyLocalDataSource
+    abstract fun bindHotKeyLocalDataSource(impl: CacheLocalDataSourceImpl): HotKeyLocalDataSource
 
     @Binds
     @Singleton
-    abstract fun bindProjectTreeLocalDataSource(impl: ProjectTreeLocalDataSourceImpl): ProjectTreeLocalDataSource
+    abstract fun bindProjectTreeLocalDataSource(impl: CacheLocalDataSourceImpl): ProjectTreeLocalDataSource
 
     @Binds
     @Singleton

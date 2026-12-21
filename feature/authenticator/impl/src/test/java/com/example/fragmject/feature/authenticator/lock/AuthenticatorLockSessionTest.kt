@@ -1,6 +1,7 @@
 package com.example.fragmject.feature.authenticator.lock
 
-import com.example.fragmject.feature.authenticator.utils.Clock
+import com.example.fragmject.feature.authenticator.FakeClock
+
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -134,8 +135,4 @@ class AuthenticatorLockSessionTest {
 
     private fun TestScope.newSession(): AuthenticatorLockSession =
         AuthenticatorLockSession(clock = clock, scope = backgroundScope)
-
-    private class FakeClock(var now: Long = 1_000L) : Clock {
-        override fun nowMillis(): Long = now
-    }
 }

@@ -1,9 +1,8 @@
 package com.example.fragmject.feature.user.ui.history
 
-import com.example.fragmject.core.domain.repository.HistoryRepository
+import com.example.fragmject.core.testing.FakeHistoryRepository
 import com.example.fragmject.core.model.History
 import com.example.fragmject.core.testing.MainDispatcherRule
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -83,28 +82,5 @@ class BrowseHistoryViewModelTest {
 
         assertEquals(listOf("标题" to "https://a.com"), repo.recorded)
         assertEquals(listOf(5L), repo.deleted.map { it.id })
-    }
-}
-
-private class FakeHistoryRepository(
-    private val bookmarks: Flow<List<History>> = flowOf(emptyList()),
-    private val history: Flow<List<History>> = flowOf(emptyList()),
-) : HistoryRepository {
-    val recorded = mutableListOf<Pair<String, String>>()
-    val deleted = mutableListOf<History>()
-
-    override fun observeBookmarks(): Flow<List<History>> = bookmarks
-    override fun observeBrowseHistory(): Flow<List<History>> = history
-    override fun observeSearchHistory(): Flow<List<History>> = flowOf(emptyList())
-    override fun observeBookmark(url: String): Flow<History?> =
-        bookmarks.map { list -> list.firstOrNull { it.url == url } }
-    override suspend fun setBookmark(value: String, url: String) = Unit
-    override suspend fun recordBrowseVisit(value: String, url: String) {
-        recorded += value to url
-    }
-
-    override suspend fun recordSearchQuery(value: String) = Unit
-    override suspend fun deleteHistory(history: History) {
-        deleted += history
     }
 }

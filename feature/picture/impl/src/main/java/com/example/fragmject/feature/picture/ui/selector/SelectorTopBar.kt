@@ -9,12 +9,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
@@ -26,8 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.fragmject.core.designsystem.AppColors
-import androidx.compose.ui.res.stringResource
-import com.example.fragmject.feature.picture.impl.R
+import com.example.fragmject.feature.picture.ui.editor.PictureBackButton
 
 /**
  * 选择页顶栏：返回 / 相册切换 / 确定。
@@ -48,16 +45,10 @@ internal fun SelectorTopBar(
             .height(45.dp)
             .padding(horizontal = 16.dp)
     ) {
-        IconButton(
+        PictureBackButton(
             onClick = onBack,
-            modifier = Modifier.align(Alignment.CenterStart)
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.picture_back),
-                tint = AppColors.editorOnBackground
-            )
-        }
+            modifier = Modifier.align(Alignment.CenterStart),
+        )
 
         // 相册选择（始终居中）
         Box(modifier = Modifier.align(Alignment.Center)) {

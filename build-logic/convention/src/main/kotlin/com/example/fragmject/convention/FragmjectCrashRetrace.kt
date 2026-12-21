@@ -1,16 +1,12 @@
 package com.example.fragmject.convention
 
-import com.android.build.api.variant.ApplicationAndroidComponentsExtension
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
-import org.gradle.api.provider.Property
-import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFile
-import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.TaskAction
 import org.gradle.kotlin.dsl.register
@@ -54,10 +50,6 @@ abstract class RetraceCrashTask : DefaultTask() {
     /** 还原结果输出文件。 */
     @get:OutputFile
     abstract val outputFile: RegularFileProperty
-
-    @get:Input
-    @get:Optional
-    abstract val verbose: Property<Boolean>
 
     @get:Inject
     abstract val exec: ExecOperations
@@ -110,10 +102,9 @@ abstract class RetraceCrashTask : DefaultTask() {
         }
         out.writeText(retraced + "\n")
 
-        val text = out.readText()
         logger.lifecycle("崩溃栈已还原 → ${out.absolutePath}")
         logger.lifecycle("----------------------------------------")
-        logger.lifecycle(text.trim())
+        logger.lifecycle(retraced)
         logger.lifecycle("----------------------------------------")
         logger.lifecycle(
             "提示：原始行号来自 LineNumberTable，若某帧显示 `SourceFile` 而无行号，" +
@@ -123,14 +114,7 @@ abstract class RetraceCrashTask : DefaultTask() {
 
     /** 在 build-tools 里找带 Retrace 的 `d8.jar`（取版本号最大的一个）。 */
     private fun locateR8Jar(): File =
-        buildToolsRoot.get().asFile.listFiles()
-            ?.filter { it.isDirectory }
-            ?.sortedByDescending { it.name }
-            ?.mapNotNull { File(it, "lib/d8.jar").takeIf(File::exists) }
-            ?.firstOrNull()
-            ?: throw GradleException(
-                "未在 build-tools 下找到 d8.jar（retrace 需要它）：${buildToolsRoot.get().asFile}",
-            )
+        resolveBuildToolsDir(buildToolsRoot.get().asFile, "lib/d8.jar", "d8.jar（retrace 需要它）")
 }
 
 /**
@@ -145,9 +129,7 @@ abstract class RetraceCrashTask : DefaultTask() {
  */
 internal fun Project.configureCrashRetrace() {
     // 与 DexShell/资源混淆一致：build-tools 从 AGP 的 sdkComponents 取，避免写死本机路径
-    val sdkDir = extensions.getByType(ApplicationAndroidComponentsExtension::class.java)
-        .sdkComponents
-        .sdkDirectory
+    val sdkDir = androidSdkDirectory()
 
     val mapping = layout.buildDirectory.file("outputs/mapping/release/mapping.txt")
     val defaultStack = layout.buildDirectory.file("outputs/crash/stack.txt")
@@ -162,6 +144,5 @@ internal fun Project.configureCrashRetrace() {
         stackFile.set(stackOverride.map { layout.projectDirectory.file(it) }.orElse(defaultStack))
         buildToolsRoot.set(sdkDir.map { it.dir("build-tools") })
         outputFile.set(out)
-        verbose.set(false)
     }
 }

@@ -1,14 +1,13 @@
 package com.example.fragmject.feature.home.ui.project
 
+import com.example.fragmject.core.testing.FakeCollectState
 import androidx.paging.PagingData
-import com.example.fragmject.core.domain.CollectState
 import com.example.fragmject.core.domain.repository.ProjectRepository
 import com.example.fragmject.core.domain.result.DomainResult
 import com.example.fragmject.core.model.Article
 import com.example.fragmject.core.model.ProjectTree
 import com.example.fragmject.core.testing.MainDispatcherRule
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -50,10 +49,4 @@ private class FakeProjectListRepository : ProjectRepository {
         requestedCids += cid
         return flowOf(PagingData.empty())
     }
-}
-
-private class FakeCollectState : CollectState {
-    override val overrides: MutableStateFlow<Map<String, Boolean>> = MutableStateFlow(emptyMap())
-    override val collectFailed: Flow<String> = emptyFlow()
-    override fun toggle(id: String, collect: Boolean) = Unit
 }

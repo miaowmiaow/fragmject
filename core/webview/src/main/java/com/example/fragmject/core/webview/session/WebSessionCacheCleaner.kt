@@ -41,33 +41,23 @@ class WebSessionCacheCleaner @Inject constructor(
 ) : SessionCacheCleaner {
 
     override suspend fun clearSessionCaches() {
+        clearStep("web cache clear") { cache.clearAll() }
+        withContext(Dispatchers.Main.immediate) {
+            clearStep("webview pool release") { pool.releaseAll() }
+            clearStep("web storage clear") { clearWebStorage() }
+        }
+        Log.d(TAG, "web session caches cleared")
+    }
+
+    private suspend fun clearStep(label: String, block: suspend () -> Unit) {
         try {
-            cache.clearAll()
+            block()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "web cache clear failed", e)
+            Log.e(TAG, "$label failed", e)
             throw e
         }
-        withContext(Dispatchers.Main.immediate) {
-            try {
-                pool.releaseAll()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "webview pool release failed", e)
-                throw e
-            }
-            try {
-                clearWebStorage()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "web storage clear failed", e)
-                throw e
-            }
-        }
-        Log.d(TAG, "web session caches cleared")
     }
 
     /**

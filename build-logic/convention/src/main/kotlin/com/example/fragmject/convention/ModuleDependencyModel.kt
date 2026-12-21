@@ -48,25 +48,18 @@ internal fun collectGuardModel(root: Project): GuardModel {
 
 /** 是否在非测试配置里显式声明了 `javax.inject:javax.inject`。 */
 private fun declaresJavaxInject(sub: Project): Boolean =
-    sub.configurations.any { config ->
-        !config.name.contains("test", ignoreCase = true) &&
-            config.allDependencies.any { dependency ->
-                dependency is ExternalModuleDependency &&
-                    dependency.group == "javax.inject" &&
-                    dependency.name == "javax.inject"
-            }
+    sub.nonTestConfigurations().any { config ->
+        config.allDependencies.any { dependency ->
+            dependency is ExternalModuleDependency &&
+                dependency.group == "javax.inject" &&
+                dependency.name == "javax.inject"
+        }
     }
 
 /** 模块的直接依赖边（排除测试配置）；模块路径已排序，保证任务输入稳定。 */
 private fun declaredProjectDependencies(sub: Project): List<String> {
     val projectDeps = mutableSetOf<String>()
-    for (config in sub.configurations) {
-        val name = config.name
-        if (name.contains("test", ignoreCase = true) ||
-            name.contains("androidTest", ignoreCase = true)
-        ) {
-            continue
-        }
+    for (config in sub.nonTestConfigurations()) {
         for (dependency in config.allDependencies) {
             if (dependency is ProjectDependency && dependency.path !in TEST_ONLY_MODULES) {
                 projectDeps.add(dependency.path)
@@ -79,13 +72,7 @@ private fun declaredProjectDependencies(sub: Project): List<String> {
 /** 本模块显式声明的 `androidx.core` 构件名集合（排除测试配置）。 */
 private fun declaredCoreArtifacts(sub: Project): List<String> {
     val names = mutableSetOf<String>()
-    for (config in sub.configurations) {
-        val name = config.name
-        if (name.contains("test", ignoreCase = true) ||
-            name.contains("androidTest", ignoreCase = true)
-        ) {
-            continue
-        }
+    for (config in sub.nonTestConfigurations()) {
         for (dependency in config.allDependencies) {
             if (dependency is ExternalModuleDependency && dependency.group == "androidx.core") {
                 names.add(dependency.name)
@@ -94,6 +81,9 @@ private fun declaredCoreArtifacts(sub: Project): List<String> {
     }
     return names.sorted()
 }
+
+private fun Project.nonTestConfigurations() =
+    configurations.filter { !it.name.contains("test", ignoreCase = true) }
 
 /**
  * 只用于仪器测试、不进入生产依赖图的模块。

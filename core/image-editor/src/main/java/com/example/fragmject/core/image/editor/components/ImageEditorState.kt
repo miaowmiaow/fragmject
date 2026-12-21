@@ -346,27 +346,23 @@ class ImageEditorState {
 
     private fun resetScaleOffset() {
         val currBitmapWidth = bitmapRectF.width() * currScaleX()
-        val dx = if (currBitmapWidth < viewSize.width) {
-            (viewSize.width - currBitmapWidth) * 0.5f - currTranslateX()
-        } else {
-            when {
-                currTranslateX() > 0 -> -currTranslateX()
-                currTranslateX() + currBitmapWidth < viewSize.width -> viewSize.width - currBitmapWidth - currTranslateX()
-                else -> 0f
-            }
-        }
         val currBitmapHeight = bitmapRectF.height() * currScaleY()
-        val dy = if (currBitmapHeight < viewSize.height) {
-            (viewSize.height - currBitmapHeight) * 0.5f - currTranslateY()
+        bitmapMatrix.postTranslate(
+            axisOffset(currBitmapWidth, currTranslateX(), viewSize.width.toFloat()),
+            axisOffset(currBitmapHeight, currTranslateY(), viewSize.height.toFloat()),
+        )
+    }
+
+    private fun axisOffset(contentSize: Float, translate: Float, viewExtent: Float): Float =
+        if (contentSize < viewExtent) {
+            (viewExtent - contentSize) * 0.5f - translate
         } else {
             when {
-                currTranslateY() > 0 -> -currTranslateY()
-                currTranslateY() + currBitmapHeight < viewSize.height -> viewSize.height - currBitmapHeight - currTranslateY()
+                translate > 0f -> -translate
+                translate + contentSize < viewExtent -> viewExtent - contentSize - translate
                 else -> 0f
             }
         }
-        bitmapMatrix.postTranslate(dx, dy)
-    }
 
     /**
      * 取消在途解码：页面离开组合时调用，避免在途解码协程泄漏。

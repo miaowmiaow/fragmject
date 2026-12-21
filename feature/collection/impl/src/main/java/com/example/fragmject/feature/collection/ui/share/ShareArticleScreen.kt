@@ -21,7 +21,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -51,7 +50,7 @@ import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
 import com.example.fragmject.core.ui.components.ClearTextField
 import com.example.fragmject.core.ui.components.LoadingContent
-import com.example.fragmject.core.ui.components.TitleBar
+import com.example.fragmject.core.ui.components.TitleScaffold
 import com.example.fragmject.feature.collection.impl.R
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
@@ -100,14 +99,10 @@ fun ShareArticleScreen(
         viewModel.updateLink(linkState.text.toString())
         viewModel.submit()
     }
-    Scaffold(
-        topBar = {
-            TitleBar(
-                title = stringResource(R.string.collection_share_title),
-                onNavigateUp = onNavigateUp,
-                actions = { ShareOpenLinkAction(onClick = openLink) },
-            )
-        },
+    TitleScaffold(
+        title = stringResource(R.string.collection_share_title),
+        onNavigateUp = onNavigateUp,
+        actions = { ShareOpenLinkAction(onClick = openLink) },
         snackbarHost = { SnackbarHost(snackbarHostState) { data -> Snackbar(snackbarData = data) } },
     ) { innerPadding ->
         ShareArticleContent(
@@ -251,26 +246,15 @@ private fun ColumnScope.ShareSubmitButton(isLoading: Boolean, onClick: () -> Uni
 /** 底部投稿说明。 */
 @Composable
 private fun ShareArticleNotice() {
-    Text(
-        text = stringResource(R.string.collection_share_rule_1),
-        fontSize = 12.sp,
-    )
-    Text(
-        text = stringResource(R.string.collection_share_rule_2),
-        fontSize = 12.sp,
-    )
-    Text(
-        text = stringResource(R.string.collection_share_rule_3),
-        fontSize = 12.sp,
-    )
-    Text(
-        text = stringResource(R.string.collection_share_rule_4),
-        fontSize = 12.sp,
-    )
-    Text(
-        text = stringResource(R.string.collection_share_rule_5),
-        fontSize = 12.sp,
-    )
+    listOf(
+        R.string.collection_share_rule_1,
+        R.string.collection_share_rule_2,
+        R.string.collection_share_rule_3,
+        R.string.collection_share_rule_4,
+        R.string.collection_share_rule_5,
+    ).forEach { rule ->
+        Text(text = stringResource(rule), fontSize = 12.sp)
+    }
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFF0F0F0)

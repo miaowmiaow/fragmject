@@ -16,27 +16,23 @@ import org.junit.Test
 class SecurityPolicyTest {
 
     @Test
-    fun `未达到退避阈值时间隔不变`() {
-        val config = SecurityConfig(cleanRoundsToBackoff = 3, maxIntervalMs = 60_000)
-
-        assertEquals(1_000L, nextIntervalMs(1_000L, cleanRounds = 1, config = config))
-        assertEquals(1_000L, nextIntervalMs(1_000L, cleanRounds = 2, config = config))
-    }
-
-    @Test
-    fun `达到退避阈值时间隔翻倍`() {
-        val config = SecurityConfig(cleanRoundsToBackoff = 3, maxIntervalMs = 60_000)
-
-        assertEquals(2_000L, nextIntervalMs(1_000L, cleanRounds = 3, config = config))
-        assertEquals(4_000L, nextIntervalMs(2_000L, cleanRounds = 3, config = config))
-    }
-
-    @Test
-    fun `间隔不会超过上限`() {
-        val config = SecurityConfig(cleanRoundsToBackoff = 1, maxIntervalMs = 8_000)
-
-        assertEquals(8_000L, nextIntervalMs(6_000L, cleanRounds = 1, config = config))
-        assertEquals(8_000L, nextIntervalMs(8_000L, cleanRounds = 1, config = config))
+    fun `退避间隔按连续干净轮数翻倍且不超过上限`() {
+        val cases = listOf(
+            // (退避阈值, 上限, 连续干净轮数, 当前间隔, 期望间隔)
+            BackoffCase(3, 60_000L, 1, 1_000L, 1_000L),
+            BackoffCase(3, 60_000L, 2, 1_000L, 1_000L),
+            BackoffCase(3, 60_000L, 3, 1_000L, 2_000L),
+            BackoffCase(3, 60_000L, 3, 2_000L, 4_000L),
+            BackoffCase(1, 8_000L, 1, 6_000L, 8_000L),
+            BackoffCase(1, 8_000L, 1, 8_000L, 8_000L),
+        )
+        cases.forEach { case ->
+            val config = SecurityConfig(
+                cleanRoundsToBackoff = case.threshold,
+                maxIntervalMs = case.max,
+            )
+            assertEquals(case.expected, nextIntervalMs(case.current, cleanRounds = case.rounds, config = config))
+        }
     }
 
     @Test
@@ -190,3 +186,11 @@ class SecurityPolicyTest {
         assertFalse(config.diagnosticMode)
     }
 }
+
+private data class BackoffCase(
+    val threshold: Int,
+    val max: Long,
+    val rounds: Int,
+    val current: Long,
+    val expected: Long,
+)

@@ -123,7 +123,7 @@ fun PictureEditorScreen(
         }
 
         // 裁剪子页面
-        EditorClipSection(
+        PictureClipContent(
             session = session,
             onFinish = { path, uri ->
                 session.setSource(path, uri)

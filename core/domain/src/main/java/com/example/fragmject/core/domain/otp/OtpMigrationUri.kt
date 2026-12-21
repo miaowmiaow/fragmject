@@ -1,5 +1,7 @@
 package com.example.fragmject.core.domain.otp
 
+import java.util.Objects
+
 /**
  * `otpauth-migration://` 批量导出格式（Google Authenticator「导出账户」二维码）。
  *
@@ -236,33 +238,14 @@ object OtpMigrationUri {
         val counter: Long,
     ) {
         // secret 为 ByteArray，data class 默认 equals/hashCode 采用引用相等，按内容重写。
-        override fun equals(other: Any?): Boolean {
-            if (this === other) return true
-            if (javaClass != other?.javaClass) return false
+        override fun equals(other: Any?): Boolean = this === other || (other is OtpParameters &&
+            secret.contentEquals(other.secret) && name == other.name && issuer == other.issuer &&
+            algorithm == other.algorithm && digits == other.digits && type == other.type &&
+            counter == other.counter)
 
-            other as OtpParameters
-
-            if (!secret.contentEquals(other.secret)) return false
-            if (name != other.name) return false
-            if (issuer != other.issuer) return false
-            if (algorithm != other.algorithm) return false
-            if (digits != other.digits) return false
-            if (type != other.type) return false
-            if (counter != other.counter) return false
-
-            return true
-        }
-
-        override fun hashCode(): Int {
-            var result = secret.contentHashCode()
-            result = 31 * result + name.hashCode()
-            result = 31 * result + issuer.hashCode()
-            result = 31 * result + algorithm.hashCode()
-            result = 31 * result + digits.hashCode()
-            result = 31 * result + type.hashCode()
-            result = 31 * result + counter.hashCode()
-            return result
-        }
+        override fun hashCode(): Int = Objects.hash(
+            secret.contentHashCode(), name, issuer, algorithm, digits, type, counter,
+        )
 
         fun toAccount(): OtpAccount? {
             if (secret.isEmpty()) return null

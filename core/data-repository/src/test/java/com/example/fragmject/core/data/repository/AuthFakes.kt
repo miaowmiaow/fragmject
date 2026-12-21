@@ -4,7 +4,6 @@ import com.example.fragmject.core.data.contract.local.UserLocalDataSource
 import com.example.fragmject.core.data.contract.model.DataResponse
 import com.example.fragmject.core.data.contract.model.HttpResponse
 import com.example.fragmject.core.data.contract.remote.UserRemoteDataSource
-import com.example.fragmject.core.domain.session.CookieStore
 import com.example.fragmject.core.model.ShareArticle
 import com.example.fragmject.core.model.User
 import kotlinx.coroutines.currentCoroutineContext
@@ -61,27 +60,4 @@ internal class FakeUserRemoteDataSource(
 
     override suspend fun getUserShareArticles(userId: String, page: Int): DataResponse<ShareArticle> =
         DataResponse()
-}
-
-internal class FakeSessionCookieStore : CookieStore {
-    var session: String? = "session=active"
-    var clearCalls = 0
-    var flushCalls = 0
-
-    override fun getCookie(url: String): String? = session
-
-    override fun setCookie(url: String, value: String) {
-        session = value
-    }
-
-    override fun flush() {
-        flushCalls++
-    }
-
-    override suspend fun clearSession() {
-        currentCoroutineContext().ensureActive()
-        clearCalls++
-        session = null
-        flush()
-    }
 }

@@ -1,9 +1,7 @@
 package com.example.fragmject.feature.authenticator.scanner
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -22,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.example.fragmject.feature.authenticator.utils.findActivity
 
 /** 相机权限状态：区分「可以再问」与「永久拒绝（只能去设置页）」。 */
 enum class CameraPermissionStatus {
@@ -176,13 +175,6 @@ private fun Context.cameraPermissionStatus(): CameraPermissionStatus =
     } else {
         CameraPermissionStatus.DENIED
     }
-
-/** 从 Context 链中找到 Activity：Compose 的 LocalContext 可能是 ContextThemeWrapper。 */
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 /** 打开本应用的系统设置页。 */
 private fun Context.openAppSettings() {

@@ -62,7 +62,6 @@ class StickerLayer(
     private var downY = 0f
     private val borderPaint = Paint()
     private val borderRectF = RectF()
-    private val bodyHitRectF = RectF()
     private val flipHandleRectF = RectF()
     private val transformHandleRectF = RectF()
     private val handlePaint = Paint()
@@ -172,7 +171,9 @@ class StickerLayer(
         }
         when (touchTarget) {
             TouchTarget.BODY -> {
-                adjustTranslation(currX - downX, currY - downY)
+                currTranslateX += currX - downX
+                currTranslateY += currY - downY
+                clampToViewBounds()
                 downX = currX
                 downY = currY
             }
@@ -196,14 +197,7 @@ class StickerLayer(
 
             else -> Unit
         }
-        if (currTranslateX == 0f) {
-            currTranslateX = defaultCenterX()
-        }
-        if (currTranslateY == 0f) {
-            currTranslateY = defaultCenterY()
-        }
-        clampToViewBounds()
-        measureBitmap()
+        centerIfUnsetAndClamp()
         pointerIndexId0 = INVALID_POINTER_ID
         touchTarget = TouchTarget.NONE
         showDeleteBin = false
@@ -235,6 +229,10 @@ class StickerLayer(
         this.viewHeight = viewHeight
         this.bitmapWidth = bitmapWidth
         this.bitmapHeight = bitmapHeight
+        centerIfUnsetAndClamp()
+    }
+
+    private fun centerIfUnsetAndClamp() {
         if (currTranslateX == 0f) {
             currTranslateX = defaultCenterX()
         }
@@ -301,7 +299,6 @@ class StickerLayer(
         val borderRight = stickerRectF.right + RECT_ROUND
         val borderBottom = stickerRectF.bottom + RECT_ROUND
         borderRectF.set(borderLeft, borderTop, borderRight, borderBottom)
-        bodyHitRectF.set(borderRectF)
 
         val handleInset = HANDLE_RADIUS + HANDLE_MARGIN
         flipHandleRectF.set(
@@ -322,7 +319,7 @@ class StickerLayer(
         return when {
             inRectWithRotation(x, y, flipHandleRectF) -> TouchTarget.FLIP
             inRectWithRotation(x, y, transformHandleRectF) -> TouchTarget.TRANSFORM
-            inRectWithRotation(x, y, bodyHitRectF) -> TouchTarget.BODY
+            inRectWithRotation(x, y, borderRectF) -> TouchTarget.BODY
             else -> TouchTarget.NONE
         }
     }
@@ -386,12 +383,6 @@ class StickerLayer(
         state.invalidate()
     }
 
-    private fun adjustTranslation(deltaX: Float, deltaY: Float) {
-        currTranslateX += deltaX
-        currTranslateY += deltaY
-        clampToViewBounds()
-    }
-
     private fun defaultCenterX(): Float {
         return (viewWidth * 0.5f - parentTranslateX()) / parentScaleX()
     }
@@ -427,21 +418,13 @@ class StickerLayer(
         }
     }
 
-    private fun parentScaleX(): Float {
-        return parentMatrix.values()[0]
-    }
+    private fun parentScaleX(): Float = parentMatrix.values()[0]
 
-    private fun parentScaleY(): Float {
-        return parentMatrix.values()[4]
-    }
+    private fun parentScaleY(): Float = parentMatrix.values()[4]
 
-    private fun parentTranslateX(): Float {
-        return parentMatrix.values()[2]
-    }
+    private fun parentTranslateX(): Float = parentMatrix.values()[2]
 
-    private fun parentTranslateY(): Float {
-        return parentMatrix.values()[5]
-    }
+    private fun parentTranslateY(): Float = parentMatrix.values()[5]
 }
 
 interface OnStickerClickListener {

@@ -137,19 +137,13 @@ class WebViewSupportEdgeCaseTest {
     @Test
     fun `permission host tracks single pending request and answers`() {
         val host = WebPermissionHost()
-        val request = FakePermissionRequest(
-            Uri.parse("https://example.com"),
-            arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE),
-        )
+        val request = videoRequest()
 
         host.accept(request)
         assertSame(request, host.pending)
         assertFalse(request.denied)
 
-        val second = FakePermissionRequest(
-            Uri.parse("https://example.com"),
-            arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE),
-        )
+        val second = videoRequest()
         host.accept(second)
         assertTrue(second.denied)
         assertSame(request, host.pending)
@@ -157,10 +151,7 @@ class WebViewSupportEdgeCaseTest {
         host.markConfirmed()
         assertTrue(host.confirmed)
         host.cancel(
-            FakePermissionRequest(
-                Uri.parse("https://example.com"),
-                arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE),
-            ),
+            videoRequest(),
         )
         assertSame(request, host.pending)
 
@@ -169,28 +160,19 @@ class WebViewSupportEdgeCaseTest {
         assertNull(host.pending)
         assertFalse(host.confirmed)
 
-        val granted = FakePermissionRequest(
-            Uri.parse("https://example.com"),
-            arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE),
-        )
+        val granted = videoRequest()
         host.accept(granted)
         host.onSystemPermissionResult(mapOf(Manifest.permission.CAMERA to true))
         assertEquals(listOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE), granted.granted?.toList())
         assertNull(host.pending)
 
-        val denied = FakePermissionRequest(
-            Uri.parse("https://example.com"),
-            arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE),
-        )
+        val denied = videoRequest()
         host.accept(denied)
         host.deny()
         assertTrue(denied.denied)
         assertNull(host.pending)
 
-        val cancelled = FakePermissionRequest(
-            Uri.parse("https://example.com"),
-            arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE),
-        )
+        val cancelled = videoRequest()
         host.accept(cancelled)
         host.cancel(cancelled)
         assertNull(host.pending)
@@ -205,6 +187,15 @@ class WebViewSupportEdgeCaseTest {
 
         host.onSystemPermissionResult(emptyMap())
     }
+
+    private fun videoRequest(
+        origin: String? = "https://example.com",
+        failOnAnswer: Boolean = false,
+    ): FakePermissionRequest = FakePermissionRequest(
+        origin?.let(Uri::parse),
+        arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE),
+        failOnAnswer,
+    )
 
     private class FakePermissionRequest(
         private val originUri: Uri?,

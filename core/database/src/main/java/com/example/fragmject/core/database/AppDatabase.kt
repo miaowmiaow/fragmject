@@ -53,18 +53,9 @@ abstract class AppDatabase : RoomDatabase() {
 
         private val MIGRATION_4_5 = object : Migration(4, 5) {
             override suspend fun migrate(connection: SQLiteConnection) {
-                executeSql(
-                    connection,
-                    "CREATE INDEX IF NOT EXISTS `index_History_key_id` ON `History` (`key`, `id`)"
-                )
-                executeSql(
-                    connection,
-                    "CREATE INDEX IF NOT EXISTS `index_History_key_value_id` ON `History` (`key`, `value`, `id`)"
-                )
-                executeSql(
-                    connection,
-                    "CREATE INDEX IF NOT EXISTS `index_History_key_url_id` ON `History` (`key`, `url`, `id`)"
-                )
+                connection.exec("CREATE INDEX IF NOT EXISTS `index_History_key_id` ON `History` (`key`, `id`)")
+                connection.exec("CREATE INDEX IF NOT EXISTS `index_History_key_value_id` ON `History` (`key`, `value`, `id`)")
+                connection.exec("CREATE INDEX IF NOT EXISTS `index_History_key_url_id` ON `History` (`key`, `url`, `id`)")
             }
         }
 
@@ -77,37 +68,32 @@ abstract class AppDatabase : RoomDatabase() {
          */
         private val MIGRATION_5_6 = object : Migration(5, 6) {
             override suspend fun migrate(connection: SQLiteConnection) {
-                executeSql(
-                    connection,
-                    """
+                connection.exec("""
                     CREATE TABLE IF NOT EXISTS `User_new` (
                         `id` INTEGER NOT NULL,
                         `username` TEXT,
                         `nickname` TEXT,
                         PRIMARY KEY(`id`)
                     )
-                    """.trimIndent(),
-                )
-                executeSql(
-                    connection,
+                    """.trimIndent())
+                connection.exec(
                     "INSERT INTO `User_new` (`id`, `username`, `nickname`) " +
-                        "SELECT `id`, `username`, `nickname` FROM `User`",
+                    "SELECT `id`, `username`, `nickname` FROM `User`",
                 )
-                executeSql(connection, "DROP TABLE `User`")
-                executeSql(connection, "ALTER TABLE `User_new` RENAME TO `User`")
+                connection.exec("DROP TABLE `User`")
+                connection.exec("ALTER TABLE `User_new` RENAME TO `User`")
             }
         }
 
         private val MIGRATION_6_7 = object : Migration(6, 7) {
             override suspend fun migrate(connection: SQLiteConnection) {
-                executeSql(connection, "ALTER TABLE `User` ADD COLUMN `icon` TEXT")
+                connection.exec("ALTER TABLE `User` ADD COLUMN `icon` TEXT")
             }
         }
 
         private val MIGRATION_7_8 = object : Migration(7, 8) {
             override suspend fun migrate(connection: SQLiteConnection) {
-                executeSql(
-                    connection, """
+                connection.exec("""
                     CREATE TABLE IF NOT EXISTS `article` (
                         `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                         `articleId` TEXT NOT NULL,
@@ -133,23 +119,18 @@ abstract class AppDatabase : RoomDatabase() {
                         `banners_json` TEXT NOT NULL DEFAULT '',
                         `timestamp` INTEGER NOT NULL DEFAULT 0
                     )
-                """.trimIndent()
+                """.trimIndent())
+                connection.exec(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_article_cache_key_articleId` " +
+                        "ON `article` (`cache_key`, `articleId`)",
                 )
-                executeSql(
-                    connection,
-                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_article_cache_key_articleId` ON `article` (`cache_key`, `articleId`)"
-                )
-                executeSql(
-                    connection,
-                    "CREATE INDEX IF NOT EXISTS `index_article_cache_key_sort_order` ON `article` (`cache_key`, `sort_order`)"
-                )
+                connection.exec("CREATE INDEX IF NOT EXISTS `index_article_cache_key_sort_order` ON `article` (`cache_key`, `sort_order`)")
             }
         }
 
         private val MIGRATION_8_9 = object : Migration(8, 9) {
             override suspend fun migrate(connection: SQLiteConnection) {
-                executeSql(
-                    connection, """
+                connection.exec("""
                     CREATE TABLE IF NOT EXISTS `tree` (
                         `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                         `treeId` TEXT NOT NULL,
@@ -164,19 +145,11 @@ abstract class AppDatabase : RoomDatabase() {
                         `children_json` TEXT NOT NULL DEFAULT '',
                         `timestamp` INTEGER NOT NULL DEFAULT 0
                     )
-                """.trimIndent()
-                )
-                executeSql(
-                    connection,
-                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_tree_cache_key_treeId` ON `tree` (`cache_key`, `treeId`)"
-                )
-                executeSql(
-                    connection,
-                    "CREATE INDEX IF NOT EXISTS `index_tree_cache_key_sort_order` ON `tree` (`cache_key`, `sort_order`)"
-                )
+                """.trimIndent())
+                connection.exec("CREATE UNIQUE INDEX IF NOT EXISTS `index_tree_cache_key_treeId` ON `tree` (`cache_key`, `treeId`)")
+                connection.exec("CREATE INDEX IF NOT EXISTS `index_tree_cache_key_sort_order` ON `tree` (`cache_key`, `sort_order`)")
 
-                executeSql(
-                    connection, """
+                connection.exec("""
                     CREATE TABLE IF NOT EXISTS `navigation` (
                         `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                         `navId` TEXT NOT NULL,
@@ -187,19 +160,17 @@ abstract class AppDatabase : RoomDatabase() {
                         `articles_json` TEXT NOT NULL DEFAULT '',
                         `timestamp` INTEGER NOT NULL DEFAULT 0
                     )
-                """.trimIndent()
+                """.trimIndent())
+                connection.exec(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_navigation_cache_key_navId` " +
+                        "ON `navigation` (`cache_key`, `navId`)",
                 )
-                executeSql(
-                    connection,
-                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_navigation_cache_key_navId` ON `navigation` (`cache_key`, `navId`)"
-                )
-                executeSql(
-                    connection,
-                    "CREATE INDEX IF NOT EXISTS `index_navigation_cache_key_sort_order` ON `navigation` (`cache_key`, `sort_order`)"
+                connection.exec(
+                    "CREATE INDEX IF NOT EXISTS `index_navigation_cache_key_sort_order` " +
+                        "ON `navigation` (`cache_key`, `sort_order`)",
                 )
 
-                executeSql(
-                    connection, """
+                connection.exec("""
                     CREATE TABLE IF NOT EXISTS `hot_key` (
                         `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                         `hotKeyId` TEXT NOT NULL,
@@ -211,23 +182,18 @@ abstract class AppDatabase : RoomDatabase() {
                         `visible` TEXT NOT NULL DEFAULT '',
                         `timestamp` INTEGER NOT NULL DEFAULT 0
                     )
-                """.trimIndent()
+                """.trimIndent())
+                connection.exec(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_hot_key_cache_key_hotKeyId` " +
+                        "ON `hot_key` (`cache_key`, `hotKeyId`)",
                 )
-                executeSql(
-                    connection,
-                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_hot_key_cache_key_hotKeyId` ON `hot_key` (`cache_key`, `hotKeyId`)"
-                )
-                executeSql(
-                    connection,
-                    "CREATE INDEX IF NOT EXISTS `index_hot_key_cache_key_sort_order` ON `hot_key` (`cache_key`, `sort_order`)"
-                )
+                connection.exec("CREATE INDEX IF NOT EXISTS `index_hot_key_cache_key_sort_order` ON `hot_key` (`cache_key`, `sort_order`)")
             }
         }
 
         private val MIGRATION_9_10 = object : Migration(9, 10) {
             override suspend fun migrate(connection: SQLiteConnection) {
-                executeSql(
-                    connection, """
+                connection.exec("""
                     CREATE TABLE IF NOT EXISTS `project_tree` (
                         `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                         `projectId` TEXT NOT NULL,
@@ -241,20 +207,17 @@ abstract class AppDatabase : RoomDatabase() {
                         `visible` TEXT NOT NULL DEFAULT '',
                         `timestamp` INTEGER NOT NULL DEFAULT 0
                     )
-                """.trimIndent()
-                )
-                executeSql(
-                    connection,
+                """.trimIndent())
+                connection.exec(
                     "CREATE UNIQUE INDEX IF NOT EXISTS `index_project_tree_cache_key_projectId` " +
-                        "ON `project_tree` (`cache_key`, `projectId`)"
+                    "ON `project_tree` (`cache_key`, `projectId`)",
                 )
-                executeSql(
-                    connection,
-                    "CREATE INDEX IF NOT EXISTS `index_project_tree_cache_key_sort_order` ON `project_tree` (`cache_key`, `sort_order`)"
+                connection.exec(
+                    "CREATE INDEX IF NOT EXISTS `index_project_tree_cache_key_sort_order` " +
+                        "ON `project_tree` (`cache_key`, `sort_order`)",
                 )
 
-                executeSql(
-                    connection, """
+                connection.exec("""
                     CREATE TABLE IF NOT EXISTS `coin_rank` (
                         `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                         `userId` TEXT NOT NULL,
@@ -267,15 +230,14 @@ abstract class AppDatabase : RoomDatabase() {
                         `rank` TEXT NOT NULL DEFAULT '',
                         `timestamp` INTEGER NOT NULL DEFAULT 0
                     )
-                """.trimIndent()
+                """.trimIndent())
+                connection.exec(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_coin_rank_cache_key_userId` " +
+                        "ON `coin_rank` (`cache_key`, `userId`)",
                 )
-                executeSql(
-                    connection,
-                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_coin_rank_cache_key_userId` ON `coin_rank` (`cache_key`, `userId`)"
-                )
-                executeSql(
-                    connection,
-                    "CREATE INDEX IF NOT EXISTS `index_coin_rank_cache_key_sort_order` ON `coin_rank` (`cache_key`, `sort_order`)"
+                connection.exec(
+                    "CREATE INDEX IF NOT EXISTS `index_coin_rank_cache_key_sort_order` " +
+                        "ON `coin_rank` (`cache_key`, `sort_order`)",
                 )
             }
         }
@@ -290,26 +252,20 @@ abstract class AppDatabase : RoomDatabase() {
         /** 移除 article 缓存表：文章列表已改为纯网络分页，不再需要 Room 缓存。 */
         private val MIGRATION_11_12 = object : Migration(11, 12) {
             override suspend fun migrate(connection: SQLiteConnection) {
-                executeSql(connection, "DROP TABLE IF EXISTS `article`")
+                connection.exec("DROP TABLE IF EXISTS `article`")
             }
         }
 
         /** 重命名 navigation 表为 home_nav，并同步重建索引名以匹配新 schema。 */
         private val MIGRATION_12_13 = object : Migration(12, 13) {
             override suspend fun migrate(connection: SQLiteConnection) {
-                executeSql(connection, "ALTER TABLE `navigation` RENAME TO `home_nav`")
-                executeSql(connection, "DROP INDEX IF EXISTS `index_navigation_cache_key_navId`")
-                executeSql(
-                    connection,
-                    "DROP INDEX IF EXISTS `index_navigation_cache_key_sort_order`"
-                )
-                executeSql(
-                    connection,
-                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_home_nav_cache_key_navId` ON `home_nav` (`cache_key`, `navId`)"
-                )
-                executeSql(
-                    connection,
-                    "CREATE INDEX IF NOT EXISTS `index_home_nav_cache_key_sort_order` ON `home_nav` (`cache_key`, `sort_order`)"
+                connection.exec("ALTER TABLE `navigation` RENAME TO `home_nav`")
+                connection.exec("DROP INDEX IF EXISTS `index_navigation_cache_key_navId`")
+                connection.exec("DROP INDEX IF EXISTS `index_navigation_cache_key_sort_order`")
+                connection.exec("CREATE UNIQUE INDEX IF NOT EXISTS `index_home_nav_cache_key_navId` ON `home_nav` (`cache_key`, `navId`)")
+                connection.exec(
+                    "CREATE INDEX IF NOT EXISTS `index_home_nav_cache_key_sort_order` " +
+                        "ON `home_nav` (`cache_key`, `sort_order`)",
                 )
             }
         }
@@ -317,7 +273,7 @@ abstract class AppDatabase : RoomDatabase() {
         /** 移除 coin_rank 缓存表：积分排行榜已改为纯网络分页，不再需要 Room 缓存。 */
         private val MIGRATION_13_14 = object : Migration(13, 14) {
             override suspend fun migrate(connection: SQLiteConnection) {
-                executeSql(connection, "DROP TABLE IF EXISTS `coin_rank`")
+                connection.exec("DROP TABLE IF EXISTS `coin_rank`")
             }
         }
 
@@ -328,8 +284,7 @@ abstract class AppDatabase : RoomDatabase() {
          */
         private val MIGRATION_14_15 = object : Migration(14, 15) {
             override suspend fun migrate(connection: SQLiteConnection) {
-                executeSql(
-                    connection, """
+                connection.exec("""
                     CREATE TABLE IF NOT EXISTS `otp_account` (
                         `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
                         `issuer` TEXT NOT NULL,
@@ -343,12 +298,8 @@ abstract class AppDatabase : RoomDatabase() {
                         `sort_order` INTEGER NOT NULL,
                         `created_at` INTEGER NOT NULL
                     )
-                """.trimIndent()
-                )
-                executeSql(
-                    connection,
-                    "CREATE INDEX IF NOT EXISTS `index_otp_account_sort_order` ON `otp_account` (`sort_order`)"
-                )
+                """.trimIndent())
+                connection.exec("CREATE INDEX IF NOT EXISTS `index_otp_account_sort_order` ON `otp_account` (`sort_order`)")
             }
         }
 
@@ -365,7 +316,7 @@ abstract class AppDatabase : RoomDatabase() {
                     encryptExistingUserRows(connection)
                 } catch (e: Exception) {
                     Log.e(TAG, "MIGRATION_15_16 failed, clear user table to keep db openable", e)
-                    executeSql(connection, "DELETE FROM user")
+                    connection.exec("DELETE FROM user")
                 }
             }
         }
@@ -430,10 +381,7 @@ abstract class AppDatabase : RoomDatabase() {
         private fun SQLiteStatement.getTextOrNull(index: Int): String? =
             if (isNull(index)) null else getText(index)
 
-        private fun executeSql(connection: SQLiteConnection, sql: String) {
-            val stmt = connection.prepare(sql)
-            stmt.use { it.step() }
-        }
+        
 
         /**
          * 生产环境注册的全部迁移。升级 [Database.version] 时必须在此追加对应迁移，
@@ -463,4 +411,8 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
     }
+}
+
+private fun SQLiteConnection.exec(sql: String) {
+    prepare(sql).use { it.step() }
 }

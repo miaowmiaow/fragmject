@@ -4,6 +4,7 @@ import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
+import java.util.Objects
 
 /**
  * Authenticator（TOTP）账户持久化模型。
@@ -33,39 +34,14 @@ data class OtpAccountEntity(
 ) {
     // secretCipher 为 ByteArray，data class 默认的 equals/hashCode 采用引用相等，
     // 会破坏按内容相等的语义（如集合去重、测试断言），故按内容重写。
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
+    override fun equals(other: Any?): Boolean = this === other || (other is OtpAccountEntity &&
+        id == other.id && issuer == other.issuer && accountName == other.accountName &&
+        secretCipher.contentEquals(other.secretCipher) && algorithm == other.algorithm &&
+        digits == other.digits && period == other.period && type == other.type &&
+        counter == other.counter && sortOrder == other.sortOrder && createdAt == other.createdAt)
 
-        other as OtpAccountEntity
-
-        if (id != other.id) return false
-        if (issuer != other.issuer) return false
-        if (accountName != other.accountName) return false
-        if (!secretCipher.contentEquals(other.secretCipher)) return false
-        if (algorithm != other.algorithm) return false
-        if (digits != other.digits) return false
-        if (period != other.period) return false
-        if (type != other.type) return false
-        if (counter != other.counter) return false
-        if (sortOrder != other.sortOrder) return false
-        if (createdAt != other.createdAt) return false
-
-        return true
-    }
-
-    override fun hashCode(): Int {
-        var result = id.hashCode()
-        result = 31 * result + issuer.hashCode()
-        result = 31 * result + accountName.hashCode()
-        result = 31 * result + secretCipher.contentHashCode()
-        result = 31 * result + algorithm
-        result = 31 * result + digits
-        result = 31 * result + period
-        result = 31 * result + type
-        result = 31 * result + counter.hashCode()
-        result = 31 * result + sortOrder
-        result = 31 * result + createdAt.hashCode()
-        return result
-    }
+    override fun hashCode(): Int = Objects.hash(
+        id, issuer, accountName, secretCipher.contentHashCode(), algorithm, digits, period,
+        type, counter, sortOrder, createdAt,
+    )
 }

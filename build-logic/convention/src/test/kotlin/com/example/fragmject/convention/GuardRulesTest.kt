@@ -106,7 +106,7 @@ class GuardRulesTest {
 
     @Test
     fun `core 登记例外边通过（合并进了实际矩阵）`() {
-        // 这些边不在 CORE_BASE_DEPENDENCIES 中，只有合并登记例外后才允许
+        // 这些边不在 coreBase 中，只有合并登记例外后才允许
         assertNull(checkRule(":core:ui", ":core:model"))
         assertNull(checkRule(":core:ui", ":core:domain"))
         assertNull(checkRule(":core:network", ":core:domain"))
@@ -124,15 +124,17 @@ class GuardRulesTest {
 
     @Test
     fun `每条登记例外都已合并进实际允许矩阵`() {
-        for ((from, to) in CORE_EXCEPTION_EDGES) {
-            assertTrue("$from -> $to 未进入 CORE_ALLOWED_DEPENDENCIES", CORE_ALLOWED_DEPENDENCIES[from].orEmpty().contains(to))
+        val policy = ArchitecturePolicyLoader.loadDefault()
+        for ((from, to) in policy.coreExceptionEdges) {
+            assertTrue("$from -> $to 未进入 coreAllowed", policy.coreAllowed[from].orEmpty().contains(to))
         }
     }
 
     @Test
     fun `合并矩阵保留了常规边，且例外不影响它们`() {
-        for ((from, tos) in CORE_BASE_DEPENDENCIES) {
-            assertTrue("$from 的常规边丢失", CORE_ALLOWED_DEPENDENCIES[from].orEmpty().containsAll(tos))
+        val policy = ArchitecturePolicyLoader.loadDefault()
+        for ((from, tos) in policy.coreBase) {
+            assertTrue("$from 的常规边丢失", policy.coreAllowed[from].orEmpty().containsAll(tos))
         }
     }
 

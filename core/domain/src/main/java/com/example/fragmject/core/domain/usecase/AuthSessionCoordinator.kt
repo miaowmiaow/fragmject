@@ -80,8 +80,6 @@ class AuthSessionCoordinator @Inject constructor(
         var remoteFailure: Exception? = null
         try {
             remoteLogout()
-        } catch (e: CancellationException) {
-            remoteFailure = e
         } catch (e: Exception) {
             remoteFailure = e
         }

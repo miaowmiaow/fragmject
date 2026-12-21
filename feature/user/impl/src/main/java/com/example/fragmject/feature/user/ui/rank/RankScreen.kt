@@ -17,7 +17,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -35,12 +34,11 @@ import com.example.fragmject.core.ui.utils.AvatarUtils
 import com.example.fragmject.core.designsystem.AppTheme
 import com.example.fragmject.core.navigation.contract.LocalNavigators
 import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
-import com.example.fragmject.core.ui.components.ContentStateBox
-import com.example.fragmject.core.ui.components.contentPhase
+import com.example.fragmject.core.ui.components.PagingContentBox
 import com.example.fragmject.core.ui.components.PagingSwipeRefreshBox
 import com.example.fragmject.core.designsystem.AppColors
 import com.example.fragmject.core.designsystem.NAV_TRANSITION_DURATION_MS
-import com.example.fragmject.core.ui.components.TitleBar
+import com.example.fragmject.core.ui.components.TitleScaffold
 import androidx.compose.ui.res.stringResource
 
 @Composable
@@ -51,34 +49,29 @@ fun RankScreen(
     val userNavigator = LocalNavigators.current.user
     val onNavigateUp = LocalOnNavigateUp.current
     val pagingItems = viewModel.pagingFlow.collectAsLazyPagingItems()
-    Scaffold(
-        topBar = {
-            TitleBar(
-                title = stringResource(R.string.user_rank_title),
-                onNavigateUp = onNavigateUp,
-                actions = {
-                    IconButton(
-                        modifier = Modifier.height(45.dp),
-                        onClick = { articleNavigator.openArticle("https://www.wanandroid.com/blog/show/2653") }
-                    ) {
-                        Icon(
-                            painter = painterResource(R.mipmap.ic_rule),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                }
-            )
+    TitleScaffold(
+        title = stringResource(R.string.user_rank_title),
+        onNavigateUp = onNavigateUp,
+        actions = {
+            IconButton(
+                modifier = Modifier.height(45.dp),
+                onClick = { articleNavigator.openArticle("https://www.wanandroid.com/blog/show/2653") }
+            ) {
+                Icon(
+                    painter = painterResource(R.mipmap.ic_rule),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
         },
     ) { innerPadding ->
-        ContentStateBox(
-            phase = pagingItems.contentPhase(),
+        PagingContentBox(
+            pagingItems = pagingItems,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             minShowMillis = NAV_TRANSITION_DURATION_MS,
-            onRetry = { pagingItems.retry() },
         ) {
             PagingSwipeRefreshBox(
                 pagingItems = pagingItems,

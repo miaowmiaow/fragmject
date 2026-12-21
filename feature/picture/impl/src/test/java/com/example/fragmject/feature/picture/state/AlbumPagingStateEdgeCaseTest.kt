@@ -3,13 +3,9 @@ package com.example.fragmject.feature.picture.state
 import com.example.fragmject.core.domain.repository.AlbumGroup
 import com.example.fragmject.core.domain.repository.AlbumImage
 import com.example.fragmject.core.domain.repository.AlbumPage
-import com.example.fragmject.core.domain.repository.AlbumRepository
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -32,7 +28,7 @@ class AlbumPagingStateEdgeCaseTest {
     fun `query failure records error and attempted`() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val repo = ScriptedAlbumRepository(albums = { throw IOException("db failed") })
-        val state = newState(repo, dispatcher)
+        val state = newPagingState(repo, dispatcher)
 
         state.query(true)
         advanceUntilIdle()
@@ -47,7 +43,7 @@ class AlbumPagingStateEdgeCaseTest {
     fun `query with empty albums clears current album`() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val repo = ScriptedAlbumRepository(albums = { emptyList() })
-        val state = newState(repo, dispatcher)
+        val state = newPagingState(repo, dispatcher)
 
         state.query(true)
         advanceUntilIdle()
@@ -74,7 +70,7 @@ class AlbumPagingStateEdgeCaseTest {
                 AlbumPage(listOf(image(albumId)), false)
             },
         )
-        val state = newState(repo, dispatcher)
+        val state = newPagingState(repo, dispatcher)
 
         state.query(true)
         state.query(true)
@@ -97,7 +93,7 @@ class AlbumPagingStateEdgeCaseTest {
             },
             page = { albumId, _, _ -> AlbumPage(listOf(image(albumId)), false) },
         )
-        val state = newState(repo, dispatcher)
+        val state = newPagingState(repo, dispatcher)
 
         state.query(true)
         advanceUntilIdle()
@@ -134,7 +130,7 @@ class AlbumPagingStateEdgeCaseTest {
                 }
             },
         )
-        val state = newState(repo, dispatcher)
+        val state = newPagingState(repo, dispatcher)
         state.query(true)
         advanceUntilIdle()
         assertTrue(state.hasMore.value)
@@ -164,7 +160,7 @@ class AlbumPagingStateEdgeCaseTest {
                 AlbumPage(listOf(image("a")), false)
             },
         )
-        val state = newState(repo, dispatcher)
+        val state = newPagingState(repo, dispatcher)
         state.query(true)
         advanceUntilIdle()
         assertTrue(state.loadMoreError.value)
@@ -187,7 +183,7 @@ class AlbumPagingStateEdgeCaseTest {
                 AlbumPage(listOf(AlbumImage("a", oldUri, 1, 1, "image/jpeg")), false)
             },
         )
-        val state = newState(repo, dispatcher)
+        val state = newPagingState(repo, dispatcher)
         state.query(true)
         advanceUntilIdle()
 
@@ -203,7 +199,7 @@ class AlbumPagingStateEdgeCaseTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val gate = CompletableDeferred<List<AlbumGroup>>()
         val repo = ScriptedAlbumRepository(albums = { gate.await() })
-        val state = newState(repo, dispatcher)
+        val state = newPagingState(repo, dispatcher)
 
         state.query(true)
         state.reset()
@@ -215,32 +211,4 @@ class AlbumPagingStateEdgeCaseTest {
         assertFalse(state.queryAttempted.value)
         assertFalse(state.queryError.value)
     }
-
-    private fun newState(
-        repo: ScriptedAlbumRepository,
-        dispatcher: TestDispatcher,
-    ): AlbumPagingState = AlbumPagingState(
-        albumRepository = repo,
-        scope = CoroutineScope(dispatcher + SupervisorJob()),
-        mapDispatcher = dispatcher,
-    )
-
-    private fun image(name: String): AlbumImage =
-        AlbumImage(name, "content://media/external/images/media/$name", 1, 1, "image/jpeg")
-
-    private class ScriptedAlbumRepository(
-        var albums: suspend () -> List<AlbumGroup>,
-        var page: (String, Int, Int) -> AlbumPage = { _, _, _ -> AlbumPage(emptyList(), false) },
-    ) : AlbumRepository {
-        var imageCalls = 0
-
-        override suspend fun queryAlbums(): List<AlbumGroup> = albums()
-
-        override suspend fun queryImages(albumId: String, offset: Int, limit: Int): AlbumPage {
-            imageCalls++
-            return page(albumId, offset, limit)
-        }
-    }
-
-    private fun String.toUri() = android.net.Uri.parse(this)
 }

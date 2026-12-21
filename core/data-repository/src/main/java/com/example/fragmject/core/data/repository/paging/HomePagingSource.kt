@@ -20,9 +20,6 @@ class HomePagingSource(
             return prefetcher.awaitFirstPage()
         }
         val data = remote.getArticleList(page).requirePagingData()
-        return PageData(
-            items = data.datas.requirePagingField("data.datas"),
-            over = data.over,
-        )
+        return pageData(data.datas, data.over)
     }
 }

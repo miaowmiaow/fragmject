@@ -32,19 +32,16 @@ internal fun shouldDegrade(failures: Int, limit: Int, alreadyDegraded: Boolean):
  */
 internal fun nativeUnavailableHit(available: Boolean, requireNative: Boolean): SecurityHit? {
     if (available) return null
-    return if (requireNative) {
-        SecurityHit(
-            reason = "安全组件（native）不可用，应用即将关闭",
-            severity = Severity.CRITICAL,
-            code = "internal.native_unavailable",
-        )
+    val reason = if (requireNative) {
+        "安全组件（native）不可用，应用即将关闭"
     } else {
-        SecurityHit(
-            reason = "安全组件（native）不可用，仅启用 JVM 侧检测",
-            severity = Severity.WARN,
-            code = "internal.native_unavailable",
-        )
+        "安全组件（native）不可用，仅启用 JVM 侧检测"
     }
+    return SecurityHit(
+        reason = reason,
+        severity = if (requireNative) Severity.CRITICAL else Severity.WARN,
+        code = "internal.native_unavailable",
+    )
 }
 
 /**

@@ -28,24 +28,15 @@ abstract class KVDatabase : RoomDatabase() {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override suspend fun migrate(connection: SQLiteConnection) {
                 // 去重：每个 key 仅保留 id 最大的一条
-                executeSql(
-                    connection,
-                    "DELETE FROM kv_table WHERE id NOT IN (SELECT MAX(id) FROM kv_table GROUP BY first)"
-                )
-                executeSql(
-                    connection,
-                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_kv_table_first` ON `kv_table` (`first`)"
-                )
+                connection.exec("DELETE FROM kv_table WHERE id NOT IN (SELECT MAX(id) FROM kv_table GROUP BY first)")
+                connection.exec("CREATE UNIQUE INDEX IF NOT EXISTS `index_kv_table_first` ON `kv_table` (`first`)")
             }
         }
 
         /** 生产环境注册的全部迁移，供 `KVDatabaseMigrationTest` 复用。 */
         internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
 
-        private fun executeSql(connection: SQLiteConnection, sql: String) {
-            val stmt = connection.prepare(sql)
-            stmt.use { it.step() }
-        }
+        
 
         /** 构建数据库实例（由 Hilt DatabaseModule 调用并持有单例）。 */
         fun build(context: Context): KVDatabase {
@@ -62,10 +53,7 @@ abstract class KVDatabase : RoomDatabase() {
                 object : Callback() {
                     override suspend fun onOpen(connection: SQLiteConnection) {
                         runCatching {
-                            executeSql(
-                                connection,
-                                "DELETE FROM kv_table WHERE first LIKE 'picture_edit_replacement:%'",
-                            )
+                            connection.exec("DELETE FROM kv_table WHERE first LIKE 'picture_edit_replacement:%'")
                         }.onFailure {
                             Log.w("KVDatabase", "cleanup legacy picture edit mappings failed", it)
                         }
@@ -101,4 +89,8 @@ abstract class KVDatabase : RoomDatabase() {
     fun observeValue(key: String): Flow<String> {
         return kvDao().observeByKey(key).map { it?.value.orEmpty() }
     }
+}
+
+private fun SQLiteConnection.exec(sql: String) {
+    prepare(sql).use { it.step() }
 }

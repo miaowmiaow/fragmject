@@ -22,7 +22,6 @@ abstract class StrokeLayer(protected val state: ImageEditorState) : ILayer {
     protected val path = Path()
     protected val layerCanvas = Canvas()
     private val paintPaths = Stack<PaintPath>()
-    private val redoPaths = Stack<PaintPath>()
     private var touchX = 0f
     private var touchY = 0f
     var isEnabled = false
@@ -36,7 +35,6 @@ abstract class StrokeLayer(protected val state: ImageEditorState) : ILayer {
     /** 清空所有笔画（换源图时调用，避免旧笔画叠加到已合成过它们的新图上）。 */
     fun clear() {
         paintPaths.clear()
-        redoPaths.clear()
         path.reset()
         state.invalidate()
     }
@@ -45,22 +43,11 @@ abstract class StrokeLayer(protected val state: ImageEditorState) : ILayer {
         if (paintPaths.isNotEmpty()) {
             path.reset()
             restoreBackground()
-            redoPaths.push(paintPaths.pop())
+            paintPaths.pop()
             redrawPaths()
             state.invalidate()
         }
         return paintPaths.isNotEmpty()
-    }
-
-    protected fun redoStroke(restoreBackground: () -> Unit): Boolean {
-        if (redoPaths.isNotEmpty()) {
-            path.reset()
-            restoreBackground()
-            paintPaths.push(redoPaths.pop())
-            redrawPaths()
-            state.invalidate()
-        }
-        return redoPaths.isNotEmpty()
     }
 
     /** 绑定新的画布位图，先铺底色再重放已有笔画。 */

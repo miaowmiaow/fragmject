@@ -49,13 +49,11 @@ internal fun isFridaPortOpen(facts: SecurityFacts): Boolean =
  * 为什么不用「which su」：Runtime.exec 容易被 hook，且部分 ROM 有 su 但未启用 root；
  * 这里用「文件存在 + 包名 + maps」交叉验证，误报率更低。
  */
-internal fun hasRootSignals(facts: SecurityFacts, native: NativeChecks): Boolean {
-    if (native.available && native.findRootFiles() > 0) return true
-    if (hasRootManagementApp(facts)) return true
-    if (native.available && native.findRootInMaps() > 0) return true
-    if (isDebuggableBuild(facts)) return true
-    return false
-}
+internal fun hasRootSignals(facts: SecurityFacts, native: NativeChecks): Boolean =
+    (native.available && native.findRootFiles() > 0) ||
+        hasRootManagementApp(facts) ||
+        (native.available && native.findRootInMaps() > 0) ||
+        isDebuggableBuild(facts)
 
 /**
  * 是否安装了常见 root 管理应用。
@@ -84,37 +82,20 @@ internal fun isDebuggableBuild(facts: SecurityFacts): Boolean {
  */
 internal fun hasEmulatorSignals(facts: SecurityFacts): Boolean {
     val build = facts.buildValues()
-    var score = 0
-    if (build.fingerprint.startsWith("generic") ||
-        build.fingerprint.containsAny("unknown", "emulator", "vbox", "genymotion")
-    ) {
-        score++
-    }
-    if (build.model.containsAny("google_sdk", "emulator", "android sdk built for", "droid4x")) {
-        score++
-    }
-    if (build.product.containsAny("sdk", "google_sdk", "emulator", "simulator", "vbox86p")) {
-        score++
-    }
-    if (build.hardware.contains("goldfish") ||
-        build.hardware.contains("ranchu") ||
-        build.hardware.contains("vbox86")
-    ) {
-        score++
-    }
-    if (build.brand.startsWith("generic") || build.brand.contains("genymotion")) {
-        score++
-    }
-    if (build.manufacturer.contains("genymotion")) {
-        score++
-    }
-    if (facts.exists("/dev/qemu_pipe") || facts.exists("/dev/socket/qemud")) {
-        score++
-    }
-    if (facts.exists("/system/lib/libc_malloc_debug_qemu.so")) {
-        score++
-    }
-    return score >= EMULATOR_SCORE_THRESHOLD
+    val signals = listOf(
+        build.fingerprint.startsWith("generic") ||
+            build.fingerprint.containsAny("unknown", "emulator", "vbox", "genymotion"),
+        build.model.containsAny("google_sdk", "emulator", "android sdk built for", "droid4x"),
+        build.product.containsAny("sdk", "google_sdk", "emulator", "simulator", "vbox86p"),
+        build.hardware.contains("goldfish") ||
+            build.hardware.contains("ranchu") ||
+            build.hardware.contains("vbox86"),
+        build.brand.startsWith("generic") || build.brand.contains("genymotion"),
+        build.manufacturer.contains("genymotion"),
+        facts.exists("/dev/qemu_pipe") || facts.exists("/dev/socket/qemud"),
+        facts.exists("/system/lib/libc_malloc_debug_qemu.so"),
+    )
+    return signals.count { it } >= EMULATOR_SCORE_THRESHOLD
 }
 
 /** Xposed 系框架的框架类（LSPosed 同样提供该包名的兼容 API）。需真机样本核对。 */

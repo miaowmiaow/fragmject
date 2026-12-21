@@ -26,7 +26,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,7 +50,7 @@ import com.example.fragmject.core.navigation.runtime.LocalOnNavigateUp
 import com.example.fragmject.core.ui.components.EmptyContent
 import com.example.fragmject.core.ui.components.SwipeBox
 import com.example.fragmject.core.ui.components.TabBar
-import com.example.fragmject.core.ui.components.TitleBar
+import com.example.fragmject.core.ui.components.TitleScaffold
 import com.example.fragmject.core.ui.components.rememberSwipeBoxControl
 import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
@@ -70,13 +69,9 @@ fun BrowseHistoryScreen(
         stringResource(R.string.user_bookmark_tab),
     )
     val pagerState = rememberPagerState { tabs.size }
-    Scaffold(
-        topBar = {
-            TitleBar(
-                title = stringResource(R.string.user_history_title),
-                onNavigateUp = onNavigateUp,
-            )
-        },
+    TitleScaffold(
+        title = stringResource(R.string.user_history_title),
+        onNavigateUp = onNavigateUp,
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding)) {
             TabBar(

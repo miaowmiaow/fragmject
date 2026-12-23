@@ -144,6 +144,32 @@ class DiagnosticsViewModelTest {
         assertNull(viewModel.detail.value)
     }
 
+    @Test
+    fun `refresh failure emits load failed message and exposes loadFailed flag`() = runTest {
+        val repository = FakeDiagnosticsRepository()
+        val viewModel = DiagnosticsViewModel(repository)
+
+        repository.stateValue.update { it.copy(loadFailed = true) }
+        assertEquals(true, withTimeoutOrNull(1_000) { viewModel.loadFailed.first { it } })
+
+        repository.refreshFailure = IOException("refresh failed")
+        viewModel.refresh()
+        assertEquals(
+            DiagnosticsUiEffect.ShowMessage(UiText.res(R.string.user_diagnostics_load_failed)),
+            viewModel.effects.first(),
+        )
+    }
+
+    @Test
+    fun `refresh cancellation is rethrown without failure message`() = runTest {
+        val repository = FakeDiagnosticsRepository().apply {
+            refreshFailure = CancellationException("cancelled")
+        }
+        val viewModel = DiagnosticsViewModel(repository)
+
+        assertNull(withTimeoutOrNull(100) { viewModel.effects.first() })
+    }
+
     private fun sampleState(): DiagnosticsState = DiagnosticsState(
         captureEnabled = true,
         logs = listOf(
@@ -163,6 +189,7 @@ class DiagnosticsViewModelTest {
         val stateValue = MutableStateFlow(DiagnosticsState())
         override val state: StateFlow<DiagnosticsState> = stateValue
         var refreshCalls = 0
+        var refreshFailure: Throwable? = null
         var setResult = SimpleResult(success = true)
         var clearResult = SimpleResult(success = true)
         var setFailure: Throwable? = null
@@ -177,6 +204,7 @@ class DiagnosticsViewModelTest {
 
         override suspend fun refresh() {
             refreshCalls++
+            refreshFailure?.let { throw it }
         }
 
         override suspend fun setCaptureEnabled(enabled: Boolean): SimpleResult {

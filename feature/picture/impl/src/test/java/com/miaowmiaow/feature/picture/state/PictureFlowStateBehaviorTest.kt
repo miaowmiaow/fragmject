@@ -117,6 +117,88 @@ class PictureFlowStateBehaviorTest {
     }
 
     @Test
+    fun `stale awaiting capture is cleared and replaced`() = runTest {
+        val selection = FakeSelectionRepository(
+            pending = PendingCapture(OTHER_URI, CaptureDisposition.AWAITING_RESULT),
+        )
+        val media = FakeMediaRepository()
+        val flow = createFlow(selection, media)
+
+        val uri = flow.createTakePictureUri()
+
+        assertEquals(CAPTURE_URI, uri.toString())
+        assertTrue(media.deletedUris.contains(OTHER_URI))
+        assertEquals(CAPTURE_URI, selection.pending?.uri)
+        assertEquals(CaptureDisposition.AWAITING_RESULT, selection.pending?.disposition)
+    }
+
+    @Test
+    fun `fresh awaiting capture blocks new capture`() = runTest {
+        val selection = FakeSelectionRepository(
+            pending = PendingCapture(
+                OTHER_URI,
+                CaptureDisposition.AWAITING_RESULT,
+                System.currentTimeMillis(),
+            ),
+        )
+        val media = FakeMediaRepository()
+        val flow = createFlow(selection, media)
+
+        assertNull(flow.createTakePictureUri())
+        assertTrue(media.deletedUris.isEmpty())
+        assertEquals(OTHER_URI, selection.pending?.uri)
+    }
+
+    @Test
+    fun `stale awaiting capture delete failure preserves record`() = runTest {
+        val selection = FakeSelectionRepository(
+            pending = PendingCapture(OTHER_URI, CaptureDisposition.AWAITING_RESULT),
+        )
+        val media = FakeMediaRepository(deleteResult = false)
+        val flow = createFlow(selection, media)
+
+        assertNull(flow.createTakePictureUri())
+        assertEquals(OTHER_URI, selection.pending?.uri)
+        assertTrue(media.deletedUris.contains(OTHER_URI))
+    }
+
+    @Test
+    fun `stale awaiting capture clear record failure aborts`() = runTest {
+        val selection = FakeSelectionRepository(
+            pending = PendingCapture(OTHER_URI, CaptureDisposition.AWAITING_RESULT),
+            savePendingDecision = { it != null },
+        )
+        val media = FakeMediaRepository()
+        val flow = createFlow(selection, media)
+
+        assertNull(flow.createTakePictureUri())
+        assertEquals(OTHER_URI, selection.pending?.uri)
+        assertTrue(media.deletedUris.contains(OTHER_URI))
+    }
+
+    @Test
+    fun `stale in memory awaiting capture is cleared and recreated`() = runTest {
+        val selection = FakeSelectionRepository()
+        val media = FakeMediaRepository()
+        val flow = createFlow(selection, media)
+
+        assertEquals(CAPTURE_URI, flow.createTakePictureUri().toString())
+        // 模拟同 URI 记录已陈旧
+        selection.pending = PendingCapture(
+            CAPTURE_URI,
+            CaptureDisposition.AWAITING_RESULT,
+            createdAt = 0L,
+        )
+
+        val recreated = flow.createTakePictureUri()
+
+        assertEquals(CAPTURE_URI, recreated.toString())
+        assertTrue(media.deletedUris.contains(CAPTURE_URI))
+        assertEquals(CAPTURE_URI, selection.pending?.uri)
+        assertEquals(CaptureDisposition.AWAITING_RESULT, selection.pending?.disposition)
+    }
+
+    @Test
     fun `recover persisted publish succeeds without deleting original`() = runTest {
         val selection = FakeSelectionRepository(pending = PendingCapture(CAPTURE_URI, CaptureDisposition.PUBLISH))
         val media = FakeMediaRepository()

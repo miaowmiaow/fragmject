@@ -13,6 +13,7 @@ import com.miaowmiaow.core.domain.result.getOrNull
 import com.miaowmiaow.core.domain.session.CookieStore
 import com.miaowmiaow.core.domain.session.SessionCacheCleaner
 import com.miaowmiaow.core.domain.session.SessionExpiryNotifier
+import com.miaowmiaow.core.domain.session.SessionExpirySignal
 import com.miaowmiaow.core.domain.session.SessionHosts
 import com.miaowmiaow.core.domain.text.FontScale
 import com.miaowmiaow.core.domain.usecase.AuthSessionCoordinator
@@ -43,8 +44,8 @@ class DomainContractsTest {
 
     @Test
     fun `session expiry notifier emits to active collector`() = runBlocking {
-        val notifier = SessionExpiryNotifier()
-        val received = mutableListOf<Unit>()
+        val notifier = SessionExpiryNotifier { 42L }
+        val received = mutableListOf<SessionExpirySignal>()
         val job = launch(start = CoroutineStart.UNDISPATCHED) {
             notifier.expired.take(1).toList(received)
         }
@@ -52,7 +53,7 @@ class DomainContractsTest {
         notifier.notifyExpired()
         job.join()
 
-        assertEquals(1, received.size)
+        assertEquals(listOf(SessionExpirySignal(42L)), received)
     }
 
     @Test

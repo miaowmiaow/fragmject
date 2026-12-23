@@ -23,7 +23,15 @@
     <string name="authenticator_account_name_label">账户名</string>
     <string name="authenticator_secret_label">密钥（Base32）</string>
     <string name="authenticator_period_label">周期（秒，默认 30）</string>
-    <string name="authenticator_hotp_hint">HOTP 账户：基于计数器，UI 不提供推进</string>
+    <string name="authenticator_hotp_hint">HOTP 账户：基于计数器，每使用一次计数器递增</string>
+    <string name="authenticator_counter_label">计数器（默认 0）</string>
+    <string name="authenticator_counter_invalid">计数器必须是不小于 0 的整数</string>
+    <string name="authenticator_next_code">下一个</string>
+    <string name="authenticator_hotp_advance_failed">生成下一个验证码失败，请重试</string>
+    <string name="authenticator_secret_invalid_status">密钥无效</string>
+    <string name="authenticator_unreadable_status">无法读取，请删除后重新添加</string>
+    <string name="authenticator_export_rejected">%1$d 个账户无效或无法读取，无法导出</string>
+    <string name="authenticator_import_rejected">%1$d 个账户无法识别，未导入</string>
     <string name="authenticator_algorithm">算法</string>
     <string name="authenticator_digits">位数</string>
     <string name="authenticator_digits_option">%1$d 位</string>
@@ -74,4 +82,5 @@
     <string name="authenticator_lock_disable_confirm_title">关闭生物识别锁</string>
     <string name="authenticator_lock_disable_confirm_message">关闭后将不再要求验证身份即可导出账户。确定关闭吗？</string>
     <string name="authenticator_lock_close">关闭</string>
+    <string name="authenticator_lock_save_failed">保存设置失败，请重试</string>
 </resources>

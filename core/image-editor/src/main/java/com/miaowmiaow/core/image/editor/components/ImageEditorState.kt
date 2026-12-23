@@ -374,6 +374,13 @@ class ImageEditorState {
     fun release() {
         loadJob?.cancel()
         loadJob = null
+        // 只在 release 阶段回收本状态自己持有的位图；调用方传入的源图 / 贴纸位图不回收
+        mosaicBitmap?.takeIf { !it.isRecycled }?.recycle()
+        mosaicBitmap = null
+        mosaicLayer.release()
+        graffitiLayer.release()
+        stickerLayers.clear()
+        if (binIcon.isRecycled.not()) binIcon.recycle()
     }
 
     fun initBitmap() {

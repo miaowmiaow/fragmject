@@ -12,6 +12,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,12 +37,17 @@ internal fun AuthenticatorLockSettingsDialog(
     viewModel: AuthenticatorLockSettingsViewModel = hiltViewModel(),
 ) {
     val enabled by viewModel.enabled.collectAsStateWithLifecycle()
+    val saveFailed by viewModel.saveFailed.collectAsStateWithLifecycle()
     val canAuthenticate = remember { viewModel.canAuthenticate() }
     // 在组合期取字符串：回调里读 LocalContext 的资源不感知配置变化
     val canceledText = stringResource(R.string.authenticator_lock_canceled)
     val lockoutText = stringResource(R.string.authenticator_lock_lockout)
     val unavailableText = stringResource(R.string.authenticator_lock_unavailable)
+    val saveFailedText = stringResource(R.string.authenticator_lock_save_failed)
     var errorText by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(saveFailed) {
+        if (saveFailed) errorText = saveFailedText
+    }
     /** null=无待处理动作；true=开启；false=关闭。 */
     var pendingEnable by remember { mutableStateOf<Boolean?>(null) }
 

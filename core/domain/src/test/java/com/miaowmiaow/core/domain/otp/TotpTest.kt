@@ -25,6 +25,30 @@ class TotpTest {
     }
 
     @Test
+    fun `matches RFC 6238 SHA256 and SHA512 vectors`() {
+        // 密钥按 RFC：SHA1/SHA256 取 20 字节，SHA512 取 64 字节
+        val sha256Secret = "12345678901234567890123456789012".toByteArray(Charsets.US_ASCII)
+        val sha512Secret = "1234567890123456789012345678901234567890123456789012345678901234"
+            .toByteArray(Charsets.US_ASCII)
+        assertEquals(
+            "46119246",
+            Totp.generate(sha256Secret, 59_000L, 30, 8, OtpAlgorithm.SHA256),
+        )
+        assertEquals(
+            "90693936",
+            Totp.generate(sha512Secret, 59_000L, 30, 8, OtpAlgorithm.SHA512),
+        )
+        assertEquals(
+            "68084774",
+            Totp.generate(sha256Secret, 1111111109_000L, 30, 8, OtpAlgorithm.SHA256),
+        )
+        assertEquals(
+            "25091201",
+            Totp.generate(sha512Secret, 1111111109_000L, 30, 8, OtpAlgorithm.SHA512),
+        )
+    }
+
+    @Test
     fun `six digit code takes the low 6 digits`() {
         assertEquals("287082", totpAt(59))
         assertEquals("081804", totpAt(1111111109))

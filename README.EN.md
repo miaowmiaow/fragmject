@@ -8,7 +8,7 @@ At first glance learning Kotlin was quite difficult, tutorials and videos focuse
 Fragmject is designed as an easy starting point for those new to programming with Kotlin and Jetpack Compose. By leveraging these technologies we are able to create a fully featured production ready application that adheres strictly to best practices outlined by Google themselves. Fragmject avoids complex business logic or unnecessary layers of abstraction; it simply implements everything according to how you would do so in real life projects following official guidelines provided by Android Developers website. Code is concise yet comprehensive making it straightforward even for someone without any prior experience. It will help you understand design patterns employed elsewhere alongside various techniques used for dependency injection and view binding.
 
 ### Tech Stack
-- **Language**: Kotlin 2.4.x + Compose
+- **Language**: Kotlin 2.5.0 + Compose
 - **Architecture**: MVVM / MVI hybrid, multi-module (`core` + `feature` + `app`)
 - **Navigation**: Navigation 3 (`NavBackStack` + `NavDisplay`)
 - **UI**: Material 3 + WindowSizeClass adaptive layout
@@ -29,7 +29,7 @@ By working through this project you'll gain valuable insights into several areas
 - **JDK 25 (aligned with CI).** The convention plugins in `build-logic`, module `compileOptions`, and detekt still target JVM 21, but Gradle must run on **JDK 25** (pinned in `.java-version`; CI uses Temurin 25). In Android Studio, choose `Android Studio default JDK` under `Settings > Build Tools > Gradle` (the bundled JBR 25 qualifies); on the command line, point `JAVA_HOME` at JDK 25. JDKs older than 21 fail at configuration time with `requires at least JVM runtime version 21`; JDK 21–24 may build but will diverge from CI runtime behavior (regex stack depth, detekt type resolution, etc.). The project does not configure a Gradle toolchain resolver or pin an exact patch version: local and CI share the same Java major version, while JBR/Temurin patch differences are allowed.
 - **Android SDK:** `compileSdkVersion` is 37 with `compileSdkMinorVersion=1` (i.e. android-37.1 — Compose 1.13 requires ≥ 37.1), `targetSdkVersion` is 37, and `minSdkVersion` is 26 (see `config.properties`). Install the **Android 37.1** platform in SDK Manager.
 - **NDK and CMake:** the `:security` module builds native code, so install NDK `28.2.13676358` and CMake `3.22.1` (`ndkVersion` / `cmakeVersion` in `config.properties`).
-- **Toolchain:** Gradle 9.8.1 (downloaded automatically by the wrapper), AGP 9.5.3 and Kotlin 2.4.21, all maintained in `gradle/libs.versions.toml`.
+- **Toolchain:** Gradle 9.9.3 (downloaded automatically by the wrapper), AGP 9.5.3 and Kotlin 2.5.0, all maintained in `gradle/libs.versions.toml`.
 - **Signing:** `keystore.properties` / `keystore.key` in the repository are **test-only** keys and are committed on purpose. Use a separate private keystore for real releases.
 - **CI** (`.github/workflows/ci.yml`) runs on pull requests and the main branch: credential scan, module dependency guard and Compose stability check, unit tests, coverage report and gates, `lintDebug`, `detekt`, and `assembleDebug`.
 
@@ -88,7 +88,7 @@ If you prefer a codebase with less abstraction and more straightforward code to 
 |  |  ├── api                                       API layer (NavKey definitions)
 |  |  └── impl                                      implementation layer (Screen / ViewModel)
 |  ├── auth                                         login / signup
-|  ├── authenticator                                OTP (account management / Keystore-encrypted secret)
+|  ├── otp                                          OTP (account management / Keystore-encrypted secret)
 |  ├── collection                                   favorites / shares
 |  ├── demo                                         component demos (calendar / wheel picker / nested scroll etc.)
 |  ├── home                                         home (Home / Nav / Project / System / My)

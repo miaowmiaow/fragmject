@@ -34,6 +34,13 @@ class AuthenticatorExportQrEdgeCaseTest {
             override suspend fun addAll(accounts: List<OtpAccount>): List<Long> = emptyList()
             override suspend fun update(account: OtpAccount) = Unit
             override suspend fun delete(id: Long) = Unit
+            override suspend fun swapSortOrder(
+                firstId: Long,
+                firstOrder: Int,
+                secondId: Long,
+                secondOrder: Int,
+            ) = Unit
+            override suspend fun advanceHotpCounter(id: Long, expected: Long): Boolean = false
         }
         val viewModel = AuthenticatorExportQrViewModel(repository)
         viewModel.setSelection(accounts.map { it.id }, batch = true)

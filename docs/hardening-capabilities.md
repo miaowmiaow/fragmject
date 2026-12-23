@@ -1,18 +1,18 @@
 # 加固能力说明
 
-应用的安全加固由顶层 `:security` 模块（`com.example.security`，native 库 `libappsecurity.so`）与构建期插件共同提供，覆盖签名/篡改防护、SO 保护、运行环境检测、字符串加密、资源混淆、DEX 壳与字段级数据加密。DEX 壳的构建、发布与排障见 [`dex-shell-handover.md`](./dex-shell-handover.md)。
+应用的安全加固由顶层 `:security` 模块（`com.miaowmiaow.security`，native 库 `libappsecurity.so`）与构建期插件共同提供，覆盖签名/篡改防护、SO 保护、运行环境检测、字符串加密、资源混淆、DEX 壳与字段级数据加密。DEX 壳的构建、发布与排障见 [`dex-shell-handover.md`](./dex-shell-handover.md)。
 
 ## 能力总览
 
-| 能力 | 实现 | 入口 / 默认状态 | 生效范围 |
-|---|---|---|---|
-| 签名与篡改防护（H1） | 期望证书摘要编译进 so；native 守护线程复验；Java 检测引擎 | release 默认生效；`SecurityConfig.expectedSignatureSha256` 仅作 JVM 回退 | release；debug 由宿主不安装 |
-| SO 保护（H3） | release strip；`JNI_OnLoad + RegisterNatives`；`.text`/`.rodata` 逐页 CRC；RWX 检测；Frida/Root 特征下沉 native | 默认生效；`SecurityCheck.PLT_HOOK` 默认关闭 | release |
-| 运行环境检测（H5） | `SecurityGuard` / `SecurityConfig`；命中统一为 `SecurityHit(reason, severity)` | Root/模拟器默认 `Action.WARN`，可配置为 `BLOCK`；CRITICAL 直接终止 | release |
-| 字符串加密（H2） | ASM 插桩 + 类内解密 | `-PenableStringFog=true`；密钥 `-PstringFogKey=<十进制>` | 开启后的构建 |
-| 资源混淆（H4） | aapt2 缩短资源路径后处理并重签 | `-PenableResObf=true` → `app-release-resobf.apk` | 开启后的构建 |
-| DEX 壳（H6） | 业务 dex 加密为载荷 + 最小壳 dex；内存加载 + 替换 `LoadedApk.mClassLoader` | `-PenableDexShell=true` → `app-release-shell.apk` | 开启后的构建 |
-| 字段级加密 | `KeystoreSecretCipher`（AES-256-GCM，Keystore 持有密钥、随机 IV）；`UserFieldCipher` | 默认生效 | 运行期本地数据 |
+| 能力                 | 实现                                                                                                            | 入口 / 默认状态                                                          | 生效范围                    |
+|----------------------|-----------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|-----------------------------|
+| 签名与篡改防护（H1） | 期望证书摘要编译进 so；native 守护线程复验；Java 检测引擎                                                       | release 默认生效；`SecurityConfig.expectedSignatureSha256` 仅作 JVM 回退 | release；debug 由宿主不安装 |
+| SO 保护（H3）        | release strip；`JNI_OnLoad + RegisterNatives`；`.text`/`.rodata` 逐页 CRC；RWX 检测；Frida/Root 特征下沉 native | 默认生效；`SecurityCheck.PLT_HOOK` 默认关闭                              | release                     |
+| 运行环境检测（H5）   | `SecurityGuard` / `SecurityConfig`；命中统一为 `SecurityHit(reason, severity)`                                  | Root/模拟器默认 `Action.WARN`，可配置为 `BLOCK`；CRITICAL 直接终止       | release                     |
+| 字符串加密（H2）     | ASM 插桩 + 类内解密                                                                                             | `-PenableStringFog=true`；密钥 `-PstringFogKey=<十进制>`                 | 开启后的构建                |
+| 资源混淆（H4）       | aapt2 缩短资源路径后处理并重签                                                                                  | `-PenableResObf=true` → `app-release-resobf.apk`                         | 开启后的构建                |
+| DEX 壳（H6）         | 业务 dex 加密为载荷 + 最小壳 dex；内存加载 + 替换 `LoadedApk.mClassLoader`                                      | `-PenableDexShell=true` → `app-release-shell.apk`                        | 开启后的构建                |
+| 字段级加密           | `KeystoreSecretCipher`（AES-256-GCM，Keystore 持有密钥、随机 IV）；`UserFieldCipher`                            | 默认生效                                                                 | 运行期本地数据              |
 
 统一旁路：`-PdisableHardening=true` 关闭全部构建期加固项（含 `:security` 默认开启的 StringFog），用于升级 AGP/Kotlin/ASM 时先出未插桩基线包定位问题。
 
@@ -70,7 +70,7 @@
   - `user` 表的 `username` / `nickname` / `icon` 使用同一 Keystore 密钥按字段加密（密文带 `v1:` 前缀 + Base64）；解密失败降级为 `null`。未迁移的旧明文行在下次登录/资料刷新时被密文覆盖。
   - 登录令牌与密码不写入应用数据库；登录态由系统 WebView Cookie 维护，`User.token` 标 `@Ignore`。
 - **明文范围**：收藏、搜索历史、KV、文章与导航缓存等 Room 数据，以及图片缓存，均为应用私有目录明文。WebView 缓存不加密，依靠身份分区、落盘闸门、登出清理目录隔离。
-- **应用锁**：`feature:authenticator` 的生物识别锁是 UI 闸门（防止已解锁设备被他人打开验证器），不改变 Keystore 密钥绑定，不提供“设备被攻破后不可读”的保证。
+- **应用锁**：`feature:otp` 的生物识别锁是 UI 闸门（防止已解锁设备被他人打开验证器），不改变 Keystore 密钥绑定，不提供“设备被攻破后不可读”的保证。
 - **新增敏感字段规则**：本地新增 token、支付凭证、生物识别等敏感字段时，只对该字段使用 Keystore 包装，不做全库加密。
 
 ## 发布与构建入口

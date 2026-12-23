@@ -1,132 +1,10 @@
 // 完整性校验：so 段 CRC、libc 代码段 CRC（自 security.cpp 拆出，逻辑不变）。
 
 #include "sec_common.h"
+#include "sec_elf.h"
 #include "sec_jni.h"
 
 namespace {
-
-
-/**
- * 从磁盘 ELF 中读取指定 section 的 header。
- *
- * 为什么手写 ELF 解析而不是调用 dl_iterate_phdr / 系统 API：
- * - 我们需要的是「磁盘文件里 .text 的偏移与大小」，用于和内存内容做逐字节比较；
- *   dl_iterate_phdr 只给运行时段信息，拿不到文件偏移；
- * - 自己解析 section table 只依赖 <elf.h>，不引入额外依赖，32/64 位通吃。
- *
- * 实现要点：
- * - 整个 ELF 读入内存后再解析，避免多次 seek；
- * - 所有偏移都做边界检查，防止损坏/恶意的 so 导致越界读崩溃；
- * - 只读 section header，不执行、不加载任何代码。
- *
- * @param out         输出参数：命中的 section header。
- * @param elfPath     磁盘上的 ELF 路径（如 /system/lib64/libc.so）。
- * @param sectionName 目标 section 名（如 ".text"）。
- * @return 找到并成功写入 [out] 时返回 true。
- */
-bool getElfSection(ElfW(Shdr) *out, const char *elfPath, const char *sectionName) {
-    FILE *fp = fopen(elfPath, "rb");
-    if (fp == nullptr) {
-        return false;
-    }
-
-    // 取文件大小，并把读指针复位到开头。
-    if (fseek(fp, 0, SEEK_END) != 0) {
-        fclose(fp);
-        return false;
-    }
-    const long size = ftell(fp);
-    if (size <= 0 || fseek(fp, 0, SEEK_SET) != 0) {
-        fclose(fp);
-        return false;
-    }
-
-    std::vector<std::uint8_t> data(static_cast<std::size_t>(size));
-    const std::size_t read = fread(data.data(), 1, data.size(), fp);
-    fclose(fp);
-    // 读到的字节数必须与文件大小一致，且至少能容纳一个 ELF header。
-    if (read != data.size() || data.size() < sizeof(ElfW(Ehdr))) {
-        return false;
-    }
-
-    const auto *ehdr = reinterpret_cast<const ElfW(Ehdr) *>(data.data());
-    // ELF magic 校验：拒绝非 ELF 文件，避免把任意文件当 so 解析。
-    if (std::memcmp(ehdr->e_ident, ELFMAG, SELFMAG) != 0) {
-        return false;
-    }
-    // section table 必须存在，且 string table 索引必须在合法范围内。
-    if (ehdr->e_shoff == 0 || ehdr->e_shnum == 0 || ehdr->e_shstrndx >= ehdr->e_shnum) {
-        return false;
-    }
-
-    const auto *shdr = reinterpret_cast<const ElfW(Shdr) *>(data.data() + ehdr->e_shoff);
-    // e_shstrndx 指向「存放 section 名字的字符串表」这一节的 header。
-    const auto *shstr = shdr + ehdr->e_shstrndx;
-    if (shstr->sh_offset >= data.size()) {
-        return false;
-    }
-
-    const char *shstrData = reinterpret_cast<const char *>(data.data() + shstr->sh_offset);
-    // 遍历 section table，按名字精确匹配（strcmp，避免 ".text" 误匹配 ".text.foo"）。
-    for (int i = 0; i < ehdr->e_shnum; ++i) {
-        const char *name = shstrData + shdr[i].sh_name;
-        if (std::strcmp(name, sectionName) == 0) {
-            *out = shdr[i];
-            return true;
-        }
-    }
-    return false;
-}
-
-
-/**
- * 在 /proc/self/maps 中按 basename 反查 so 的完整路径。
- *
- * 使用场景：`dladdr` 返回的 `dli_fname` 绝大多数情况下是绝对路径，
- * 但在少数环境（如某些加载器/虚拟化方案）下可能是相对路径或空串，
- * 此时需要从 maps 里找出该 so 的真实磁盘路径，才能打开文件做 CRC 比对。
- *
- * 实现：逐行取「最后一个空格之后」的内容作为路径，再比较 basename。
- * maps 行格式形如：
- *   7f...-7f... r-xp 00000000 fd:00 1234 /system/lib64/libc.so
- *
- * @return 找到时返回完整路径；否则返回空串（调用方据此跳过 CRC 校验，不误杀）。
- */
-std::string findSoPath(const std::string &baseName) {
-    FILE *fp = fopen(lit::kProcSelfMaps.str().c_str(), "r");
-    if (fp == nullptr) {
-        return {};
-    }
-
-    char line[512];
-    std::string result;
-    while (fgets(line, sizeof(line), fp) != nullptr) {
-        // 路径是每行最后一个空格之后的部分；没有空格说明这行没有路径（匿名段）。
-        char *lastSpace = std::strrchr(line, ' ');
-        if (lastSpace == nullptr) {
-            continue;
-        }
-
-        std::string path(lastSpace + 1);
-        // 去掉行尾的 \n / \r。
-        while (!path.empty() && (path.back() == '\n' || path.back() == '\r')) {
-            path.pop_back();
-        }
-        if (path.empty()) {
-            continue;
-        }
-
-        // 比较 basename，避免把 /apex/.../libc.so 与 /system/.../libc.so 混淆。
-        const std::size_t slash = path.find_last_of('/');
-        const std::string base = (slash == std::string::npos) ? path : path.substr(slash + 1);
-        if (base == baseName) {
-            result = path;
-            break;
-        }
-    }
-    fclose(fp);
-    return result;
-}
 
 
 /**
@@ -138,21 +16,6 @@ std::string findSoPath(const std::string &baseName) {
  *
  * @return 0=一致；1=不一致；-1=无法校验（文件/段缺失、自身基址拿不到）。
  */
-/**
- * 逐页比对「磁盘 section」与「内存 section」的 CRC32。
- *
- * 为什么从「整段一次 CRC」改成逐页：
- * - 整段 CRC 只能回答「有没有变」，逐页能定位**哪一页**变了（排查 hook 时这个信息最关键）；
- * - CRC32 可构造碰撞，逐页把「让整段 CRC 相同」的难度提高到「每一页都要相同」；
- * - 页粒度天然对齐 inline hook 的写入方式（mprotect 一页 → 改几个字节 → 恢复）。
- *
- * 同时检查自身映射里是否出现 **可写 + 可执行** 段：inline hook 常把 .text 改成 rw- 再改回，
- * 若攻击者忘了恢复、或故意留下 rwx，这也是一条确定的证据。
- *
- * @return 0=一致；1=不一致（被改）；-1=无法校验
- */
-bool isCodeRegionWritable(const void *codeAddr);
-
 int verifySectionCrc(const std::string &soPath, const std::string &sectionName, bool checkExecPerms) {
     // 用本文件内的 crc32Update 反查「自身 so」的加载基址。
     // 该函数在匿名 namespace 中（内部链接），但地址仍然有效，dladdr 能解析出所属 so。
@@ -170,6 +33,19 @@ int verifySectionCrc(const std::string &soPath, const std::string &sectionName, 
 
     FILE *fp = fopen(soPath.c_str(), "rb");
     if (fp == nullptr) {
+        return -1;
+    }
+    // 先以防溢出的方式校验节数据落在文件范围内，再 fseek / 分配内存
+    if (fseek(fp, 0, SEEK_END) != 0) {
+        fclose(fp);
+        return -1;
+    }
+    const long fileEnd = ftell(fp);
+    if (fileEnd < 0 ||
+        static_cast<std::uint64_t>(section.sh_offset) > static_cast<std::uint64_t>(fileEnd) ||
+        static_cast<std::uint64_t>(section.sh_size) >
+            static_cast<std::uint64_t>(fileEnd) - static_cast<std::uint64_t>(section.sh_offset)) {
+        fclose(fp);
         return -1;
     }
     if (fseek(fp, static_cast<long>(section.sh_offset), SEEK_SET) != 0) {
@@ -265,46 +141,6 @@ int verifySectionCrc(const std::string &soPath, const std::string &sectionName, 
     return 0;
 }
 
-
-/**
- * 代码段所在映射是否「可写 + 可执行」。
- *
- * 为什么按**地址**判断而不是按文件名匹配 /proc/self/maps：
- * Android 10+ 默认 `extractNativeLibs=false`，so 直接从 APK 内 mmap，
- * maps 里的路径是 `.../base.apk`，根本不含 `libappsecurity.so` —— 按文件名匹配会永远失败
- * （实测：rwx 探针把页改成 rwx，按文件名的版本一次都没检出）。
- *
- * 现在的做法：用本文件内函数地址反查它落在 maps 的哪个区间，再看该区间的权限。
- * 这样无论 so 是解压到磁盘还是从 APK mmap，都能正确判定。
- *
- * @param codeAddr 自身代码段的某个地址（内部链接函数即可）
- * @return true=该映射同时具备 w 与 x
- */
-bool isCodeRegionWritable(const void *codeAddr) {
-    const auto addr = reinterpret_cast<std::uintptr_t>(codeAddr);
-    FILE *fp = fopen(lit::kProcSelfMaps.str().c_str(), "r");
-    if (fp == nullptr) {
-        return false;
-    }
-    char line[1024];
-    bool writable = false;
-    while (fgets(line, sizeof(line), fp) != nullptr) {
-        unsigned long start = 0;
-        unsigned long end = 0;
-        char perms[8] = {0};
-        if (std::sscanf(line, "%lx-%lx %7s", &start, &end, perms) < 3) {
-            continue;
-        }
-        if (addr < start || addr >= end) {
-            continue;
-        }
-        // perms[1] == 'w' 且 perms[2] == 'x'：可写可执行，正常 ELF 不会出现
-        writable = (perms[1] == 'w' && perms[2] == 'x');
-        break;
-    }
-    fclose(fp);
-    return writable;
-}
 
 }  // namespace
 

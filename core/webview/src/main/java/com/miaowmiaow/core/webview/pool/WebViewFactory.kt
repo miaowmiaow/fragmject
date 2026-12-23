@@ -28,6 +28,8 @@ internal fun createConfiguredWebView(context: Context): WebView {
     val webSettings = webView.settings
     webSettings.setSupportZoom(true)
     webSettings.allowFileAccess = false
+    // 网页不可通过 content:// 访问本地/应用内容提供者（与 allowFileAccess=false 同一收敛面）
+    webSettings.allowContentAccess = false
     webSettings.cacheMode = WebSettings.LOAD_DEFAULT
     webSettings.domStorageEnabled = true
     webSettings.javaScriptEnabled = true

@@ -3,6 +3,7 @@
 import com.miaowmiaow.convention.security.FragmjectSecurityConfigExtension
 import com.miaowmiaow.convention.loadConfigProperties
 import com.miaowmiaow.convention.loadKeystoreProperties
+import com.miaowmiaow.convention.policy.isHardeningEnabled
 
 
 plugins {
@@ -41,7 +42,7 @@ val matrixAbi: String? = providers.gradleProperty("matrixAbi").orNull
  * 同时 build-logic 会注册 packShellRelease 把产物打成壳。
  * 两者必须成对出现，否则会得到「manifest 指向不存在的类」的包。
  */
-val dexShellEnabled = providers.gradleProperty("enableDexShell").map(String::toBoolean).getOrElse(false)
+val dexShellEnabled = isHardeningEnabled("enableDexShell", default = false)
 
 val keystoreProperties = loadKeystoreProperties()
 

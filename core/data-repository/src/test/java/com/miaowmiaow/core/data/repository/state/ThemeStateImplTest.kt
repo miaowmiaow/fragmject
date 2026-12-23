@@ -23,7 +23,7 @@ class ThemeStateImplTest {
 
     private class FakeThemeRepository(private val themes: Flow<Boolean>) : ThemeRepository {
         override fun observeDarkTheme(): Flow<Boolean> = themes
-        override suspend fun setDarkTheme(dark: Boolean) = error("unused")
+        override suspend fun setDarkTheme(dark: Boolean): Boolean = error("unused")
     }
 
     private fun <T> withState(themes: Flow<Boolean>, block: suspend (ThemeStateImpl) -> T): T {

@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.miaowmiaow.core.android.platform.app.AppCoroutineScope
+import com.miaowmiaow.core.webview.ui.PooledWebChromeClient
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.WeakHashMap
 import javax.inject.Inject
@@ -173,11 +174,15 @@ internal class WebViewPoolManager @Inject constructor(
         if (cached != null) {
             webView = cached
             reuseFromKeepAlive = true
+            // 与进入 keep-alive 时的 onPause 配对；spare 实例从未暂停，不能误调 onResume
+            webView.onResume()
         } else {
             webView = spareSlot.take() ?: createConfiguredWebView(context)
             reuseFromKeepAlive = false
         }
         (webView.context as? MutableContextWrapper)?.baseContext = context
+        // 解绑前先退出全屏（幂等），避免 onCustomViewHidden 丢失或回调留到下一页
+        exitCustomView(webView)
         detachCallbacks(webView)
         if (!reuseFromKeepAlive && webView.url != url) {
             // 仅在"非 keep-alive 复用"路径上才清历史；keep-alive 命中时保留 WebView 现有状态
@@ -200,6 +205,8 @@ internal class WebViewPoolManager @Inject constructor(
      */
     override fun recycle(webView: WebView) {
         try {
+            // 回收前先退出全屏（幂等），必须早于 detachCallbacks 置空 webChromeClient
+            exitCustomView(webView)
             detachCallbacks(webView)
             (webView.context as? MutableContextWrapper)?.let { wrapper ->
                 wrapper.baseContext = wrapper.baseContext.applicationContext
@@ -219,6 +226,9 @@ internal class WebViewPoolManager @Inject constructor(
                     // 同 url 旧实例淘汰
                     destroyQuietly(previous)
                 }
+                // 进入 keep-alive 后尽量暂停后台页面（动画 / 地理定位等）；不承诺停止 JS 或音视频，
+                // 且禁用进程全局的 pauseTimers()，避免影响其他页面
+                webView.onPause()
                 trimKeepAlivePool()
             } else if (spareSlot.storeIfEmpty(webView)) {
                 webView.stopLoading()
@@ -232,6 +242,11 @@ internal class WebViewPoolManager @Inject constructor(
         } catch (e: LinkageError) {
             Log.e(TAG, "recycle failed (linkage)", e)
         }
+    }
+
+    /** 若实例上还挂着池化的 ChromeClient，先退出全屏再解绑。 */
+    private fun exitCustomView(webView: WebView) {
+        (webView.webChromeClient as? PooledWebChromeClient)?.exitCustomView()
     }
 
     /** 解绑父容器并清掉残留回调闭包，避免上一个页面的 client / listener 污染当前页。 */
@@ -301,8 +316,14 @@ internal class WebViewPoolManager @Inject constructor(
     override fun releaseAll() {
         try {
             sessionEpoch++
-            spareSlot.clear()?.let { destroyQuietly(it) }
-            keepAlivePool.values.forEach { destroyQuietly(it) }
+            spareSlot.clear()?.let {
+                exitCustomView(it)
+                destroyQuietly(it)
+            }
+            keepAlivePool.values.forEach {
+                exitCustomView(it)
+                destroyQuietly(it)
+            }
             keepAlivePool.clear()
         } catch (e: Exception) {
             Log.e(TAG, "releaseAll failed", e)

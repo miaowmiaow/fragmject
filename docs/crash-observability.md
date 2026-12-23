@@ -111,11 +111,11 @@ CI：`.github/workflows/release-weekly.yml` 以 `-PbuildId=${GITHUB_SHA}` 构建
 
 ## debug 崩溃探针
 
-`CrashProbeActivity` 仅存在于 debug 源集（`com.example.fragmject.app.devtools.CrashProbeActivity`，debug manifest `exported=true`），不进入 release。
+`CrashProbeActivity` 仅存在于 debug 源集（`com.miaowmiaow.app.devtools.CrashProbeActivity`，debug manifest `exported=true`），不进入 release。
 
 ```bash
-PKG=com.example.fragment.project
-PROBE=$PKG/com.example.fragmject.app.devtools.CrashProbeActivity
+PKG=com.miaowmiaow.fragment.project
+PROBE=$PKG/com.miaowmiaow.app.devtools.CrashProbeActivity
 
 adb shell am start -n $PROBE --es action crash             # 主线程 Java 崩溃（含合成脱敏样例）
 adb shell am start -n $PROBE --es action background_crash  # 后台线程 Java 崩溃

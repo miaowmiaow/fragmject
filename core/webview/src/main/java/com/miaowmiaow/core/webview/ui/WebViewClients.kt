@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.util.Log
 import android.view.View
 import android.webkit.PermissionRequest
-import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -23,7 +22,8 @@ internal class WebViewCallbacks(
     var url: String,
     var onProgress: (Float) -> Unit = {},
     var onTitle: (String?) -> Unit = {},
-    var onCustomView: (View?) -> Unit = {},
+    /** 全屏视图回调：view 非空时展示全屏层；exit 用于请求退出全屏（调用 onCustomViewHidden）。 */
+    var onCustomView: (view: View?, exit: () -> Unit) -> Unit = { _, _ -> },
     var onPermissionRequest: (PermissionRequest?) -> Unit = {},
     var onPermissionRequestCanceled: (PermissionRequest?) -> Unit = {},
     var shouldOverrideUrl: (String) -> Unit = {},
@@ -43,8 +43,21 @@ internal class PooledWebChromeClient(
     /** 每个 url 仅注入一次脚本，避免 onProgress 反复回调时重复注入。 */
     private var injectedForUrl: String? = null
 
+    /** 当前全屏视图的退出回调；只在「展示 → 隐藏」之间有效，取出后立即置空保证只调一次。 */
+    private var customViewCallback: CustomViewCallback? = null
+
     fun resetInjection() {
         injectedForUrl = null
+    }
+
+    /**
+     * 主动退出全屏：取出并清空保存的回调，再调用 onCustomViewHidden。
+     * 幂等：没有正在展示的全屏视图时为空操作。
+     */
+    fun exitCustomView() {
+        val callback = customViewCallback ?: return
+        customViewCallback = null
+        callback.onCustomViewHidden()
     }
 
     override fun onProgressChanged(view: WebView, newProgress: Int) {
@@ -65,12 +78,16 @@ internal class PooledWebChromeClient(
 
     override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
         super.onShowCustomView(view, callback)
-        callbacks.onCustomView(view)
+        customViewCallback = callback
+        callbacks.onCustomView(view) { exitCustomView() }
     }
 
     override fun onHideCustomView() {
         super.onHideCustomView()
-        callbacks.onCustomView(null)
+        // 页面或系统主动退出全屏（如视频控件上的按钮）：只清空保存的回调，
+        // 不再回调 onCustomViewHidden（避免回声），并通知 UI 移除全屏层。
+        customViewCallback = null
+        callbacks.onCustomView(null) {}
     }
 
     override fun onPermissionRequest(request: PermissionRequest?) {
@@ -119,41 +136,52 @@ internal class PooledWebViewClient(
     ): Boolean {
         if (view == null || request == null) return false
         val requestUrl = request.url.toString()
+        // ① 手势触发的 http(s) 导航：交给业务决定是否新开页
         val isUserNavigation = request.hasGesture() &&
             !request.isRedirect &&
-            URLUtil.isNetworkUrl(requestUrl)
+            WebViewCommons.isHttpUrl(requestUrl)
         if (isUserNavigation && requestUrl != callbacks.url) {
             if (!callbacks.interceptUserNavigation) return false
             callbacks.shouldOverrideUrl(requestUrl)
             return true
         }
-        if (!URLUtil.isValidUrl(requestUrl)) {
-            // 外部跳转默认拒绝，仅放行用户手势触发的 tel / mailto / sms（见 WebViewCommons）。
-            // 日志只记 scheme，不记完整 URL，避免跳转参数进入日志。
-            if (WebViewCommons.isExternalIntentAllowed(requestUrl, request.hasGesture())) {
-                try {
-                    view.context.startActivity(Intent(Intent.ACTION_VIEW, request.url))
-                } catch (e: Exception) {
-                    Log.e("WebView", "external intent failed: ${request.url.scheme}", e)
-                }
-            } else {
-                Log.w("WebView", "拒绝外部 scheme 跳转：${request.url.scheme}")
+        // ② 白名单：http(s) 与应用内置 assets 页面直接放行
+        if (WebViewCommons.isLoadableUrl(requestUrl)) return false
+        // ③ 外部 scheme 白名单（仅放行用户手势触发的 tel / mailto / sms）
+        if (WebViewCommons.isExternalIntentAllowed(requestUrl, request.hasGesture())) {
+            try {
+                view.context.startActivity(Intent(Intent.ACTION_VIEW, request.url))
+            } catch (e: Exception) {
+                Log.e("WebView", "external intent failed: ${request.url.scheme}", e)
             }
             return true
         }
-        return false
+        // ④ 子帧额外放行 about / data / blob，避免破坏网页内嵌 iframe
+        if (!request.isForMainFrame) {
+            when (request.url.scheme?.lowercase()) {
+                "about", "data", "blob" -> return false
+            }
+        }
+        // ⑤ 其余（javascript: / file: / content: / intent: / 主帧 about: 等）一律拦截
+        Log.w("WebView", "拒绝导航 scheme：${request.url.scheme}")
+        return true
     }
 
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
         super.onPageStarted(view, url, favicon)
         onReset()
-        callbacks.onUrlChanged(url ?: view.url.orEmpty())
+        val current = url ?: view.url.orEmpty()
+        // callbacks.url 跟随当前页更新，供 Referer 与手势/原地跳转判断使用
+        callbacks.url = current
+        callbacks.onUrlChanged(current)
     }
 
     override fun onPageFinished(view: WebView, url: String?) {
         super.onPageFinished(view, url)
+        val current = url ?: view.url.orEmpty()
+        callbacks.url = current
         callbacks.onCanGoBackChanged(view.canGoBack())
-        callbacks.onUrlChanged(url ?: view.url.orEmpty())
+        callbacks.onUrlChanged(current)
     }
 
     override fun onReceivedError(

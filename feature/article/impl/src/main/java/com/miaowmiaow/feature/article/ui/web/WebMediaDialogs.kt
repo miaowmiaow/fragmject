@@ -1,9 +1,6 @@
 package com.miaowmiaow.feature.article.ui.web
 
 import android.Manifest
-import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,9 +11,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
-import com.miaowmiaow.core.ui.components.StandardDialog
 import androidx.compose.ui.res.stringResource
+import com.miaowmiaow.core.ui.utils.needsLegacyStoragePermission
+import com.miaowmiaow.core.ui.components.StandardDialog
 import com.miaowmiaow.feature.article.impl.R
 import kotlinx.coroutines.flow.Flow
 
@@ -99,15 +96,3 @@ fun WebMediaDialogs(
         onDismiss = { controller.dismissImageDialog() },
     )
 }
-
-/**
- * API ≤28 把图片复制到公共相册需要 `WRITE_EXTERNAL_STORAGE`（manifest 上 `maxSdkVersion=28`）；
- * Android 10 起走 MediaStore，不再需要该权限。
- */
-@Suppress("DEPRECATION")
-private fun needsLegacyStoragePermission(context: Context): Boolean =
-    Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
-        ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.WRITE_EXTERNAL_STORAGE,
-        ) != PackageManager.PERMISSION_GRANTED

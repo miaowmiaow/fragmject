@@ -2,7 +2,6 @@ package com.miaowmiaow.feature.user.ui.setting
 
 import com.miaowmiaow.core.domain.repository.FontScaleRepository
 import com.miaowmiaow.core.domain.repository.ThemeRepository
-import com.miaowmiaow.core.domain.repository.UserRepository
 import com.miaowmiaow.core.domain.result.SimpleResult
 import com.miaowmiaow.core.domain.system.SystemStorage
 import com.miaowmiaow.core.domain.text.FontScale
@@ -14,26 +13,26 @@ import com.miaowmiaow.core.testing.FakeUserRepository
 import com.miaowmiaow.core.testing.MainDispatcherRule
 import com.miaowmiaow.core.ui.text.UiText
 import com.miaowmiaow.feature.user.impl.R
-import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 
 class SettingViewModelEdgeCaseTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `state accessors and collectors populate screen state`() = runTest {
         val user = com.miaowmiaow.core.model.User(id = 1, username = "alice")
@@ -51,10 +50,8 @@ class SettingViewModelEdgeCaseTest {
         assertEquals(16f, viewModel.uiState.value.bodyFontSp, 0.001f)
         assertEquals("12B", viewModel.cacheSizeText.value)
         assertFalse(viewModel.isClearing.value)
+        assertFalse(viewModel.isLoggingOut.value)
         assertEquals(1, storage.refreshCalls)
-        assertEquals(SettingUiState.Loading.user, null)
-        assertFalse(SettingUiState.Loading.darkTheme)
-        assertEquals(FontScale.DEFAULT_BODY_SP, SettingUiState.Loading.bodyFontSp, 0.001f)
 
         viewModel.updateDarkTheme(false)
         viewModel.refreshCacheSize()
@@ -64,6 +61,7 @@ class SettingViewModelEdgeCaseTest {
         assertEquals(2, storage.refreshCalls)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `clear cache without message emits resource failure event`() = runTest {
         val storage = FakeStorage(clearResult = SimpleResult(false, ""))
@@ -76,8 +74,9 @@ class SettingViewModelEdgeCaseTest {
         assertEquals(R.string.user_cache_clear_failed, (event.message as UiText.Res).id)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun `logout cancellation is rethrown and leaves loading state untouched`() = runTest {
+    fun `logout cancellation is rethrown and resets logging out`() = runTest {
         val gateway = FakeAuthGateway().apply {
             logoutBehavior = { throw CancellationException("cancelled") }
         }
@@ -87,7 +86,8 @@ class SettingViewModelEdgeCaseTest {
         advanceUntilIdle()
 
         assertEquals(1, gateway.logoutCalls)
-        assertTrue(viewModel.uiState.value.isLoading)
+        assertFalse(viewModel.isLoggingOut.value)
+        assertTrue(viewModel.uiState.value is SettingUiState.Success)
     }
 
     private fun createViewModel(
@@ -107,16 +107,18 @@ class SettingViewModelEdgeCaseTest {
     private class FakeThemeRepository(initial: Boolean = false) : ThemeRepository {
         private val dark = MutableStateFlow(initial)
         override fun observeDarkTheme(): Flow<Boolean> = dark
-        override suspend fun setDarkTheme(dark: Boolean) {
+        override suspend fun setDarkTheme(dark: Boolean): Boolean {
             this.dark.value = dark
+            return true
         }
     }
 
     private class FakeFontScaleRepository(initial: Float = FontScale.DEFAULT_BODY_SP) : FontScaleRepository {
         private val sp = MutableStateFlow(initial)
         override fun observeBodyFontSp(): Flow<Float> = sp
-        override suspend fun setBodyFontSp(sp: Float) {
+        override suspend fun setBodyFontSp(sp: Float): Boolean {
             this.sp.value = sp
+            return true
         }
     }
 

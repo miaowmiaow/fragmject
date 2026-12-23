@@ -352,6 +352,9 @@ internal class WebResourceCacheManager @Inject constructor(
                 WebHtmlCacheMeta.write(cachePath, fileName, downloaded.responseHeaders.headerValue("Content-Type"))
                 // HTML 缓存无独立淘汰时机，下载成功后同步检查并淘汰超出上限的文件
                 WebCacheEviction.byMtime(cachePath, HTML_CACHE_MAX_FILES, HTML_CACHE_MAX_BYTES)
+            } catch (e: CancellationException) {
+                // 取消原样抛出，与同文件其他协程边界保持一致的取消语义
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Html download failed: ${LogSanitizer.url(url)}", e)
                 tmpFile.delete()

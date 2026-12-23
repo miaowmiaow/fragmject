@@ -20,7 +20,7 @@
 代码简单，内容全面，快速上手，对理解其他项目设计思想和封装技巧也很有帮助。
 
 ### 技术栈
-- **语言**：Kotlin 2.4.x + Compose
+- **语言**：Kotlin 2.5.0 + Compose
 - **架构**：MVVM / MVI 混合，多模块（`core` + `feature` + `app`）
 - **导航**：Navigation 3（`NavBackStack` + `NavDisplay`）
 - **UI**：Material 3 + WindowSizeClass 大屏自适应
@@ -104,7 +104,7 @@
 |  |  ├── api                                       API 层（NavKey 定义）
 |  |  └── impl                                      实现层（Screen / ViewModel）
 |  ├── auth                                         登录 / 注册
-|  ├── authenticator                                动态口令（OTP 账户管理 / 密钥 Keystore 加密）
+|  ├── otp                                          动态口令（OTP 账户管理 / 密钥 Keystore 加密）
 |  ├── collection                                   收藏 / 分享
 |  ├── demo                                         组件 Demo（日历 / 滚轮 / 嵌套滚动等）
 |  ├── home                                         首页（Home / Nav / Project / System / My）
@@ -158,7 +158,7 @@ graph LR
 ### 涉及文件
 - [LocalWindowSizeClass.kt](core/designsystem/src/main/java/com/miaowmiaow/core/designsystem/LocalWindowSizeClass.kt) — `CompositionLocal` 注入 + 便捷扩展
 - [AppNavGraph.kt](app/src/main/java/com/miaowmiaow/app/navigation/AppNavGraph.kt) — Expanded 模式拦截 `NavKey`，传递给 `DetailPane`
-- [MainScreen.kt](feature/home/impl/src/main/java/com/miaowmiaow/feature/home/ui/main/MainScreen.kt) — 三态布局分发 + `DetailPane` 路由
+- [MainScreen.kt](feature/home/impl/src/main/java/com/miaowmiaow/feature/home/ui/shell/MainScreen.kt) — 三态布局分发 + `DetailPane` 路由
 
 ### 使用方式
 ```kotlin
@@ -428,7 +428,7 @@ export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 # 1. 架构守卫：依赖方向 + Compose 稳定性（与单测分开执行只为失败时定位更快，两者都兼容配置缓存）
 ./gradlew verifyModuleDependencies verifyComposeStabilityConfig
 
-# 2. 单元测试（含 app 模块的 33 条架构规则，类名以 Architecture 开头）
+# 2. 单元测试（含 app 模块的 41 条架构规则测试，类名以 Architecture 开头）
 ./gradlew testDebugUnitTest
 
 # 3. 覆盖率报告与门槛（AGP 9 已移除内置覆盖率，由 build-logic 的 JaCoCo 配置提供）

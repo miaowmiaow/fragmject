@@ -11,6 +11,7 @@ import com.miaowmiaow.core.domain.diagnostics.DiagnosticsLogDetail
 import com.miaowmiaow.core.domain.diagnostics.DiagnosticsRepository
 import com.miaowmiaow.core.domain.diagnostics.DiagnosticsState
 import com.miaowmiaow.core.domain.result.SimpleResult
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,16 +33,24 @@ class DiagnosticsRepositoryImpl @Inject constructor() : DiagnosticsRepository {
     override val state: StateFlow<DiagnosticsState> = _state.asStateFlow()
 
     override suspend fun refresh() {
-        val snapshot = withContext(Dispatchers.IO) {
-            val engine = CrashBootstrap.installedOrNull() ?: return@withContext null
-            val logs = engine.listLogs().map { it.toDomain() }
-            DiagnosticsState(
-                captureEnabled = engine.isCaptureEnabled(),
-                logs = logs,
-                totalBytes = logs.sumOf { it.sizeBytes },
-            )
+        try {
+            val snapshot = withContext(Dispatchers.IO) {
+                val engine = CrashBootstrap.installedOrNull() ?: return@withContext null
+                val logs = engine.listLogs().map { it.toDomain() }
+                DiagnosticsState(
+                    captureEnabled = engine.isCaptureEnabled(),
+                    logs = logs,
+                    totalBytes = logs.sumOf { it.sizeBytes },
+                )
+            }
+            if (snapshot != null) _state.value = snapshot
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // 读日志失败不应让调用方协程崩溃，转为可展示的错误态
+            Log.e("DiagnosticsRepository", "refresh failed", e)
+            _state.value = _state.value.copy(loadFailed = true)
         }
-        if (snapshot != null) _state.value = snapshot
     }
 
     override suspend fun setCaptureEnabled(enabled: Boolean): SimpleResult {

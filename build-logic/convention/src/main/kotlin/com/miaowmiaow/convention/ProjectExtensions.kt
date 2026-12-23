@@ -58,7 +58,7 @@ internal fun Project.defaultNamespace(): String =
 /** 加载根目录 config.properties，供各模块 build 脚本复用（消除 app / network 的重复加载）。 */
 fun Project.loadConfigProperties(): Properties =
     Properties().apply {
-        load(FileInputStream(rootProject.file("config.properties")))
+        FileInputStream(rootProject.file("config.properties")).use { load(it) }
     }
 
 /** 根目录 `keystore.properties`（不存在则为空）。app 与 :security 共用，避免两处解析各自漂移。 */

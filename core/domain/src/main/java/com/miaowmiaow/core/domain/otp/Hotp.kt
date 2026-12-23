@@ -16,6 +16,7 @@ object Hotp {
         algorithm: OtpAlgorithm = OtpAlgorithm.SHA1,
         digits: Int = 6,
     ): String {
+        require(secret.isNotEmpty()) { "密钥不能为空" }
         require(digits in 1..10) { "digits 必须在 1..10，实际 $digits" }
         val hash = Mac.getInstance(algorithm.macName).run {
             init(SecretKeySpec(secret, algorithm.macName))

@@ -11,8 +11,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -50,10 +53,19 @@ fun PetSettingScreen(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val onNavigateUp = LocalOnNavigateUp.current
-
+    val snackbarHostState = remember { SnackbarHostState() }
+    val saveFailedText = stringResource(R.string.user_setting_save_failed)
+    LaunchedEffect(Unit) {
+        viewModel.effects.collect { effect ->
+            when (effect) {
+                PetSettingUiEffect.SaveFailed -> snackbarHostState.showSnackbar(saveFailedText)
+            }
+        }
+    }
     TitleScaffold(
         title = stringResource(R.string.user_pet_entry),
         onNavigateUp = onNavigateUp,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         Column(
             modifier = Modifier

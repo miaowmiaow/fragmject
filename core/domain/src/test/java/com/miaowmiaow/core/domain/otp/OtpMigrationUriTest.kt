@@ -1,6 +1,7 @@
 package com.miaowmiaow.core.domain.otp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -85,10 +86,11 @@ class OtpMigrationUriTest {
             ),
         )
 
-        val accounts = OtpMigrationUri.parse(uri)
+        val result = requireNotNull(OtpMigrationUri.parse(uri))
 
-        assertEquals(1, accounts.size)
-        val account = accounts.first()
+        assertEquals(1, result.accounts.size)
+        assertEquals(0, result.rejectedCount)
+        val account = result.accounts.first()
         assertEquals("Example", account.issuer)
         assertEquals("alice@example.com", account.accountName)
         assertEquals(OtpType.TOTP, account.type)
@@ -116,7 +118,7 @@ class OtpMigrationUriTest {
             ),
         )
 
-        val account = OtpMigrationUri.parse(uri).single()
+        val account = requireNotNull(OtpMigrationUri.parse(uri)).accounts.single()
 
         assertEquals("GitHub", account.issuer)
         assertEquals("alice", account.accountName)
@@ -144,11 +146,12 @@ class OtpMigrationUriTest {
             ),
         )
 
-        val accounts = OtpMigrationUri.parse(uri)
+        val result = requireNotNull(OtpMigrationUri.parse(uri))
 
-        assertEquals(2, accounts.size)
-        assertEquals("a1", accounts[0].accountName)
-        assertEquals("a2", accounts[1].accountName)
+        assertEquals(2, result.accounts.size)
+        assertEquals(0, result.rejectedCount)
+        assertEquals("a1", result.accounts[0].accountName)
+        assertEquals("a2", result.accounts[1].accountName)
     }
 
     @Test
@@ -158,17 +161,17 @@ class OtpMigrationUriTest {
         val urlSafe = standard.replace('+', '-').replace('/', '_')
         val encoded = urlSafe.replace("=", "%3D")
 
-        val accounts = OtpMigrationUri.parse("otpauth-migration://offline?data=$encoded")
+        val result = requireNotNull(OtpMigrationUri.parse("otpauth-migration://offline?data=$encoded"))
 
-        assertEquals(1, accounts.size)
-        assertEquals("a", accounts.single().accountName)
+        assertEquals(1, result.accounts.size)
+        assertEquals("a", result.accounts.single().accountName)
     }
 
     @Test
     fun `label without colon is account name only`() {
         val uri = migrationUri(migration(otpParameters(secret = ByteArray(10) { 1 }, name = "plain-account")))
 
-        val account = OtpMigrationUri.parse(uri).single()
+        val account = requireNotNull(OtpMigrationUri.parse(uri)).accounts.single()
 
         assertEquals("", account.issuer)
         assertEquals("plain-account", account.accountName)
@@ -182,26 +185,26 @@ class OtpMigrationUriTest {
         val payload = migration(otpParameters(secret = ByteArray(10) { 1 }, name = "A:a"))
         val data = java.util.Base64.getEncoder().encodeToString(payload)
 
-        assertTrue(OtpMigrationUri.parse("otpauth://totp/A:a?secret=JBSWY3DPEHPK3PXP").isEmpty())
-        assertTrue(OtpMigrationUri.parse("otpauth-migration://batch?data=$data").isEmpty())
-        assertTrue(OtpMigrationUri.parse("otpauth-migration://offline").isEmpty())
-        assertTrue(OtpMigrationUri.parse("otpauth-migration://offline?data=").isEmpty())
+        assertEquals(null, OtpMigrationUri.parse("otpauth://totp/A:a?secret=JBSWY3DPEHPK3PXP"))
+        assertEquals(null, OtpMigrationUri.parse("otpauth-migration://batch?data=$data"))
+        assertEquals(null, OtpMigrationUri.parse("otpauth-migration://offline"))
+        assertEquals(null, OtpMigrationUri.parse("otpauth-migration://offline?data="))
     }
 
     @Test
     fun `rejects corrupt base64 and truncated payload`() {
         // base64 非法字符
-        assertTrue(OtpMigrationUri.parse("otpauth-migration://offline?data=!!!").isEmpty())
+        assertEquals(null, OtpMigrationUri.parse("otpauth-migration://offline?data=!!!"))
 
         // protobuf 声明的长度越界（varint 说 16384 字节但一个字节都没有）
         val truncated = lenDelimited(1, ByteArray(3)) + varint(16384)
         val uri = "otpauth-migration://offline?data=" +
             java.util.Base64.getEncoder().encodeToString(truncated)
-        assertTrue(OtpMigrationUri.parse(uri).isEmpty())
+        assertEquals(null, OtpMigrationUri.parse(uri))
     }
 
     @Test
-    fun `drops accounts without secret`() {
+    fun `counts accounts without secret as rejected`() {
         val uri = migrationUri(
             migration(
                 otpParameters(secret = ByteArray(0), name = "A:no-secret"),
@@ -209,17 +212,64 @@ class OtpMigrationUriTest {
             ),
         )
 
-        val accounts = OtpMigrationUri.parse(uri)
+        val result = requireNotNull(OtpMigrationUri.parse(uri))
 
-        assertEquals(1, accounts.size)
-        assertEquals("ok", accounts.single().accountName)
+        assertEquals(1, result.rejectedCount)
+        assertEquals(1, result.accounts.size)
+        assertEquals("ok", result.accounts.single().accountName)
     }
 
     @Test
-    fun `drops accounts with blank name`() {
+    fun `counts accounts with blank name as rejected`() {
         val uri = migrationUri(migration(otpParameters(secret = ByteArray(10) { 3 }, name = "")))
 
-        assertTrue(OtpMigrationUri.parse(uri).isEmpty())
+        val result = requireNotNull(OtpMigrationUri.parse(uri))
+
+        assertTrue(result.accounts.isEmpty())
+        assertEquals(1, result.rejectedCount)
+    }
+
+    @Test
+    fun `counts accounts with unknown enum as rejected`() {
+        val uri = migrationUri(
+            migration(otpParameters(secret = ByteArray(10) { 4 }, name = "A:bad", algorithm = 4)),
+        )
+
+        val result = requireNotNull(OtpMigrationUri.parse(uri))
+
+        assertTrue(result.accounts.isEmpty())
+        assertEquals(1, result.rejectedCount)
+    }
+
+    @Test
+    fun `unspecified enums fall back to defaults`() {
+        val uri = migrationUri(
+            migration(
+                otpParameters(
+                    secret = ByteArray(10) { 5 },
+                    name = "A:default",
+                    algorithm = 0,
+                    digits = 0,
+                    type = 0,
+                ),
+            ),
+        )
+
+        val account = requireNotNull(OtpMigrationUri.parse(uri)).accounts.single()
+
+        assertEquals(OtpAlgorithm.SHA1, account.algorithm)
+        assertEquals(6, account.digits)
+        assertEquals(OtpType.TOTP, account.type)
+    }
+
+    @Test
+    fun `rejects invalid batch index`() {
+        val payload = migration(
+            otpParameters(secret = ByteArray(10) { 6 }, name = "A:a"),
+            extraFields = varintField(2, 2) + varintField(3, 2),
+        )
+
+        assertEquals(null, OtpMigrationUri.parse(migrationUri(payload)))
     }
 
     // ---- 编码（导出）与往返 ----
@@ -240,7 +290,7 @@ class OtpMigrationUriTest {
         val source = account(1)
 
         val uris = OtpMigrationUri.generate(listOf(source), batchId = 42)
-        val parsed = uris.flatMap { OtpMigrationUri.parse(it) }
+        val parsed = uris.flatMap { requireNotNull(OtpMigrationUri.parse(it)).accounts }
 
         assertEquals(1, uris.size)
         assertEquals(1, parsed.size)
@@ -269,7 +319,7 @@ class OtpMigrationUriTest {
         val source = account(2, type = OtpType.HOTP).copy(digits = 8, algorithm = OtpAlgorithm.SHA256)
 
         val restored = OtpMigrationUri.generate(listOf(source), batchId = 1)
-            .flatMap { OtpMigrationUri.parse(it) }
+            .flatMap { requireNotNull(OtpMigrationUri.parse(it)).accounts }
             .single()
 
         assertEquals(OtpType.HOTP, restored.type)
@@ -293,14 +343,28 @@ class OtpMigrationUriTest {
             )
         }
         // 所有批次合起来必须无遗漏、无重复，且保持导入顺序
-        assertEquals(sources.map { it.accountName }, uris.flatMap { OtpMigrationUri.parse(it) }.map { it.accountName })
+        assertEquals(
+            sources.map { it.accountName },
+            uris.flatMap { requireNotNull(OtpMigrationUri.parse(it)).accounts }.map { it.accountName },
+        )
     }
 
     @Test
-    fun `generate skips accounts with invalid secret and returns empty for empty input`() {
+    fun `generate rejects accounts with invalid secret and returns empty for empty input`() {
         val invalid = account(1).copy(secret = "not-base32!")
 
-        assertTrue(OtpMigrationUri.generate(listOf(invalid), batchId = 1).isEmpty())
+        assertThrows(IllegalArgumentException::class.java) {
+            OtpMigrationUri.generate(listOf(invalid), batchId = 1)
+        }
         assertTrue(OtpMigrationUri.generate(emptyList(), batchId = 1).isEmpty())
+    }
+
+    @Test
+    fun `generate rejects unreadable accounts`() {
+        val unreadable = account(1).copy(unreadable = true, secret = "")
+
+        assertThrows(IllegalArgumentException::class.java) {
+            OtpMigrationUri.generate(listOf(unreadable), batchId = 1)
+        }
     }
 }

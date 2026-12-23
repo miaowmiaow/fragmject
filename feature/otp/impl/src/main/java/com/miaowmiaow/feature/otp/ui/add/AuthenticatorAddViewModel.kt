@@ -33,8 +33,11 @@ data class AuthenticatorAddUiState(
     /** 周期输入框的原始文本，保存时才解析为 [period]；允许中间态为空。 */
     val periodText: String = "30",
     val type: OtpType = OtpType.TOTP,
+    /** HOTP counter 输入框的原始文本；与周期输入互不复用。 */
+    val counterText: String = "0",
     val nameError: UiText? = null,
     val secretError: UiText? = null,
+    val counterError: UiText? = null,
     val saving: Boolean = false,
 )
 
@@ -66,6 +69,12 @@ sealed interface ScanOutcome {
 
     /** 已直接批量导入。 */
     data class Imported(val count: Int) : ScanOutcome
+
+    /**
+     * 迁移码中存在无法识别的账户（未知枚举、缺密钥/账户名等）：
+     * 整批拒绝，一条都不导入，由 UI 提示数量。
+     */
+    data class Rejected(val count: Int) : ScanOutcome
 
     /** 内容不是可识别的账户二维码。 */
     data object Unrecognized : ScanOutcome
@@ -104,6 +113,16 @@ class AuthenticatorAddViewModel @Inject constructor(
         _uiState.update { it.copy(periodText = value.filter { c -> c.isDigit() }.take(4)) }
     }
 
+    /** HOTP counter 输入保持原始文本，只过滤非数字，避免删字时被强制回填 0。 */
+    fun updateCounter(value: String) {
+        _uiState.update {
+            it.copy(
+                counterText = value.filter { c -> c.isDigit() }.take(20),
+                counterError = null,
+            )
+        }
+    }
+
     /**
      * 用扫码结果填充表单或直接批量导入。
      *
@@ -115,7 +134,10 @@ class AuthenticatorAddViewModel @Inject constructor(
      */
     fun applyScan(raw: String): ScanOutcome {
         if (raw.startsWith("otpauth-migration://", ignoreCase = true)) {
-            val accounts = OtpMigrationUri.parse(raw)
+            val parsed = OtpMigrationUri.parse(raw) ?: return ScanOutcome.Unrecognized
+            // 只要出现无法识别的账户就整批拒绝，与「单事务、不导入一半」的原则一致
+            if (parsed.rejectedCount > 0) return ScanOutcome.Rejected(parsed.rejectedCount)
+            val accounts = parsed.accounts
             if (accounts.isEmpty()) return ScanOutcome.Unrecognized
             if (accounts.size == 1) {
                 fillForm(accounts.first())
@@ -162,10 +184,12 @@ class AuthenticatorAddViewModel @Inject constructor(
                 secret = account.secret,
                 algorithm = account.algorithm,
                 digits = account.digits,
-                periodText = account.period.toString(),
+                periodText = if (account.type == OtpType.TOTP) account.period.toString() else "30",
                 type = account.type,
+                counterText = if (account.type == OtpType.HOTP) account.counter.toString() else "0",
                 nameError = null,
                 secretError = null,
+                counterError = null,
             )
         }
     }
@@ -188,8 +212,20 @@ class AuthenticatorAddViewModel @Inject constructor(
             !Base32.isValid(secret) -> UiText.Res(R.string.authenticator_secret_invalid)
             else -> null
         }
-        if (nameError != null || secretError != null) {
-            _uiState.update { it.copy(nameError = nameError, secretError = secretError) }
+        val counter = if (state.type == OtpType.HOTP) state.counterText.toLongOrNull() else 0L
+        val counterError = if (state.type == OtpType.HOTP && (counter == null || counter < 0)) {
+            UiText.Res(R.string.authenticator_counter_invalid)
+        } else {
+            null
+        }
+        if (nameError != null || secretError != null || counterError != null) {
+            _uiState.update {
+                it.copy(
+                    nameError = nameError,
+                    secretError = secretError,
+                    counterError = counterError,
+                )
+            }
             return
         }
 
@@ -205,6 +241,7 @@ class AuthenticatorAddViewModel @Inject constructor(
                         digits = state.digits,
                         period = period,
                         type = state.type,
+                        counter = counter ?: 0L,
                     ),
                 )
             } catch (e: CancellationException) {

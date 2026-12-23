@@ -21,9 +21,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -38,6 +42,8 @@ import com.miaowmiaow.feature.otp.components.AnimatedTabBar
 import com.miaowmiaow.feature.otp.components.AuthenticatorAppBar
 import androidx.compose.ui.res.stringResource
 import com.miaowmiaow.feature.otp.impl.R
+import com.miaowmiaow.feature.otp.ui.export.AuthenticatorExportQrScreen
+import kotlinx.coroutines.launch
 
 /**
  * 选择账户页（导出流程第一步）：勾选要导出的账户 + 选导出方式，然后跳展示页。
@@ -60,9 +66,17 @@ private fun AuthenticatorTransferScreenContent(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val onNavigateUp = LocalOnNavigateUp.current
     val navigators = LocalNavigators.current
+    val scope = rememberCoroutineScope()
+    val hostState = remember { SnackbarHostState() }
+    // 在组合期解析资源，事件回调里不使用 LocalContext，避免配置变化后拿到旧值
+    val rejectedMessage = stringResource(
+        R.string.authenticator_export_rejected,
+        uiState.rejectedSelectedCount,
+    )
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { AuthenticatorAppBar(title = stringResource(R.string.authenticator_export_select_title), onBackClick = onNavigateUp) },
+        snackbarHost = { SnackbarHost(hostState) },
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -99,6 +113,11 @@ private fun AuthenticatorTransferScreenContent(
                 enabled = uiState.selectedIds.isNotEmpty(),
                 selectedCount = uiState.selectedIds.size,
                 onClick = {
+                    // 已选中无效或不可读账户时拒绝导出并提示，不进入二维码页
+                    if (uiState.rejectedSelectedCount > 0) {
+                        scope.launch { hostState.showSnackbar(rejectedMessage) }
+                        return@TransferSubmitButton
+                    }
                     // 库内顺序导出：勾选顺序不影响结果
                     val ids = uiState.accounts
                         .filter { it.id in uiState.selectedIds }

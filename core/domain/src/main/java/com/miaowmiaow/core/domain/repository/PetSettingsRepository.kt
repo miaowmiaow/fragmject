@@ -14,11 +14,11 @@ import kotlinx.coroutines.flow.Flow
 interface PetSettingsRepository {
     fun observePetSettings(): Flow<PetSettings>
 
-    suspend fun setEnabled(enabled: Boolean)
+    suspend fun setEnabled(enabled: Boolean): Boolean
 
-    suspend fun setOpacity(opacity: Float)
+    suspend fun setOpacity(opacity: Float): Boolean
 
-    suspend fun setSizeScale(scale: Float)
+    suspend fun setSizeScale(scale: Float): Boolean
 
-    suspend fun setSpeedScale(scale: Float)
+    suspend fun setSpeedScale(scale: Float): Boolean
 }

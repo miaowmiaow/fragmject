@@ -38,7 +38,7 @@ class AppNavigatorsTest {
     fun `navigators translate semantic actions into nav keys`() {
         val events = mutableListOf<NavKey>()
         val authEvents = mutableListOf<String>()
-        val dispatcher = NavigationDispatcher()
+        val dispatcher = NavigationDispatcher().apply { assertMainThread = {} }
         dispatcher.bind(
             navigate = { events += it },
             navigateUp = { authEvents += "up" },
@@ -122,7 +122,7 @@ class AppNavigatorsTest {
 
     @Test
     fun `picture navigator keeps selected uris state`() {
-        val navigator = AppPictureNavigator(NavigationDispatcher())
+        val navigator = AppPictureNavigator(NavigationDispatcher().apply { assertMainThread = {} })
 
         assertTrue(navigator.selectedUris.value.isEmpty())
         navigator.onPictureSelected(listOf("a", "b"))
@@ -135,6 +135,7 @@ class AppNavigatorsTest {
     fun `open picture selector clears previous selection before navigating`() {
         val events = mutableListOf<NavKey>()
         val dispatcher = NavigationDispatcher().apply {
+            assertMainThread = {}
             bind(
                 navigate = { events += it },
                 navigateUp = {},
@@ -154,6 +155,7 @@ class AppNavigatorsTest {
     @Test
     fun `pure picture preview does not clear previous selection`() {
         val dispatcher = NavigationDispatcher().apply {
+            assertMainThread = {}
             bind(
                 navigate = {},
                 navigateUp = {},

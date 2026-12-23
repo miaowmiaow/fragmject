@@ -24,7 +24,9 @@ object FontScale {
 
     const val DEFAULT_BODY_SP = BASE_BODY_SP
 
-    fun clampBodySp(value: Float): Float = value.coerceIn(MIN_BODY_SP, MAX_BODY_SP)
+    /** NaN / Infinity 等脏值回落到默认字号，其余夹紧到合法区间。 */
+    fun clampBodySp(value: Float): Float =
+        if (value.isFinite()) value.coerceIn(MIN_BODY_SP, MAX_BODY_SP) else DEFAULT_BODY_SP
 
     /**
      * 字号 → `LocalDensity(fontScale = …)` 的乘数。

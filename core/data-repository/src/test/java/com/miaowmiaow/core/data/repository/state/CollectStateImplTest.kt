@@ -23,6 +23,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 收藏态的乐观更新语义：先翻转覆盖层，成功保留，失败回滚并广播服务端消息。
@@ -32,7 +33,7 @@ class CollectStateImplTest {
     private class FakeMyRepository : MyRepository {
         var action: suspend (id: String, collect: Boolean) -> SimpleResult = { _, _ -> SimpleResult(true, "ok") }
 
-        override suspend fun getUserCoin(): Coin? = error("unused")
+        override suspend fun getUserCoin(): Coin = error("unused")
         override fun getMyCoinPagingData(): Flow<PagingData<MyCoin>> = error("unused")
         override fun getMySharePagingData(): Flow<PagingData<Article>> = error("unused")
         override suspend fun shareArticle(title: String, link: String): SimpleResult = error("unused")
@@ -43,7 +44,19 @@ class CollectStateImplTest {
     private fun <T> withState(repo: MyRepository, block: suspend CoroutineScope.(CollectStateImpl) -> T): T {
         val scope = AppCoroutineScope()
         try {
-            return runBlocking { block(CollectStateImpl(repo, scope)) }
+            return runBlocking {
+                block(
+                    CollectStateImpl(
+                        repo,
+                        scope,
+                        object : com.miaowmiaow.core.domain.repository.UserRepository {
+                            override fun observeCurrentUser(): Flow<com.miaowmiaow.core.model.User?> = kotlinx.coroutines.flow.flowOf(null)
+                            override suspend fun saveUser(user: com.miaowmiaow.core.model.User) = Unit
+                            override suspend fun clearUser() = Unit
+                        },
+                    ),
+                )
+            }
         } finally {
             scope.cancel()
         }
@@ -73,7 +86,7 @@ class CollectStateImplTest {
             }
 
             state.toggle("a1", true)
-            assertEquals("请先登录", withTimeout(5_000) { events.receive() })
+            assertEquals("请先登录", withTimeout(5_000.milliseconds) { events.receive() })
             assertNull(state.overrides.value["a1"])
 
             collector.cancel()
@@ -97,7 +110,7 @@ class CollectStateImplTest {
             }
 
             state.toggle("a2", false)
-            assertEquals("操作失败", withTimeout(5_000) { events.receive() })
+            assertEquals("操作失败", withTimeout(5_000.milliseconds) { events.receive() })
             // 取消收藏必须走 uncollectArticle，不能误调收藏接口
             assertEquals(listOf("a2" to false), calls)
             assertTrue(state.overrides.value.isEmpty())
@@ -125,17 +138,17 @@ class CollectStateImplTest {
 
         withState(repo) { state ->
             state.toggle("a3", true)
-            withTimeout(5_000) { firstCall.await() }
+            withTimeout(5_000.milliseconds) { firstCall.await() }
 
             // 第一个请求仍在途中：此时连点两次，不能像旧实现那样「取消旧请求 + 立即发新请求」
             state.toggle("a3", false)
             state.toggle("a3", true)
-            delay(200)
+            delay(200.milliseconds)
             assertEquals("在途请求返回前不允许并发发请求", 1, calls.size)
 
             release.complete(Unit)
             // 放开后按序补发一次，且携带的是最后一个意图（true，与在途请求一致 → 合并，不再发）
-            delay(300)
+            delay(300.milliseconds)
             assertEquals(listOf("a3" to true), calls.toList())
             assertEquals(mapOf("a3" to true), state.overrides.value)
         }
@@ -159,14 +172,14 @@ class CollectStateImplTest {
 
         withState(repo) { state ->
             state.toggle("a5", true)
-            withTimeout(5_000) { firstCall.await() }
+            withTimeout(5_000.milliseconds) { firstCall.await() }
             state.toggle("a5", false)
-            delay(200)
+            delay(200.milliseconds)
             assertEquals("第二次点按必须排队，不能并发发出", 1, calls.size)
 
             release.complete(Unit)
-            withTimeout(5_000) {
-                while (calls.size < 2) delay(10)
+            withTimeout(5_000.milliseconds) {
+                while (calls.size < 2) delay(10.milliseconds)
             }
             assertEquals(listOf("a5" to true, "a5" to false), calls.toList())
             assertEquals(mapOf("a5" to false), state.overrides.value)
@@ -191,7 +204,7 @@ class CollectStateImplTest {
 
         withState(repo) { state ->
             state.toggle("a6", true)
-            withTimeout(5_000) { firstCall.await() }
+            withTimeout(5_000.milliseconds) { firstCall.await() }
             // 来回点三次，最终意图与在途请求相同（true）
             state.toggle("a6", false)
             state.toggle("a6", true)
@@ -199,7 +212,7 @@ class CollectStateImplTest {
             state.toggle("a6", true)
 
             release.complete(Unit)
-            delay(300)
+            delay(300.milliseconds)
             assertEquals("意图回落到在途请求的目标，无需补发", listOf("a6" to true), calls.toList())
             assertEquals(mapOf("a6" to true), state.overrides.value)
         }
@@ -227,13 +240,13 @@ class CollectStateImplTest {
 
         withState(repo) { state ->
             state.toggle("a8", true)
-            withTimeout(5_000) { firstCall.await() }
+            withTimeout(5_000.milliseconds) { firstCall.await() }
             state.toggle("a8", false)
 
             releaseFirst.complete(Unit)
-            withTimeout(5_000) { latestCall.await() }
-            withTimeout(5_000) {
-                while (state.overrides.value["a8"] != false) delay(10)
+            withTimeout(5_000.milliseconds) { latestCall.await() }
+            withTimeout(5_000.milliseconds) {
+                while (state.overrides.value["a8"] != false) delay(10.milliseconds)
             }
 
             assertEquals(listOf("a8" to true, "a8" to false), calls.toList())
@@ -263,14 +276,14 @@ class CollectStateImplTest {
 
         withState(repo) { state ->
             state.toggle("a9", true)
-            withTimeout(5_000) { firstCall.await() }
+            withTimeout(5_000.milliseconds) { firstCall.await() }
             state.toggle("a9", false)
             state.toggle("a9", true)
 
             releaseFirst.complete(Unit)
-            withTimeout(5_000) { retryCall.await() }
-            withTimeout(5_000) {
-                while (state.overrides.value["a9"] != true || calls.size < 2) delay(10)
+            withTimeout(5_000.milliseconds) { retryCall.await() }
+            withTimeout(5_000.milliseconds) {
+                while (state.overrides.value["a9"] != true || calls.size < 2) delay(10.milliseconds)
             }
 
             assertEquals(listOf("a9" to true, "a9" to true), calls.toList())
@@ -290,15 +303,15 @@ class CollectStateImplTest {
 
         withState(repo) { state ->
             state.toggle("a7", true)
-            withTimeout(5_000) {
-                while (state.overrides.value["a7"] != true || calls.size < 1) delay(10)
+            withTimeout(5_000.milliseconds) {
+                while (state.overrides.value["a7"] != true || calls.isEmpty()) delay(10.milliseconds)
             }
-            delay(100)
+            delay(100.milliseconds)
 
             state.toggle("a7", false)
-            withTimeout(5_000) {
+            withTimeout(5_000.milliseconds) {
                 // 失败后覆盖层回到上一次成功状态（已收藏），不会显示成未收藏
-                while (state.overrides.value["a7"] != true || calls.size < 2) delay(10)
+                while (state.overrides.value["a7"] != true || calls.size < 2) delay(10.milliseconds)
             }
             assertEquals(listOf("a7" to true, "a7" to false), calls.toList())
             assertEquals(mapOf("a7" to true), state.overrides.value)

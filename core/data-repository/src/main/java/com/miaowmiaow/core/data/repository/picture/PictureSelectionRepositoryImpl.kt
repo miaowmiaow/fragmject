@@ -33,7 +33,7 @@ class PictureSelectionRepositoryImpl @Inject constructor(
         if (encoded.isBlank()) return null
         val separator = encoded.indexOf(SEPARATOR)
         if (separator <= 0) {
-            // 兼容尚未发布的纯 URI 格式记录。
+            // 兼容尚未发布的纯 URI 格式记录（缺省 createdAt = 0，按陈旧处理）。
             return PictureSelectionRepository.PendingCapture(
                 encoded,
                 PictureSelectionRepository.CaptureDisposition.AWAITING_RESULT,
@@ -43,12 +43,21 @@ class PictureSelectionRepositoryImpl @Inject constructor(
         val disposition = PictureSelectionRepository.CaptureDisposition.entries
             .firstOrNull { it.name == dispositionName }
             ?: return null
-        val uri = encoded.substring(separator + 1).takeIf { it.isNotBlank() } ?: return null
-        return PictureSelectionRepository.PendingCapture(uri, disposition)
+        val rest = encoded.substring(separator + 1)
+        val secondSeparator = rest.indexOf(SEPARATOR)
+        // 旧两段格式 disposition\nuri：createdAt 缺省为 0；新三段格式 disposition\ncreatedAt\nuri
+        if (secondSeparator > 0) {
+            val createdAt = rest.substring(0, secondSeparator).toLongOrNull() ?: 0L
+            val uri = rest.substring(secondSeparator + 1).takeIf { it.isNotBlank() } ?: return null
+            return PictureSelectionRepository.PendingCapture(uri, disposition, createdAt)
+        }
+        return PictureSelectionRepository.PendingCapture(rest.takeIf { it.isNotBlank() } ?: return null, disposition)
     }
 
     override suspend fun savePendingCapture(capture: PictureSelectionRepository.PendingCapture?): Boolean {
-        val encoded = capture?.let { "${it.disposition.name}$SEPARATOR${it.uri}" }.orEmpty()
+        val encoded = capture?.let {
+            "${it.disposition.name}$SEPARATOR${it.createdAt}$SEPARATOR${it.uri}"
+        }.orEmpty()
         return local.setValue(KEY_PENDING_CAPTURE_URI, encoded)
     }
 

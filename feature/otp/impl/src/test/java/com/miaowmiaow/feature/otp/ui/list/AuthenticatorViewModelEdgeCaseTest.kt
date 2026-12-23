@@ -98,23 +98,22 @@ class AuthenticatorViewModelEdgeCaseTest {
 
         viewModel.moveDown(1)
         scheduler.runCurrent()
-        assertEquals(2, repo.updated.size)
-        assertEquals(1, repo.updated[0].sortOrder)
-        assertEquals(0, repo.updated[1].sortOrder)
+        assertEquals(1, repo.swaps.size)
+        assertEquals(Swap(1, 1, 2, 0), repo.swaps[0])
 
         viewModel.moveUp(2)
         scheduler.runCurrent()
-        assertEquals(4, repo.updated.size)
+        assertEquals(2, repo.swaps.size)
 
         viewModel.moveUp(1)
         viewModel.moveDown(2)
         scheduler.runCurrent()
-        assertEquals(4, repo.updated.size)
+        assertEquals(2, repo.swaps.size)
 
         viewModel.moveUp(999)
         viewModel.moveDown(999)
         scheduler.runCurrent()
-        assertEquals(4, repo.updated.size)
+        assertEquals(2, repo.swaps.size)
 
         viewModel.delete(2)
         scheduler.runCurrent()
@@ -145,6 +144,8 @@ private class EdgeClock(private val now: Long) : Clock {
     override fun nowMillis(): Long = now
 }
 
+private data class Swap(val firstId: Long, val firstOrder: Int, val secondId: Long, val secondOrder: Int)
+
 private class MutableOtpRepository(
     initial: MutableList<OtpAccount>,
     var failing: Boolean = false,
@@ -152,6 +153,7 @@ private class MutableOtpRepository(
     val accounts = MutableStateFlow(initial.toList())
     val updated = mutableListOf<OtpAccount>()
     val deleted = mutableListOf<Long>()
+    val swaps = mutableListOf<Swap>()
 
     override fun observeAll(): Flow<List<OtpAccount>> = flow {
         if (failing) throw IllegalStateException("db read failed")
@@ -166,5 +168,22 @@ private class MutableOtpRepository(
     }
     override suspend fun delete(id: Long) {
         deleted += id
+    }
+
+    override suspend fun swapSortOrder(
+        firstId: Long,
+        firstOrder: Int,
+        secondId: Long,
+        secondOrder: Int,
+    ) {
+        swaps += Swap(firstId, firstOrder, secondId, secondOrder)
+    }
+
+    override suspend fun advanceHotpCounter(id: Long, expected: Long): Boolean {
+        val current = accounts.value
+        val target = current.firstOrNull { it.id == id } ?: return false
+        if (target.counter != expected) return false
+        accounts.value = current.map { if (it.id == id) it.copy(counter = it.counter + 1) else it }
+        return true
     }
 }

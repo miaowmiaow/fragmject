@@ -25,6 +25,14 @@ internal fun deleteInternal(file: File?) {
         return
     }
     file.listFiles()?.forEach { deleteInternal(it) }
+    // 递归删除内容后连目录自身一并删除（PLAT-1）
+    file.delete()
+}
+
+/** 只清目录内容、保留目录自身；非目录或不存在时为空操作。 */
+internal fun deleteContentsInternal(dir: File?) {
+    if (dir == null || !dir.isDirectory) return
+    dir.listFiles()?.forEach { deleteInternal(it) }
 }
 
 internal fun getSizeInternal(file: File): Long {

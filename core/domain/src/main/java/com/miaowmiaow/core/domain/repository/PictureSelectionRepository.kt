@@ -23,6 +23,8 @@ interface PictureSelectionRepository {
     data class PendingCapture(
         val uri: String,
         val disposition: CaptureDisposition,
+        /** 记录创建时刻（毫秒时间戳）；0 表示旧数据（缺省），按陈旧处理。 */
+        val createdAt: Long = 0L,
     )
 
     enum class CaptureDisposition {

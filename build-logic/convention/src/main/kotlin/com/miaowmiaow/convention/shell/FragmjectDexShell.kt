@@ -21,6 +21,7 @@ import com.miaowmiaow.convention.FragmjectConfig
 import com.miaowmiaow.convention.alignAndSignApk
 import com.miaowmiaow.convention.androidSdkDirectory
 import com.miaowmiaow.convention.policy.HardeningPolicy
+import com.miaowmiaow.convention.policy.isHardeningEnabled
 import com.miaowmiaow.convention.readSigningConfig
 import com.miaowmiaow.convention.resolveBuildToolsDir
 
@@ -83,7 +84,7 @@ internal fun Project.configureDexShell() {
     // 与资源混淆叠加时**必须串行**：资源混淆会重排 zip 并重签，若两者并行处理
     // 同一个 app-release.apk，会产出「manifest 指向壳类但没有壳 dex」的坏包（实测）。
     // 因此开壳时优先消费 resobf 产物，并在任务图上显式依赖它。
-    val resObfEnabled = providers.gradleProperty("enableResObf").map(String::toBoolean).getOrElse(false)
+    val resObfEnabled = isHardeningEnabled("enableResObf", default = false)
     val obfApk = layout.buildDirectory.file("outputs/apk/release/app-release-resobf.apk")
 
     // 只有显式开启探针时才给 gadgetDir 赋值：`@InputDirectory` 上的 `@Optional` 只表示

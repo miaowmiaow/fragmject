@@ -15,6 +15,7 @@ import coil3.serviceLoaderEnabled
 import coil3.svg.SvgDecoder
 import coil3.video.VideoFrameDecoder
 import com.miaowmiaow.app.diagnostics.AppDiagnostics
+import com.miaowmiaow.app.session.SessionExpiryCoordinator
 import com.miaowmiaow.core.diagnostics.crash.CrashAppInfo
 import com.miaowmiaow.core.diagnostics.crash.CrashBootstrap
 import com.miaowmiaow.core.domain.system.SystemStorage
@@ -109,9 +110,16 @@ class FragmjectApplication : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var imageLoaders: AppImageLoaders
 
+    @Inject
+    lateinit var sessionExpiryCoordinator: SessionExpiryCoordinator
+
     override fun onCreate() {
         // Hilt 在 super.onCreate() 内完成 @Inject 字段注入，webViewPool 必须在它之后使用
         super.onCreate()
+        // 会话失效 collector 必须在首个网络请求前完成订阅（同步启动，内部 UNDISPATCHED）。
+        // 当前合并清单中的 ContentProvider 都不发网络请求，因此 Application.onCreate 足够早；
+        // 新增带网络请求的 provider 需重新评估这一前提（见项目评审 E40）。
+        sessionExpiryCoordinator.start()
         // 仅注册生命周期回调；真正的目录/退出信息维护延后到首次前台可见后的后台线程。
         appDiagnostics.start()
         // WebView 池是进程级资源：装配（注册内存压力回调）、调试开关、启动预热都由池自己负责，

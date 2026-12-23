@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.miaowmiaow.core.domain.authenticator.AuthenticatorLockSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -28,13 +30,23 @@ class AuthenticatorLockSettingsViewModel @Inject constructor(
     val enabled: StateFlow<Boolean?> = settings.observeEnabled()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** 最近一次写入是否失败，弹窗据此展示错误文案。 */
+    private val _saveFailed = MutableStateFlow(false)
+    val saveFailed: StateFlow<Boolean> = _saveFailed.asStateFlow()
+
     fun canAuthenticate(): Boolean = capability.canAuthenticate()
 
     fun enable() {
-        viewModelScope.launch { settings.setEnabled(true) }
+        viewModelScope.launch {
+            _saveFailed.value = false
+            if (!settings.setEnabled(true)) _saveFailed.value = true
+        }
     }
 
     fun disable() {
-        viewModelScope.launch { settings.setEnabled(false) }
+        viewModelScope.launch {
+            _saveFailed.value = false
+            if (!settings.setEnabled(false)) _saveFailed.value = true
+        }
     }
 }

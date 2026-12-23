@@ -71,7 +71,14 @@ fun AuthenticatorExportQrScreen(
                 ) {
                     if (uiState.initialized) {
                         Text(
-                            text = stringResource(R.string.authenticator_export_empty),
+                            text = if (uiState.rejectedCount > 0) {
+                                stringResource(
+                                    R.string.authenticator_export_rejected,
+                                    uiState.rejectedCount,
+                                )
+                            } else {
+                                stringResource(R.string.authenticator_export_empty)
+                            },
                             fontSize = 14.sp,
                         )
                     } else {

@@ -25,7 +25,6 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 sealed interface SettingUiState {
-    data object Loading : SettingUiState
     data class Success(
         val user: User? = null,
         val darkTheme: Boolean = false,
@@ -41,13 +40,15 @@ sealed interface SettingUiEffect {
 
     data object LogoutFailed : SettingUiEffect
     data class CacheClearFailed(val message: UiText) : SettingUiEffect
+
+    /** 用户主动修改的设置写入失败（KV 写入返回 false）。 */
+    data class SettingSaveFailed(val message: UiText) : SettingUiEffect
 }
 
 // Screen accessors
 val SettingUiState.user get() = (this as? SettingUiState.Success)?.user
 val SettingUiState.darkTheme get() = (this as? SettingUiState.Success)?.darkTheme ?: false
 val SettingUiState.bodyFontSp get() = (this as? SettingUiState.Success)?.bodyFontSp ?: FontScale.DEFAULT_BODY_SP
-val SettingUiState.isLoading get() = this is SettingUiState.Loading
 
 @HiltViewModel
 class SettingViewModel @Inject constructor(
@@ -70,6 +71,10 @@ class SettingViewModel @Inject constructor(
     /** 是否正在清理缓存：用于禁用入口，避免重复触发清理。 */
     val isClearing: StateFlow<Boolean> get() = systemStorage.isClearing
 
+    /** 是否正在登出：独立于页面数据，避免 Loading 覆盖 user / 主题 / 字号等已展示内容。 */
+    private val _isLoggingOut = MutableStateFlow(false)
+    val isLoggingOut: StateFlow<Boolean> = _isLoggingOut.asStateFlow()
+
 
     init {
         viewModelScope.launch {
@@ -91,12 +96,20 @@ class SettingViewModel @Inject constructor(
     }
 
     fun updateDarkTheme(darkTheme: Boolean) {
-        viewModelScope.launch { themeRepo.setDarkTheme(darkTheme) }
+        viewModelScope.launch {
+            if (!themeRepo.setDarkTheme(darkTheme)) {
+                _effects.send(SettingUiEffect.SettingSaveFailed(UiText.Res(R.string.user_setting_save_failed)))
+            }
+        }
     }
 
     /** 正文字号：滑块松手时提交，越界夹紧由 FontScaleRepository 兜住。 */
     fun updateBodyFontSp(sp: Float) {
-        viewModelScope.launch { fontScaleRepo.setBodyFontSp(sp) }
+        viewModelScope.launch {
+            if (!fontScaleRepo.setBodyFontSp(sp)) {
+                _effects.send(SettingUiEffect.SettingSaveFailed(UiText.Res(R.string.user_setting_save_failed)))
+            }
+        }
     }
 
 
@@ -121,33 +134,26 @@ class SettingViewModel @Inject constructor(
     }
 
     fun logout() {
-        _uiState.update { SettingUiState.Loading }
+        // 防重：登出进行中重复点击直接忽略
+        if (!_isLoggingOut.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
             try {
                 when (logoutUseCase()) {
-                    LogoutResult.COMPLETE -> {
-                        restoreSuccessState()
-                        _effects.send(SettingUiEffect.LogoutSucceeded)
-                    }
-                    LogoutResult.REMOTE_ONLY -> {
-                        restoreSuccessState()
-                        _effects.send(SettingUiEffect.LogoutPartiallySucceeded)
-                    }
+                    LogoutResult.COMPLETE -> _effects.send(SettingUiEffect.LogoutSucceeded)
+                    LogoutResult.REMOTE_ONLY -> _effects.send(SettingUiEffect.LogoutPartiallySucceeded)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // 不只 catch IOException：本地清理可能抛 SQLiteException / IllegalStateException，
-                // 漏掉会让页面永久停在 Loading，甚至让异常冒泡到 viewModelScope 导致崩溃。
+                // 漏掉会让异常冒泡到 viewModelScope 导致崩溃。
                 Log.e(TAG, "logout failed", e)
-                restoreSuccessState()
                 _effects.send(SettingUiEffect.LogoutFailed)
+            } finally {
+                // 成功 / 失败 / 取消都复位，避免按钮永久禁用
+                _isLoggingOut.value = false
             }
         }
-    }
-
-    private fun restoreSuccessState() {
-        _uiState.updateSuccess { it }
     }
 
     private companion object {
@@ -155,9 +161,9 @@ class SettingViewModel @Inject constructor(
     }
 }
 
-/** 仅服务本 ViewModel 的状态更新：Loading 时先回退到空 Success 再执行 block。 */
+/** 仅服务本 ViewModel 的状态更新：保留已展示数据，不做空态回退。 */
 private inline fun MutableStateFlow<SettingUiState>.updateSuccess(
     block: (SettingUiState.Success) -> SettingUiState.Success,
 ) {
-    update { block(it as? SettingUiState.Success ?: SettingUiState.Success()) }
+    update { block(it as SettingUiState.Success) }
 }

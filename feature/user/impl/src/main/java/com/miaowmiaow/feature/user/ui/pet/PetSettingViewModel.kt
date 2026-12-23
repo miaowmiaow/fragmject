@@ -5,11 +5,18 @@ import androidx.lifecycle.viewModelScope
 import com.miaowmiaow.core.domain.pet.PetSettings
 import com.miaowmiaow.core.domain.repository.PetSettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+/** 宠物设置写入失败的一次性提示。 */
+sealed interface PetSettingUiEffect {
+    data object SaveFailed : PetSettingUiEffect
+}
 
 /**
  * 漂浮宠物配置页的 ViewModel。
@@ -33,20 +40,31 @@ class PetSettingViewModel @Inject constructor(
             initialValue = PetSettings.Default,
         )
 
+    private val _effects = Channel<PetSettingUiEffect>(Channel.BUFFERED)
+    val effects = _effects.receiveAsFlow()
+
     fun setEnabled(enabled: Boolean) {
-        viewModelScope.launch { repository.setEnabled(enabled) }
+        viewModelScope.launch {
+            if (!repository.setEnabled(enabled)) _effects.send(PetSettingUiEffect.SaveFailed)
+        }
     }
 
     fun setOpacity(opacity: Float) {
-        viewModelScope.launch { repository.setOpacity(opacity) }
+        viewModelScope.launch {
+            if (!repository.setOpacity(opacity)) _effects.send(PetSettingUiEffect.SaveFailed)
+        }
     }
 
     fun setSizeScale(scale: Float) {
-        viewModelScope.launch { repository.setSizeScale(scale) }
+        viewModelScope.launch {
+            if (!repository.setSizeScale(scale)) _effects.send(PetSettingUiEffect.SaveFailed)
+        }
     }
 
     fun setSpeedScale(scale: Float) {
-        viewModelScope.launch { repository.setSpeedScale(scale) }
+        viewModelScope.launch {
+            if (!repository.setSpeedScale(scale)) _effects.send(PetSettingUiEffect.SaveFailed)
+        }
     }
 
     private companion object {

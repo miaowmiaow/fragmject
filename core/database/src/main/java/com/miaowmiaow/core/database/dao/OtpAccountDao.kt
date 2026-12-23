@@ -40,6 +40,20 @@ interface OtpAccountDao {
     @Update
     suspend fun update(entity: OtpAccountEntity)
 
+    @Query("UPDATE otp_account SET sort_order = :order WHERE id = :id")
+    suspend fun updateSortOrder(id: Long, order: Int)
+
+    /** 交换两行的排序值：只改 sort_order，避免整行 update 覆盖 counter 等字段。 */
+    @Transaction
+    suspend fun swapSortOrder(firstId: Long, firstOrder: Int, secondId: Long, secondOrder: Int) {
+        updateSortOrder(firstId, firstOrder)
+        updateSortOrder(secondId, secondOrder)
+    }
+
+    /** 条件递增 HOTP counter；返回受影响行数（0 = 并发已推进或行已删除）。 */
+    @Query("UPDATE otp_account SET counter = counter + 1 WHERE id = :id AND counter = :expected")
+    suspend fun incrementCounter(id: Long, expected: Long): Int
+
     @Query("DELETE FROM otp_account WHERE id = :id")
     suspend fun deleteById(id: Long)
 

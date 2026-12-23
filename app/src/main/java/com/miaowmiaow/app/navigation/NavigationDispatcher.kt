@@ -1,7 +1,9 @@
 package com.miaowmiaow.app.navigation
 
+import android.os.Looper
 import android.util.Log
 import androidx.navigation3.runtime.NavKey
+import com.miaowmiaow.app.BuildConfig
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -44,6 +46,18 @@ class NavigationDispatcher @Inject constructor() {
     private val pendingCommands = ArrayDeque<Command>()
     private var replaying = false
 
+    /**
+     * 主线程约束断言（仅 debug 生效，release 为空操作）：
+     * dispatch 与 bind 都会触碰导航栈，必须发生在主线程；可注入以便纯 JUnit 测试替换。
+     */
+    internal var assertMainThread: () -> Unit = {
+        if (BuildConfig.DEBUG) {
+            check(Looper.getMainLooper().isCurrentThread) {
+                "NavigationDispatcher must be called on the main thread"
+            }
+        }
+    }
+
     fun navigate(key: NavKey) = dispatch(Command.Navigate(key))
 
     fun navigateUp() = dispatch(Command.NavigateUp)
@@ -53,6 +67,7 @@ class NavigationDispatcher @Inject constructor() {
     fun onAuthSuccess() = dispatch(Command.AuthSuccess)
 
     private fun dispatch(command: Command) {
+        assertMainThread()
         val current = binding
         if (current != null && !replaying) {
             current.execute(command)
@@ -75,6 +90,7 @@ class NavigationDispatcher @Inject constructor() {
         popBackStack: (NavKey) -> Unit,
         onAuthSuccess: () -> Unit,
     ): () -> Unit {
+        assertMainThread()
         val owner = Any()
         binding = Binding(owner, navigate, navigateUp, popBackStack, onAuthSuccess)
         if (!replaying) {

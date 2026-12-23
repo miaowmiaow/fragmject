@@ -13,6 +13,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * 字体缩放态：Eagerly 订阅仓库，默认 14sp，并持续跟随最新值。
@@ -24,7 +25,7 @@ class FontScaleStateImplTest {
 
     private class FakeFontScaleRepository(private val sp: Flow<Float>) : FontScaleRepository {
         override fun observeBodyFontSp(): Flow<Float> = sp
-        override suspend fun setBodyFontSp(sp: Float) = error("unused")
+        override suspend fun setBodyFontSp(sp: Float): Boolean = error("unused")
     }
 
     private fun <T> withState(sp: Flow<Float>, block: suspend (FontScaleStateImpl) -> T): T {
@@ -43,7 +44,7 @@ class FontScaleStateImplTest {
 
     @Test
     fun `跟随仓库发射的最新字号`() = withState(flowOf(17f)) { state ->
-        val sp = withTimeout(5_000) { state.bodyFontSp.first { it == 17f } }
+        val sp = withTimeout(5_000.milliseconds) { state.bodyFontSp.first { it == 17f } }
         assertEquals(17f, sp, 0.001f)
     }
 }

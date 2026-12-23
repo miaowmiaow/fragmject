@@ -127,7 +127,8 @@ class PictureFlowStateBehaviorTest {
         assertEquals(CAPTURE_URI, uri.toString())
         assertTrue(media.finishedUris.contains(CAPTURE_URI))
         assertTrue(media.deletedUris.isEmpty())
-        assertEquals(PendingCapture(CAPTURE_URI, CaptureDisposition.AWAITING_RESULT), selection.pending)
+        assertEquals(CAPTURE_URI, selection.pending?.uri)
+        assertEquals(CaptureDisposition.AWAITING_RESULT, selection.pending?.disposition)
     }
 
     @Test
@@ -193,7 +194,8 @@ class PictureFlowStateBehaviorTest {
 
         assertEquals(false, flow.finishTakePictureUri())
 
-        assertEquals(PendingCapture(uri.toString(), CaptureDisposition.DELETE), selection.pending)
+        assertEquals(uri.toString(), selection.pending?.uri)
+        assertEquals(CaptureDisposition.DELETE, selection.pending?.disposition)
         assertEquals(uri, flow.takePictureUri.value)
     }
 

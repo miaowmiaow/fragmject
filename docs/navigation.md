@@ -4,10 +4,10 @@
 
 ## 一、两个模块的分工
 
-| 模块 | 定位 | 内容 |
-|---|---|---|
+| 模块                       | 定位               | 内容                                                                                                                         |
+|----------------------------|--------------------|------------------------------------------------------------------------------------------------------------------------------|
 | `core:navigation-contract` | **纯契约（端口）** | 语义 `Navigator` 接口、`Local*Navigator` CompositionLocal、`RequiresAuth` / `DetailPaneNavKey` / `FlowScopedNavKey` 标记接口 |
-| `core:navigation-runtime` | **机制（运行时）** | `NavContentRegistry` / `NavContentContributor` 注册机制、`DetailPane` 渲染支持与 ViewModelStore |
+| `core:navigation-runtime`  | **机制（运行时）** | `NavContentRegistry` / `NavContentContributor` 注册机制、`DetailPane` 渲染支持与 ViewModelStore                              |
 
 **核心约束（R9，编译期强制）**：`feature:*:api` 只允许依赖 `navigation-contract`，不得依赖 `navigation-runtime`。因此：
 
@@ -23,8 +23,8 @@
 ```kotlin
 // feature/collection/api/.../CollectionNavKey.kt
 import androidx.navigation3.runtime.NavKey
-import com.example.fragmject.core.navigation.contract.DetailPaneNavKey
-import com.example.fragmject.core.navigation.contract.RequiresAuth
+import com.miaowmiaow.core.navigation.contract.DetailPaneNavKey
+import com.miaowmiaow.core.navigation.contract.RequiresAuth
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -136,7 +136,7 @@ collectionNavigator.openMyCollect()
 → `reset()` 把刚恢复的选中态又清空。
 
 对策在组合根 `AppNavGraph`：注册 entry 时传入 `clazzContentKey = ::stableEntryContentKey`
-（实现见 `app/src/main/java/com/example/fragmject/app/navigation/StableEntryContentKey.kt`）——
+（实现见 `app/src/main/java/com/miaowmiaow/app/navigation/StableEntryContentKey.kt`）——
 实现 `SingletonNavKey` 标记接口的单例 key 用类名（本身即唯一、跨进程稳定），带参数的 key
 保持「结构化 `toString()` + 类名」（**不能**退化成类名，否则同类的多个路由会共用同一份保存状态）。
 
@@ -150,10 +150,10 @@ collectionNavigator.openMyCollect()
 
 两种可接受的重建来源：
 
-| 来源 | 适用 | 例子 |
-|---|---|---|
-| NavKey 携带的参数 | 路由本身的身份（页面该显示什么） | `PicturePreviewNavKey.uris` 决定预览哪几张图 |
-| 持久化（domain 端口 + KV/Room） | 流程中产生、但 NavKey 里没有的状态 | 当前选中项列表 |
+| 来源                            | 适用                               | 例子                                         |
+|---------------------------------|------------------------------------|----------------------------------------------|
+| NavKey 携带的参数               | 路由本身的身份（页面该显示什么）   | `PicturePreviewNavKey.uris` 决定预览哪几张图 |
+| 持久化（domain 端口 + KV/Room） | 流程中产生、但 NavKey 里没有的状态 | 当前选中项列表                               |
 
 图片流程的具体落点，可作为参考实现：
 

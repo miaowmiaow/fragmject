@@ -81,7 +81,7 @@ class ArchitecturePlatformApiTest {
      * 直接引入 CameraX / ML Kit。其它 feature 仍不得直接 import。
      */
     @Test
-    fun `camera and ml kit are confined to authenticator scanner package`() {
+    fun `camera and ml kit are confined to otp scanner package`() {
         val scannerPath = "/feature/otp/impl/src/main/java/com/miaowmiaow/feature/otp/scanner/"
         val scannerFiles = productionFiles.filter { it.projectPath.contains(scannerPath) }
         assertTrue(

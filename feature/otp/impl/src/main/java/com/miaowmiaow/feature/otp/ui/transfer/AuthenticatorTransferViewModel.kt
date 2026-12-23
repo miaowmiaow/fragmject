@@ -26,6 +26,8 @@ data class AuthenticatorTransferUiState(
     val mode: AuthenticatorExportMode = AuthenticatorExportMode.SINGLE,
     /** 是否已收到账户流首帧：区分「加载中」与「真的没有账户」。 */
     val initialized: Boolean = false,
+    /** 已选账户中无效或不可读的数量；大于 0 时拒绝导出并提示。 */
+    val rejectedSelectedCount: Int = 0,
 ) {
     /** 已选数量；决定「生成二维码」按钮是否可点。 */
     val selectedCount: Int get() = selectedIds.size
@@ -65,6 +67,7 @@ class AuthenticatorTransferViewModel @Inject constructor(
             selectedIds = ids,
             mode = exportMode,
             initialized = hasLoaded,
+            rejectedSelectedCount = allAccounts.count { it.id in ids && !it.isExportable },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AuthenticatorTransferUiState())
 

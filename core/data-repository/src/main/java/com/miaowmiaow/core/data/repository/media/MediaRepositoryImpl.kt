@@ -41,7 +41,7 @@ class MediaRepositoryImpl @Inject constructor(
     override suspend fun saveImageToAlbum(url: String): MediaSaveResult =
         guarded("saveImageToAlbum(url)") {
             val savePath = CacheUtils.getDirPath(context, Environment.DIRECTORY_PICTURES)
-            val fileName = "image_${System.currentTimeMillis()}"
+            val fileName = "image_${java.util.UUID.randomUUID()}"
             val file = File(savePath, fileName)
             val ready = file.discardOnFailure {
                 val result = downloadRepository.download(url, savePath, fileName)
@@ -86,8 +86,8 @@ class MediaRepositoryImpl @Inject constructor(
             if (!file.exists()) {
                 MediaSaveResult(success = false)
             } else {
-                val (path, uri) = MediaStoreUtils.saveVideo(context, file)
-                MediaSaveResult(success = uri.isNotBlank(), path = path, uri = uri)
+                val outcome = MediaStoreUtils.saveVideo(context, file)
+                MediaSaveResult(success = outcome.isSuccess, path = outcome.path, uri = outcome.uri)
             }
         }
 
@@ -121,7 +121,7 @@ class MediaRepositoryImpl @Inject constructor(
 
     /** 把字节写入临时 PNG 文件；写入失败或交接前被取消时删除该文件。 */
     private suspend fun writeTempPng(bytes: ByteArray): File {
-        val pictureName = "image_${System.currentTimeMillis()}.png"
+        val pictureName = "image_${java.util.UUID.randomUUID()}.png"
         val cachePath = CacheUtils.getDirPath(context, Environment.DIRECTORY_PICTURES)
         val file = File(cachePath, pictureName)
         file.discardOnFailure {
@@ -136,9 +136,12 @@ class MediaRepositoryImpl @Inject constructor(
      * 仅当它报告失败（uri 为空）时才由本方法兜底删除，此时扫描已结束，不会与之竞争。
      */
     private suspend fun handOffImage(file: File): MediaSaveResult {
-        val (path, uri) = MediaStoreUtils.saveImage(context, file)
-        if (uri.isBlank()) file.delete()
-        return MediaSaveResult(success = uri.isNotBlank(), path = path, uri = uri)
+        val outcome = MediaStoreUtils.saveImage(context, file)
+        if (!outcome.isSuccess) {
+            file.delete()
+            Log.w(TAG, "handOffImage failed: ${outcome.failure}")
+        }
+        return MediaSaveResult(success = outcome.isSuccess, path = outcome.path, uri = outcome.uri)
     }
 
     private companion object {

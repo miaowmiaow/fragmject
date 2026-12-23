@@ -11,9 +11,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -34,6 +37,11 @@ class DiagnosticsViewModel @Inject constructor(
 
     val state: StateFlow<DiagnosticsState> = repository.state
 
+    /** 最近一次刷新是否失败（页面可据此展示错误态）。 */
+    val loadFailed: StateFlow<Boolean> = repository.state
+        .map { it.loadFailed }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     private val _detail = MutableStateFlow<DiagnosticsLogDetail?>(null)
     val detail: StateFlow<DiagnosticsLogDetail?> = _detail.asStateFlow()
 
@@ -45,7 +53,17 @@ class DiagnosticsViewModel @Inject constructor(
     }
 
     fun refresh() {
-        viewModelScope.launch { repository.refresh() }
+        viewModelScope.launch {
+            try {
+                repository.refresh()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                _effects.send(
+                    DiagnosticsUiEffect.ShowMessage(UiText.res(R.string.user_diagnostics_load_failed)),
+                )
+            }
+        }
     }
 
     fun setCaptureEnabled(enabled: Boolean) {

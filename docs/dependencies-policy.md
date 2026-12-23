@@ -213,7 +213,7 @@
 **B. 源码与 API 回归规则** — `app/src/test/.../architecture/`（按主题拆分为 `ArchitectureLayeringTest` / `ArchitecturePlatformApiTest` / `ArchitectureUiContractTest` / `ArchitectureModelTest` / `ArchitectureGuardTest`，共享逻辑在 `ArchitectureSupport`），含 Konsist import 检查、公开 WebView 容器参数检查与选择器守卫
 运行：`./gradlew :app:testDebugUnitTest --tests "*Architecture*"`
 
-规则 1–7（分层方向）、8–11（Android framework 白名单/黑名单）、**12（feature 不得依赖数据平台与数据实现）**、**13（`android.webkit.*` 仅限 `core:webview`）**、**14（feature 内必须使用 `hiltViewModel()`）**、**15（`CookieStore` 实现仅限 `core:webview`）**、16（feature api 仅依赖导航契约）、17（database 领域端口例外白名单）、**18/19（业务成功码与 `runCatching`）**、**20（导航契约完整接入：方法禁止默认实现 + `Navigators` 字段/`noop()`/app 实现必须齐全）**、**21（`:app` 不得引用数据实现层，白名单登记制）**、**22（`core:designsystem` 不得 import 任何项目内模块，只放颜色/间距/主题）**、**23（UI 层 `core:ui` / `app/pet` 不得下探 data/network/database）**、**24（`feature:*:impl` 不得硬编码 `Color(0x...)`，见 §6.7）**、**31（`coreExceptions` 与 §6.6 双向一致）**、**31b（`app` → `core:*` 的能力型边必须在 §6.6 登记，聚合边除外）**、**34（CameraX / ML Kit 仅限 `feature:authenticator:impl` 的 `scanner` 子包）**、**35（分层守卫同样覆盖不写 import、直接用全限定名的跨文件引用）**，以及公开 WebView 容器参数回归检查与 `boundary selectors match real files`（防止选择器写错导致规则空转）。规则 31 / 31b 从单一数据源 `config/architecture-policy.json` 读取矩阵，不再解析守卫源码文本。
+规则 1–7（分层方向）、8–11（Android framework 白名单/黑名单）、**12（feature 不得依赖数据平台与数据实现）**、**13（`android.webkit.*` 仅限 `core:webview`）**、**14（feature 内必须使用 `hiltViewModel()`）**、**15（`CookieStore` 实现仅限 `core:webview`）**、16（feature api 仅依赖导航契约）、17（database 领域端口例外白名单）、**18/19（业务成功码与 `runCatching`）**、**20（导航契约完整接入：方法禁止默认实现 + `Navigators` 字段/`noop()`/app 实现必须齐全）**、**21（`:app` 不得引用数据实现层，白名单登记制）**、**22（`core:designsystem` 不得 import 任何项目内模块，只放颜色/间距/主题）**、**23（UI 层 `core:ui` / `app/pet` 不得下探 data/network/database）**、**24（`feature:*:impl` 不得硬编码 `Color(0x...)`，见 §6.7）**、**31（`coreExceptions` 与 §6.6 双向一致）**、**31b（`app` → `core:*` 的能力型边必须在 §6.6 登记，聚合边除外）**、**34（CameraX / ML Kit 仅限 `feature:otp:impl` 的 `scanner` 子包）**、**35（分层守卫同样覆盖不写 import、直接用全限定名的跨文件引用）**，以及公开 WebView 容器参数回归检查与 `boundary selectors match real files`（防止选择器写错导致规则空转）。规则 31 / 31b 从单一数据源 `config/architecture-policy.json` 读取矩阵，不再解析守卫源码文本。
 
 > Gradle 守卫与 Konsist 互补：`implementation(project(...))` 不产生 import 时 Konsist 感知不到；反之 Gradle 看不到源码内的越界引用。二者必须同时维护。
 
@@ -248,7 +248,7 @@
 | `:app` 组合根使用 lifecycle 的 `viewModel()` | 规则 14 仅过滤 `/feature/` | `AppNavViewModel` 在 `NavDisplay` 之外，本就应是 Activity 作用域 |
 | 大屏 DetailPane 用 `ProvideDetailPaneViewModelStore` 自建 owner | `core:navigation-runtime` | DetailPane 不在 `NavEntry` 内，拿不到 entry 级 store，需按 key 提供等价作用域 |
 | `CookieStore` 实现放 `core:webview`，由 `:app` 聚合注入 | `config/architecture-policy.json` + Konsist 规则 15 | network 不得依赖 webview；实现必须经 Hilt 绑定，network 只允许注入使用 |
-| 扫码实现并入 `feature:authenticator:impl` 的 `scanner` 子包（2026-12 由 `core:qrscanner` 删除迁入） | `settings.gradle.kts` + `config/architecture-policy.json` + 规则 34 选择器 | 扫码唯一消费方是认证器，demo 扫码示例已于 2026-12 移除、无跨 feature 复用方；按用户决策认定其属于认证器业务 UI，是对 §6.10「不得以单消费者下沉」的显式例外。CameraX / ML Kit 独占由规则 34 收窄到 `scanner` 子包强制；若未来出现第二个 feature 需要扫码，必须重新抽回 core 引擎 |
+| 扫码实现并入 `feature:otp:impl` 的 `scanner` 子包（2026-12 由 `core:qrscanner` 删除迁入） | `settings.gradle.kts` + `config/architecture-policy.json` + 规则 34 选择器 | 扫码唯一消费方是认证器，demo 扫码示例已于 2026-12 移除、无跨 feature 复用方；按用户决策认定其属于认证器业务 UI，是对 §6.10「不得以单消费者下沉」的显式例外。CameraX / ML Kit 独占由规则 34 收窄到 `scanner` 子包强制；若未来出现第二个 feature 需要扫码，必须重新抽回 core 引擎 |
 | `:app` 的 `FragmjectApplication` import `core.network.di.NoCacheOkHttpClient` | 规则 21 白名单 `appDataImportAllowlist`（`config/architecture-policy.json`） | Coil 需要无磁盘缓存 OkHttpClient 的 qualifier（与下载共用同一实例）。彻底消除需把 ImageLoader 装配下沉到同时可见 coil 与 network 的 core 模块，属独立重构 |
 | `:benchmark` 不参与 Gradle 依赖方向校验 | 守卫 `TEST_ONLY_MODULES` | `com.android.test` 模块经 `baselineProfile` 配置被 `:app` 驱动，又经 `targetProjectPath` 反向持有 `:app` 的 testedApk，这条边既非运行期依赖，也会被环检测误判成 `:app ↔ :benchmark`。测试模块不产出生产代码，方向校验对其无意义 |
 
@@ -352,10 +352,10 @@ core:domain → domain:content   （文章 / 收藏 / 搜索 / 积分）
 - 引擎可依赖 `core:domain`（如 `image-editor` 用 `MediaRepository` 落盘）与 `core:android-platform`，但**不得反向依赖 feature**；
 - feature 依赖引擎必须走 `featureAllowedCore` 白名单（已含上述两个）；
 - 引擎内部的业务语义（如图片保存结果）只表达「引擎输出」，不含具体业务规则；
-- 2026-12 起扫码实现已并入 `feature:authenticator:impl` 的 `scanner` 子包（`core:qrscanner` 删除）：
+- 2026-12 起扫码实现已并入 `feature:otp:impl` 的 `scanner` 子包（`core:qrscanner` 删除）：
   相机权限与扫描会话仍收敛在 `QrScannerSession`（`rememberQrScannerSession`），永久拒绝判定、
   设置页跳转、`restart()` 都在其中；CameraX / ML Kit 的独占由 Konsist 规则 34 收窄到
-  `.../feature/authenticator/scanner/` 路径强制，认证器其余代码与其它 feature 不得直接引入；
+  `.../feature/otp/scanner/` 路径强制，认证器其余代码与其它 feature 不得直接引入；
 - 2026-12 起 `image-editor` 的会话编排收敛到 `ImageEditorSession`（唯一入口）：保存、裁剪合成、
   贴纸解码、释放时机都在引擎内，`feature/picture/impl` 只保留产品外壳；`ImageSaveCoordinator` 收为 `internal`。
 

@@ -9,12 +9,14 @@ import com.miaowmiaow.core.domain.otp.OtpType
 import com.miaowmiaow.core.domain.otp.Totp
 import com.miaowmiaow.core.domain.repository.OtpAccountRepository
 import com.miaowmiaow.feature.otp.model.OtpCodeItem
+import com.miaowmiaow.feature.otp.model.OtpItemStatus
 import com.miaowmiaow.feature.otp.utils.Clock
 import com.miaowmiaow.feature.otp.utils.DRIFT_THRESHOLD_MS
 import com.miaowmiaow.feature.otp.utils.TimeOffsetProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -33,11 +36,14 @@ import kotlin.time.Duration.Companion.milliseconds
 /** 时间推进间隔：既要让倒计时环平滑，又不必每帧重算 HMAC。 */
 private const val TICK_MILLIS = 500L
 
-/** HOTP 与时间无关，缓存步固定为该值即可做到「只算一次」。 */
-private const val HOTP_NO_STEP = -1L
-
 /** 密钥非法（手输时存进了非 Base32）时的占位码，避免 UI 崩溃或显示空串。 */
 private const val INVALID_SECRET_CODE = "------"
+
+/** 列表页一次性事件。 */
+sealed interface AuthenticatorEffect {
+    /** HOTP 推进 counter 失败。 */
+    data object HotpAdvanceFailed : AuthenticatorEffect
+}
 
 sealed interface AuthenticatorUiState {
     data object Loading : AuthenticatorUiState
@@ -104,6 +110,14 @@ class AuthenticatorViewModel @Inject constructor(
     private val codeCache = HashMap<Long, Pair<Long, String>>()
 
     private val retryTrigger = MutableStateFlow(0)
+
+    private val _effects = Channel<AuthenticatorEffect>(Channel.BUFFERED)
+
+    /** 一次性事件（HOTP 推进失败等）。 */
+    val effects = _effects.receiveAsFlow()
+
+    /** HOTP 推进互斥：同一账户的连点只放行一次。 */
+    private val hotpAdvanceInFlight = HashSet<Long>()
 
     /**
      * 账户流 + 失败态。
@@ -181,14 +195,44 @@ class AuthenticatorViewModel @Inject constructor(
         val self = items[index].account
         val neighbor = items[target].account
         viewModelScope.launch {
-            repository.update(self.copy(sortOrder = neighbor.sortOrder))
-            repository.update(neighbor.copy(sortOrder = self.sortOrder))
+            // 只交换 sort_order：整行 update 会覆盖 HOTP 的 counter
+            repository.swapSortOrder(self.id, neighbor.sortOrder, neighbor.id, self.sortOrder)
+        }
+    }
+
+    /**
+     * 生成下一个 HOTP 验证码：条件递增库中 counter（counter + 1），
+     * 码由账户流推送新 counter 后重新计算，不在 VM 内手动改码。
+     */
+    fun onNextHotpCode(id: Long) {
+        val item = uiState.value.items.firstOrNull { it.account.id == id } ?: return
+        if (item.account.type != OtpType.HOTP || !item.hasValidCode) return
+        if (!hotpAdvanceInFlight.add(id)) return
+        val expected = item.account.counter
+        viewModelScope.launch {
+            try {
+                repository.advanceHotpCounter(id, expected)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _effects.send(AuthenticatorEffect.HotpAdvanceFailed)
+            } finally {
+                hotpAdvanceInFlight.remove(id)
+            }
         }
     }
 
     private fun OtpAccount.toItem(now: Long): OtpCodeItem {
-        // HOTP 与时间无关，用固定步 [HOTP_NO_STEP] 表示「只需算一次」
-        val step = if (type == OtpType.TOTP) now / (period * 1000L) else HOTP_NO_STEP
+        if (unreadable) {
+            return OtpCodeItem(
+                account = this,
+                code = "",
+                periodMillis = period * 1000L,
+                status = OtpItemStatus.UNREADABLE,
+            )
+        }
+        // TOTP 按时间步、HOTP 按 counter 作为缓存步；counter 推进后会自动重算
+        val step = if (type == OtpType.TOTP) now / (period * 1000L) else counter
         val cached = codeCache[id]
         val code = if (cached != null && cached.first == step) {
             cached.second
@@ -199,16 +243,29 @@ class AuthenticatorViewModel @Inject constructor(
             account = this,
             code = code,
             periodMillis = period * 1000L,
+            status = if (code == INVALID_SECRET_CODE) {
+                OtpItemStatus.INVALID_SECRET
+            } else {
+                OtpItemStatus.NORMAL
+            },
         )
     }
 
-    /** 真正执行 HMAC：仅在缓存未命中（时间步跨过 / 首次 / 账户变更）时调用。 */
+    /** 真正执行 HMAC：仅在缓存未命中（时间步跨过 / 首次 / 账户变更 / counter 推进）时调用。 */
     private fun OtpAccount.generateCode(now: Long): String {
         val secretBytes = Base32.decode(secret) ?: return INVALID_SECRET_CODE
-        return if (type == OtpType.TOTP) {
-            Totp.generate(secretBytes, now, period, digits, algorithm)
-        } else {
-            Hotp.generate(secretBytes, counter, algorithm, digits)
+        if (secretBytes.isEmpty()) return INVALID_SECRET_CODE
+        return try {
+            if (type == OtpType.TOTP) {
+                Totp.generate(secretBytes, now, period, digits, algorithm)
+            } else {
+                Hotp.generate(secretBytes, counter, algorithm, digits)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // 单账户的密钥/参数问题只降级该账户，不能拖垮整页 combine
+            INVALID_SECRET_CODE
         }
     }
 

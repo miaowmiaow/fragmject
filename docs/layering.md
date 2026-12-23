@@ -31,23 +31,23 @@
 
 ### core 模块按职责分组
 
-| 类别 | 模块 | 职责 |
-|---|---|---|
-| **数据模型** | `core:model` | 跨模块共享的纯数据类（零依赖叶子） |
-| **领域契约** | `core:domain` | Repository 端口、UseCase、领域结果模型、平台能力契约 |
-| **数据契约** | `core:data-contract` | **适配器侧**端口（Remote/Local DataSource）+ HTTP 响应模型 |
-| **数据实现** | `core:data-repository` | 领域端口的实现（Hilt `@Binds`） |
-| | `core:database` | KV + Room；**登记例外**：直接实现 4 个 domain 端口 |
-| | `core:network` | OkHttp + Retrofit；`CookieStore` 只注入不实现 |
-| **平台能力** | `core:android-platform` | Android 原语（零依赖叶子，**仅 core 内部消费**） |
-| **可观测性** | `core:diagnostics` | 进程级崩溃诊断（崩溃捕获 / 系统退出补盲 / 脱敏落盘；无 Hilt、无网络、无 Room；详见 [`crash-observability.md`](./crash-observability.md)） |
-| **引擎模块** | `core:webview` / `image-editor` | 平台 UI 能力（详见 §四；扫码已于 2026-12 并入 `feature:authenticator:impl`） |
-| **导航** | `core:navigation-contract` | NavKey 标记、语义 Navigator 接口（纯契约） |
-| | `core:navigation-runtime` | 注册机制、DetailPane 渲染、ViewModelStore |
-| **设计系统** | `core:designsystem` | 颜色 / 间距 / 主题（**不含组件**） |
-| **通用 UI** | `core:ui` | 通用 Compose 组件（含业务 UI 映射，登记例外） |
-| **全局装饰层** | `app/pet`（`:app` 内包） | 漂浮宠物（跨全部页面的绘制层，**仅组合根挂载，feature 不得使用**；2026-12 由 `:core:pet` 并入 `:app`） |
-| **测试工具** | `core:testing` | 共享测试 fake 与 JUnit 规则（仅 `testImplementation` 消费，不进生产包） |
+| 类别           | 模块                            | 职责                                                                                                                                      |
+|----------------|---------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
+| **数据模型**   | `core:model`                    | 跨模块共享的纯数据类（零依赖叶子）                                                                                                        |
+| **领域契约**   | `core:domain`                   | Repository 端口、UseCase、领域结果模型、平台能力契约                                                                                      |
+| **数据契约**   | `core:data-contract`            | **适配器侧**端口（Remote/Local DataSource）+ HTTP 响应模型                                                                                |
+| **数据实现**   | `core:data-repository`          | 领域端口的实现（Hilt `@Binds`）                                                                                                           |
+|                | `core:database`                 | KV + Room；**登记例外**：直接实现 4 个 domain 端口                                                                                        |
+|                | `core:network`                  | OkHttp + Retrofit；`CookieStore` 只注入不实现                                                                                             |
+| **平台能力**   | `core:android-platform`         | Android 原语（零依赖叶子，**仅 core 内部消费**）                                                                                          |
+| **可观测性**   | `core:diagnostics`              | 进程级崩溃诊断（崩溃捕获 / 系统退出补盲 / 脱敏落盘；无 Hilt、无网络、无 Room；详见 [`crash-observability.md`](./crash-observability.md)） |
+| **引擎模块**   | `core:webview` / `image-editor` | 平台 UI 能力（详见 §四；扫码已于 2026-12 并入 `feature:otp:impl`）                                                                        |
+| **导航**       | `core:navigation-contract`      | NavKey 标记、语义 Navigator 接口（纯契约）                                                                                                |
+|                | `core:navigation-runtime`       | 注册机制、DetailPane 渲染、ViewModelStore                                                                                                 |
+| **设计系统**   | `core:designsystem`             | 颜色 / 间距 / 主题（**不含组件**）                                                                                                        |
+| **通用 UI**    | `core:ui`                       | 通用 Compose 组件（含业务 UI 映射，登记例外）                                                                                             |
+| **全局装饰层** | `app/pet`（`:app` 内包）        | 漂浮宠物（跨全部页面的绘制层，**仅组合根挂载，feature 不得使用**；2026-12 由 `:core:pet` 并入 `:app`）                                    |
+| **测试工具**   | `core:testing`                  | 共享测试 fake 与 JUnit 规则（仅 `testImplementation` 消费，不进生产包）                                                                   |
 
 > 各模块允许依赖的 core 模块由 `config/architecture-policy.json` 统一声明，下表为生成结果（完整矩阵与规则清单见 [`dependencies-policy.md`](./dependencies-policy.md) §6.5）：
 
@@ -56,13 +56,13 @@
 
 **`:app` 允许依赖（`appAllowed`）**
 
-| 分组 | 模块 |
-|---|---|
-| core 聚合（`appAggregates`） | `:core:data-repository`、`:core:database`、`:core:designsystem`、`:core:domain`、`:core:navigation-contract`、`:core:navigation-runtime`、`:core:network` |
-| core 能力型（§6.6 登记） | `:core:diagnostics`、`:core:webview` |
-| feature impl | `:feature:article:impl`、`:feature:auth:impl`、`:feature:calendar:impl`、`:feature:collection:impl`、`:feature:demo:impl`、`:feature:diagnostics:impl`、`:feature:home:impl`、`:feature:otp:impl`、`:feature:picture:impl`、`:feature:search:impl`、`:feature:user:impl` |
-| feature api | `:feature:article:api`、`:feature:auth:api`、`:feature:calendar:api`、`:feature:collection:api`、`:feature:demo:api`、`:feature:diagnostics:api`、`:feature:home:api`、`:feature:otp:api`、`:feature:picture:api`、`:feature:search:api`、`:feature:user:api` |
-| 其他 | `:security` |
+| 分组                         | 模块                                                                                                                                                                                                                                                                     |
+|------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| core 聚合（`appAggregates`） | `:core:data-repository`、`:core:database`、`:core:designsystem`、`:core:domain`、`:core:navigation-contract`、`:core:navigation-runtime`、`:core:network`                                                                                                                |
+| core 能力型（§6.6 登记）     | `:core:diagnostics`、`:core:webview`                                                                                                                                                                                                                                     |
+| feature impl                 | `:feature:article:impl`、`:feature:auth:impl`、`:feature:calendar:impl`、`:feature:collection:impl`、`:feature:demo:impl`、`:feature:diagnostics:impl`、`:feature:home:impl`、`:feature:otp:impl`、`:feature:picture:impl`、`:feature:search:impl`、`:feature:user:impl` |
+| feature api                  | `:feature:article:api`、`:feature:auth:api`、`:feature:calendar:api`、`:feature:collection:api`、`:feature:demo:api`、`:feature:diagnostics:api`、`:feature:home:api`、`:feature:otp:api`、`:feature:picture:api`、`:feature:search:api`、`:feature:user:api`            |
+| 其他                         | `:security`                                                                                                                                                                                                                                                              |
 
 **`feature:*:impl` → `core:*` 白名单（`featureAllowedCore`）**
 
@@ -74,23 +74,23 @@
 
 **`core:*` → `core:*` 允许矩阵（`coreBase` ∪ `coreExceptions`）**
 
-| 模块 | 允许依赖的 core 模块 | 备注 |
-|---|---|---|
-| `:core:android-platform` | — | — |
-| `:core:data-contract` | `:core:model` | — |
-| `:core:data-repository` | `:core:android-platform`、`:core:data-contract`、`:core:diagnostics`、`:core:domain`、`:core:model` | — |
-| `:core:database` | `:core:android-platform`、`:core:data-contract`、`:core:domain`（登记例外）、`:core:model` | 含 1 条登记例外，见 §6.6 |
-| `:core:designsystem` | — | — |
-| `:core:diagnostics` | — | — |
-| `:core:domain` | `:core:model` | — |
-| `:core:image-editor` | `:core:android-platform`、`:core:domain` | — |
-| `:core:model` | — | — |
-| `:core:navigation-contract` | — | — |
-| `:core:navigation-runtime` | — | — |
-| `:core:network` | `:core:android-platform`、`:core:data-contract`、`:core:domain`（登记例外）、`:core:model` | 含 1 条登记例外，见 §6.6 |
-| `:core:testing` | `:core:domain`（登记例外） | 含 1 条登记例外，见 §6.6 |
-| `:core:ui` | `:core:designsystem`、`:core:domain`（登记例外）、`:core:model`（登记例外） | 含 2 条登记例外，见 §6.6 |
-| `:core:webview` | `:core:android-platform`、`:core:domain` | — |
+| 模块                        | 允许依赖的 core 模块                                                                                | 备注                     |
+|-----------------------------|-----------------------------------------------------------------------------------------------------|--------------------------|
+| `:core:android-platform`    | —                                                                                                   | —                        |
+| `:core:data-contract`       | `:core:model`                                                                                       | —                        |
+| `:core:data-repository`     | `:core:android-platform`、`:core:data-contract`、`:core:diagnostics`、`:core:domain`、`:core:model` | —                        |
+| `:core:database`            | `:core:android-platform`、`:core:data-contract`、`:core:domain`（登记例外）、`:core:model`          | 含 1 条登记例外，见 §6.6 |
+| `:core:designsystem`        | —                                                                                                   | —                        |
+| `:core:diagnostics`         | —                                                                                                   | —                        |
+| `:core:domain`              | `:core:model`                                                                                       | —                        |
+| `:core:image-editor`        | `:core:android-platform`、`:core:domain`                                                            | —                        |
+| `:core:model`               | —                                                                                                   | —                        |
+| `:core:navigation-contract` | —                                                                                                   | —                        |
+| `:core:navigation-runtime`  | —                                                                                                   | —                        |
+| `:core:network`             | `:core:android-platform`、`:core:data-contract`、`:core:domain`（登记例外）、`:core:model`          | 含 1 条登记例外，见 §6.6 |
+| `:core:testing`             | `:core:domain`（登记例外）                                                                          | 含 1 条登记例外，见 §6.6 |
+| `:core:ui`                  | `:core:designsystem`、`:core:domain`（登记例外）、`:core:model`（登记例外）                         | 含 2 条登记例外，见 §6.6 |
+| `:core:webview`             | `:core:android-platform`、`:core:domain`                                                            | —                        |
 
 **`:app` 聚合白名单（`appAggregates`，上限 7 条）**
 
@@ -108,31 +108,31 @@
 原先 `UserRepositoryImpl` 一处 165 行，同时承担 transport、Cookie 快照/回滚、落库与登出策略，
 业务编排埋在数据层、只能带 Room + CookieStore 一起测。现拆成三段，每段只做一件事：
 
-| 角色 | 落点 | 职责 |
-|---|---|---|
-| `AuthGateway` | `core:domain` 端口 / `core:data-repository` 的 `AuthGatewayImpl` | 发请求 + 把 `DataResponse` 翻译成 `AuthExchange`；不写库、不清 Cookie、不持锁 |
-| `AuthSessionCoordinator` | `core:domain/usecase` | Cookie 快照/回滚、落库时机、登出异常优先级、会话残留缓存清理（`SessionCacheCleaner`，必须在撤 Cookie 之后）（会话不变量都在这里） |
-| `UserRepository` | `core:domain` 端口 / `UserRepositoryImpl` | 仅 observe / save / clear 三个存储原子操作 |
+| 角色                     | 落点                                                             | 职责                                                                                                                              |
+|--------------------------|------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| `AuthGateway`            | `core:domain` 端口 / `core:data-repository` 的 `AuthGatewayImpl` | 发请求 + 把 `DataResponse` 翻译成 `AuthExchange`；不写库、不清 Cookie、不持锁                                                     |
+| `AuthSessionCoordinator` | `core:domain/usecase`                                            | Cookie 快照/回滚、落库时机、登出异常优先级、会话残留缓存清理（`SessionCacheCleaner`，必须在撤 Cookie 之后）（会话不变量都在这里） |
+| `UserRepository`         | `core:domain` 端口 / `UserRepositoryImpl`                        | 仅 observe / save / clear 三个存储原子操作                                                                                        |
 
 判断新代码归属：出现「失败要回滚」「写完要清理」「先后顺序有讲究」→ 属于 `usecase`；
 只是读写一个数据源 → 留在 Repository。
 
 ## 二、依赖方向（谁能依赖谁）
 
-| 从 → 到 | 是否允许 | 强制方式 |
-|---|---|---|
-| `:app` → `feature:*:impl` / `core:*` | 白名单内允许（`appAllowed`） | Gradle R-聚合 |
-| `:app` → `core:android-platform` | ❌ 禁止（平台能力须经 domain 端口） | 白名单未声明 |
-| `:app` → `:security` | ✅ 允许（顶层运行期安全库，独立交付；不经 core 层） | `appAllowed` |
-| `:app` → `:benchmark` | ✅ 仅 `baselineProfile` 配置，不进入运行时 classpath | Gradle `baselineProfile` |
-| `feature:*:impl` → `feature:*:impl` / 其他 `api` | ❌ 禁止 | Gradle R2/R3 + 规则 3/4 |
-| `feature:*:api` → `feature:*:impl` / 其他 `api` | ❌ 禁止 | Gradle R6/R10 |
-| `feature:*:api` → `core:*` | 仅 `core:navigation-contract` | Gradle R9 + 规则 16 |
-| `feature:*:impl` → `core:*` | 白名单内（见上方生成矩阵，不含任何数据实现模块） | Gradle R8 |
-| `feature:*` / `core:*` → `app/pet` 包 | ❌ 禁止（随 core/feature 不得依赖 `:app` 一并强制；宠物只能由组合根挂载） | Gradle R7 + 规则 5/8 |
-| `core:*` → `feature:*` / `:app` | ❌ 禁止 | Gradle R4/R7 + 规则 5/8 |
-| `core:domain` → 任何数据模块 | ❌ 禁止 | Gradle R1 + 规则 1 |
-| `core:*` → `core:*` | 正向矩阵 `coreBase ∪ coreExceptions`（见上方生成矩阵），未声明即失败 | Gradle R-core |
+| 从 → 到                                          | 是否允许                                                                  | 强制方式                 |
+|--------------------------------------------------|---------------------------------------------------------------------------|--------------------------|
+| `:app` → `feature:*:impl` / `core:*`             | 白名单内允许（`appAllowed`）                                              | Gradle R-聚合            |
+| `:app` → `core:android-platform`                 | ❌ 禁止（平台能力须经 domain 端口）                                       | 白名单未声明             |
+| `:app` → `:security`                             | ✅ 允许（顶层运行期安全库，独立交付；不经 core 层）                       | `appAllowed`             |
+| `:app` → `:benchmark`                            | ✅ 仅 `baselineProfile` 配置，不进入运行时 classpath                      | Gradle `baselineProfile` |
+| `feature:*:impl` → `feature:*:impl` / 其他 `api` | ❌ 禁止                                                                   | Gradle R2/R3 + 规则 3/4  |
+| `feature:*:api` → `feature:*:impl` / 其他 `api`  | ❌ 禁止                                                                   | Gradle R6/R10            |
+| `feature:*:api` → `core:*`                       | 仅 `core:navigation-contract`                                             | Gradle R9 + 规则 16      |
+| `feature:*:impl` → `core:*`                      | 白名单内（见上方生成矩阵，不含任何数据实现模块）                          | Gradle R8                |
+| `feature:*` / `core:*` → `app/pet` 包            | ❌ 禁止（随 core/feature 不得依赖 `:app` 一并强制；宠物只能由组合根挂载） | Gradle R7 + 规则 5/8     |
+| `core:*` → `feature:*` / `:app`                  | ❌ 禁止                                                                   | Gradle R4/R7 + 规则 5/8  |
+| `core:domain` → 任何数据模块                     | ❌ 禁止                                                                   | Gradle R1 + 规则 1       |
+| `core:*` → `core:*`                              | 正向矩阵 `coreBase ∪ coreExceptions`（见上方生成矩阵），未声明即失败      | Gradle R-core            |
 
 **关键的禁止组合（源码层二次拦截）**：feature 不得 import 数据实现层 / `core:android-platform`（规则 12）；
 `android.webkit.*` 仅限 `core:webview`（规则 13）；`:app` 不得引用数据实现层（规则 21，白名单登记制）。
@@ -183,23 +183,23 @@ feature/{name}/impl/.../
 
 `core:webview`、`core:image-editor` 属于**引擎模块**：它们持有 Android platform API 或第三方 SDK，且**以 UI 形态存在**，无法用 domain 端口表达（历史上 `MediaEditor` / `ImageHandle` / `ImageSource` 三个端口正是因签名里出现平台类型而被 `core:image-editor` 取代）。
 
-> 2026-12 例外记录：`core:qrscanner` 已并入 `feature:authenticator:impl` 的 `scanner` 子包。它唯一的消费方就是认证器，且 demo 的扫码示例已移除、不存在跨 feature 复用方；用户明确将其认定为认证器的业务能力。CameraX / ML Kit 的独占由规则 34 收窄到该子包路径强制；若未来出现第二个 feature 需要扫码，因 feature 间禁止互相依赖，必须重新抽回 core 引擎。
+> 2026-12 例外记录：`core:qrscanner` 已并入 `feature:otp:impl` 的 `scanner` 子包。它唯一的消费方就是认证器，且 demo 的扫码示例已移除、不存在跨 feature 复用方；用户明确将其认定为认证器的业务能力。CameraX / ML Kit 的独占由规则 34 收窄到该子包路径强制；若未来出现第二个 feature 需要扫码，因 feature 间禁止互相依赖，必须重新抽回 core 引擎。
 
 > ⚠️ **不要用「当前只有 1 个消费者」去否决引擎模块。** 引擎化的目的是消灭平台类型泄漏与 domain 端口污染，不是共享复用——消费者数量是结果，不是判据。`core:image-editor` 仅 `picture/impl` 消费属预期。
 > 反过来也要注意：这条是「不要因为消费者少而下沉」，**不等于**「即使能力已下线也必须留着模块」——
 > 播放能力随 `core:player` 与「视频播放」示例页一起移除，正属于后者。
 
-### 扫码实现（`feature:authenticator:impl` 的 `scanner` 子包，2026-12 由 `core:qrscanner` 并入）
+### 扫码实现（`feature:otp:impl` 的 `scanner` 子包，2026-12 由 `core:qrscanner` 并入）
 
 原 `:core:qrscanner` 模块已删除，4 个源文件迁到
-`feature/authenticator/impl/src/main/java/com/example/fragmject/feature/authenticator/scanner/`
-（包名 `com.example.fragmject.feature.authenticator.scanner`），单测镜像迁到同模块测试源集。
+`feature/otp/impl/src/main/java/com/miaowmiaow/feature/otp/scanner/`
+（包名 `com.miaowmiaow.feature.otp.scanner`），单测镜像迁到同模块测试源集。
 
-| 类型 | 用途 |
-|---|---|
-| `QrCodeScannerContainer` | 相机预览 + ML Kit 识别；命中后关闭分析器、只回调一次，`restart()` 后重新开始 |
+| 类型                                              | 用途                                                                           |
+|---------------------------------------------------|--------------------------------------------------------------------------------|
+| `QrCodeScannerContainer`                          | 相机预览 + ML Kit 识别；命中后关闭分析器、只回调一次，`restart()` 后重新开始   |
 | `rememberQrScannerSession()` / `QrScannerSession` | 相机权限状态（含永久拒绝、跳系统设置）与扫描会话（`restart()` / `isScanning`） |
-| `scanQrFromUri(context, uri)` | 从相册图片识别二维码（不依赖相机权限；Authenticator 的添加页使用） |
+| `scanQrFromUri(context, uri)`                     | 从相册图片识别二维码（不依赖相机权限；Authenticator 的添加页使用）             |
 
 未授权时容器不渲染相机，调用方按 `permissionStatus` 渲染自己的引导卡片；
 相机启动失败（被占用 / 无可用相机）通过 `cameraError` 暴露，调用方决定提示；
@@ -216,12 +216,12 @@ CameraX / ML Kit 的独占由规则 34 强制，且**收窄到上述 `scanner` �
 
 对外公开面：
 
-| 类型 | 用途 |
-|---|---|
+| 类型                                                  | 用途                                                                                                |
+|-------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
 | `ImageEditorSession` / `rememberImageEditorSession()` | 唯一入口：`setSource` / `requestClip` / `saveEditor` / `saveClip` / `addStickerFromUri` / `release` |
-| `ImageEditorState` / `ImageClipState` | 画布与工具命令（涂鸦、马赛克、撤销、旋转、重置）使用的状态 |
-| `ImageEditorCanvas` / `ImageClipCanvas` | 画布（由调用方决定布局位置） |
-| `SaveResult` / `ImageEditorMode` / `StickerAttrs` | 引擎输出与 UI 参数 |
+| `ImageEditorState` / `ImageClipState`                 | 画布与工具命令（涂鸦、马赛克、撤销、旋转、重置）使用的状态                                          |
+| `ImageEditorCanvas` / `ImageClipCanvas`               | 画布（由调用方决定布局位置）                                                                        |
+| `SaveResult` / `ImageEditorMode` / `StickerAttrs`     | 引擎输出与 UI 参数                                                                                  |
 
 `ImageSaveCoordinator`、`ImageEditorSaveRunner` 与 `ImageEditorSessionViewModel` 均已收为 `internal`；
 保存作用域由内部的 `ImageEditorSessionViewModel` 提供（跟随 ViewModel，Activity 重建不会取消在途保存）。
@@ -233,11 +233,11 @@ CameraX / ML Kit 的独占由规则 34 强制，且**收窄到上述 `scanner` �
 
 ### designsystem 与 ui 的边界
 
-| | `core:designsystem` | `core:ui` |
-|---|---|---|
-| 内容 | `AppColors` / `AppTheme` / `LocalWindowSizeClass` | `components/` / `mapper/` / `utils/` |
-| 禁止 | import 任何项目内模块；出现 Composable 组件 | 下探 data / network / database |
-| 新增色值/间距 | 色值一律入 `AppColors`；间距/圆角就地使用 dp（不做全局间距令牌） | 组件内不得出现 `Color(0xFF...)` |
+|               | `core:designsystem`                                              | `core:ui`                            |
+|---------------|------------------------------------------------------------------|--------------------------------------|
+| 内容          | `AppColors` / `AppTheme` / `LocalWindowSizeClass`                | `components/` / `mapper/` / `utils/` |
+| 禁止          | import 任何项目内模块；出现 Composable 组件                      | 下探 data / network / database       |
+| 新增色值/间距 | 色值一律入 `AppColors`；间距/圆角就地使用 dp（不做全局间距令牌） | 组件内不得出现 `Color(0xFF...)`      |
 
 业务语义在 `core:ui` 里必须**参数化**：文案走 `ArticleFeedLabels`，图标走 `FeedCard` 的 `toggleCheckedIconRes` / `toggleUncheckedIconRes`；默认值只为兼容现有调用方，不代表固定语义。
 
@@ -248,7 +248,7 @@ CameraX / ML Kit 的独占由规则 34 强制，且**收窄到上述 `scanner` �
 它属于**产品内业务装饰能力**而非可复用 core 底座：只有 `MainActivity` 挂载一次，
 不提供路由（不需要伪造 NavKey/api），也不允许其他模块直接使用。
 
-**落点**是 `:app` 的 `app/pet` 包（包名 `com.example.fragmject.app.pet`）。
+**落点**是 `:app` 的 `app/pet` 包（包名 `com.miaowmiaow.app.pet`）。
 「只有组合根能用、feature 不得使用」由 Gradle R7（禁止 `:core:` / `:feature:` 依赖 `:app`）
 与 Konsist 规则「core and feature do not depend on app」强制——feature 模块既无法声明
 `:app` 依赖（且会形成依赖环），也无法在编译类路径看到宠物类型，因此不需要独立模块边界。
@@ -257,8 +257,8 @@ CameraX / ML Kit 的独占由规则 34 强制，且**收窄到上述 `scanner` �
 
 对外导出的公开类型（按本文档要求**先登记再使用**）只有一个入口：
 
-| 类型 | 用途 |
-|---|---|
+| 类型          | 用途                                                                                                                            |
+|---------------|---------------------------------------------------------------------------------------------------------------------------------|
 | `FishPetHost` | 挂载入口：触摸观察 + 事件组装 + 装饰层。参数 `enabled` / `sizeScale` / `opacity` / `speedScale`，`content` 收「路由已变化」回调 |
 
 > 2026-12 起装配整体下沉：`FishPet`、`FishPetTap/Swipe/Teleport`、`Modifier.fishPointerObserver`、
@@ -338,33 +338,33 @@ python3 scripts/verify-splash-avd.py     # 退出码 0=通过
 
 定标规则：门槛 = 实测值 - 约 2pt 缓冲，涨上去就抬；每次重校把实测值记在 measured 字段。
 
-| 模块 / 汇总 | 门槛 | 实测基准 | 说明 |
-|---|---|---|---|
-| `:app` | 25% | 27.1% | 2026-12-19 宠物并入后重校：JVM 逻辑（深链/语义导航/宠物物理与行为）可测；其余为 Activity / Compose 导航骨架 |
-| `:core:android-platform` | 25% | 27.5% | 2026-12-21 死代码清理后重校（原 32/34.1）：删除高覆盖的文件 IO 冗余函数及对应单测后占比下降；文件 IO / 缓存 / 摘要 / Uri 转换可测，MediaStore 主体仍依赖设备 |
-| `:core:data-contract` | 60% | 62.5% | 2026-12-21 死代码清理后重校（原 64/66.7）：SslConfig 的 equals/hashCode 样板压缩后占比下降；其余为 Retrofit / DataSource 接口，无实现逻辑 |
-| `:core:data-repository` | 79% | 83.1% | 2026-12-22 新增诊断仓储实现与单测后重测（原 81.5） |
-| `:core:database` | 58% | 60.1% | 映射 / LocalDataSource / KV 可测；Keystore 与迁移属设备 / 长链 |
-| `:core:diagnostics` | 86% | 88.4% | 2026-12-22 首次登记并校准：脱敏/编解码/存储配额/处理链/退出信息/轨迹清洗有 JVM+Robolectric 单测；AndroidExitInfoSource 设备读取与初始化接线未计入单测 |
-| `:core:domain` | 94% | 96.5% | 2026-12-17 补测后实测 |
-| `:core:image-editor` | 24% | 25.7% | 只统计 JVM 可测部分（保存管线、权限 / 会话状态、内容解析） |
-| `:core:navigation-runtime` | 10% | 12.2% | NavContentRegistry 的 inline register 只能在调用方计覆盖 |
-| `:core:network` | 68% | 70.2% | 拦截器 / 日志 / 下载器 / 反序列化适配已覆盖 |
-| `:core:ui` | 86% | 88.9% | 映射 / 文案 / 头像 / 状态工具可测 |
-| `:core:webview` | 19% | 21.7% | 权限 / 缓存设置 / 旁注 / 会话状态可测；WebView 容器与池主体仍依赖设备 |
-| `:feature:article:impl` | 63% | 65.4% | 2026-12-17 补测重校 |
-| `:feature:auth:impl` | 98% | — | 2026-12-17 重校后锁定 |
-| `:feature:calendar:impl` | 97% | 99.0% | 2026-12-22 拆分自 feature:demo 后首次校准：日历模型/农历/ViewModel 单测覆盖高，仅视觉基线不参与分母 |
-| `:feature:collection:impl` | 98% | — | 2026-12-17 重校后锁定 |
-| `:feature:demo:impl` | 13% | 14.9% | 2026-12-22 日历拆出后重校（原 88/90.7）：仅剩演示页与 Photo，逻辑分母大幅缩减 |
-| `:feature:diagnostics:impl` | 91% | 92.9% | 2026-12-22 拆分自 feature:user 后首次校准：DiagnosticsViewModel 单测覆盖，UI 按后缀排除 |
-| `:feature:home:impl` | 82% | — | 2026-12-17 重校后锁定 |
-| `:feature:otp:impl` | 62% | 64.7% | 2026-12-19 扫码并入后重校（原 83/85.4）；2026-12-22 模块由 feature:authenticator 更名为 otp 并重测 |
-| `:feature:picture:impl` | 79% | 81.1% | 2026-12-17 补测重校 |
-| `:feature:search:impl` | 94% | — | 2026-12-17 重校后锁定 |
-| `:feature:user:impl` | 95% | 97.6% | 2026-12-22 诊断页迁出后重测（原 96.6） |
-| `:security` | 37% | 39.7% | StringFog 插桩后的产物；检测链 / 策略层可测 |
-| feature 逻辑层（汇总）（`:feature:*:impl`） | 79% | 81.7% | 2026-12-22 日历/诊断拆分与 otp 更名后汇总重校 81.7% |
+| 模块 / 汇总                                 | 门槛 | 实测基准 | 说明                                                                                                                                                         |
+|---------------------------------------------|------|----------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `:app`                                      | 25%  | 27.1%    | 2026-12-19 宠物并入后重校：JVM 逻辑（深链/语义导航/宠物物理与行为）可测；其余为 Activity / Compose 导航骨架                                                  |
+| `:core:android-platform`                    | 25%  | 27.5%    | 2026-12-21 死代码清理后重校（原 32/34.1）：删除高覆盖的文件 IO 冗余函数及对应单测后占比下降；文件 IO / 缓存 / 摘要 / Uri 转换可测，MediaStore 主体仍依赖设备 |
+| `:core:data-contract`                       | 60%  | 62.5%    | 2026-12-21 死代码清理后重校（原 64/66.7）：SslConfig 的 equals/hashCode 样板压缩后占比下降；其余为 Retrofit / DataSource 接口，无实现逻辑                    |
+| `:core:data-repository`                     | 79%  | 83.1%    | 2026-12-22 新增诊断仓储实现与单测后重测（原 81.5）                                                                                                           |
+| `:core:database`                            | 58%  | 60.1%    | 映射 / LocalDataSource / KV 可测；Keystore 与迁移属设备 / 长链                                                                                               |
+| `:core:diagnostics`                         | 86%  | 88.4%    | 2026-12-22 首次登记并校准：脱敏/编解码/存储配额/处理链/退出信息/轨迹清洗有 JVM+Robolectric 单测；AndroidExitInfoSource 设备读取与初始化接线未计入单测        |
+| `:core:domain`                              | 94%  | 96.5%    | 2026-12-17 补测后实测                                                                                                                                        |
+| `:core:image-editor`                        | 24%  | 25.7%    | 只统计 JVM 可测部分（保存管线、权限 / 会话状态、内容解析）                                                                                                   |
+| `:core:navigation-runtime`                  | 10%  | 12.2%    | NavContentRegistry 的 inline register 只能在调用方计覆盖                                                                                                     |
+| `:core:network`                             | 68%  | 70.2%    | 拦截器 / 日志 / 下载器 / 反序列化适配已覆盖                                                                                                                  |
+| `:core:ui`                                  | 86%  | 88.9%    | 映射 / 文案 / 头像 / 状态工具可测                                                                                                                            |
+| `:core:webview`                             | 19%  | 21.7%    | 权限 / 缓存设置 / 旁注 / 会话状态可测；WebView 容器与池主体仍依赖设备                                                                                        |
+| `:feature:article:impl`                     | 63%  | 65.4%    | 2026-12-17 补测重校                                                                                                                                          |
+| `:feature:auth:impl`                        | 98%  | —        | 2026-12-17 重校后锁定                                                                                                                                        |
+| `:feature:calendar:impl`                    | 97%  | 99.0%    | 2026-12-22 拆分自 feature:demo 后首次校准：日历模型/农历/ViewModel 单测覆盖高，仅视觉基线不参与分母                                                          |
+| `:feature:collection:impl`                  | 98%  | —        | 2026-12-17 重校后锁定                                                                                                                                        |
+| `:feature:demo:impl`                        | 13%  | 14.9%    | 2026-12-22 日历拆出后重校（原 88/90.7）：仅剩演示页与 Photo，逻辑分母大幅缩减                                                                                |
+| `:feature:diagnostics:impl`                 | 91%  | 92.9%    | 2026-12-22 拆分自 feature:user 后首次校准：DiagnosticsViewModel 单测覆盖，UI 按后缀排除                                                                      |
+| `:feature:home:impl`                        | 82%  | —        | 2026-12-17 重校后锁定                                                                                                                                        |
+| `:feature:otp:impl`                         | 62%  | 64.7%    | 2026-12-19 扫码并入后重校（原 83/85.4）；2026-12-22 模块由身份验证器更名为 otp 并重测                                                                        |
+| `:feature:picture:impl`                     | 79%  | 81.1%    | 2026-12-17 补测重校                                                                                                                                          |
+| `:feature:search:impl`                      | 94%  | —        | 2026-12-17 重校后锁定                                                                                                                                        |
+| `:feature:user:impl`                        | 95%  | 97.6%    | 2026-12-22 诊断页迁出后重测（原 96.6）                                                                                                                       |
+| `:security`                                 | 37%  | 39.7%    | StringFog 插桩后的产物；检测链 / 策略层可测                                                                                                                  |
+| feature 逻辑层（汇总）（`:feature:*:impl`） | 79%  | 81.7%    | 2026-12-22 日历/诊断拆分与 otp 更名后汇总重校 81.7%                                                                                                          |
 <!-- END:GENERATED coverage-gates -->
 
 ### Konsist 守卫（`app/src/test/.../architecture/`）
@@ -393,7 +393,7 @@ python3 scripts/verify-splash-avd.py     # 退出码 0=通过
 - 规则 31b：`app` → `core:*` 的能力型边（非数据/Hilt 聚合）必须在 §6.6 登记，防止 app 侧新增例外只写在守卫注释里
 - 规则 32：认证屏幕（`feature:auth:impl` 的 `*Screen.kt`）不得使用 `rememberSaveable` / `rememberTextFieldState`（密码会经 `onSaveInstanceState` 进入 saved-state）
 - 规则 33：密码输入不得使用已废弃的 `PasswordVisualTransformation`（统一走 `core:ui` 的 `WhiteSecureTextField`）
-- 规则 34：CameraX / ML Kit 只允许出现在 `feature:authenticator:impl` 的 `scanner` 子包（其它 feature 与认证器其余代码不得直接引入）
+- 规则 34：CameraX / ML Kit 只允许出现在 `feature:otp:impl` 的 `scanner` 子包（其它 feature 与认证器其余代码不得直接引入）
 - 规则 35：分层守卫同样覆盖「不写 import、直接用全限定名」的跨文件引用
 - 另：`boundary selectors match real files` 防止选择器写错导致规则空转
 

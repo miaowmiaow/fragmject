@@ -5,12 +5,12 @@ import android.util.Log
 import android.webkit.WebStorage
 import android.webkit.WebViewDatabase
 import com.miaowmiaow.core.domain.session.SessionCacheCleaner
+import com.miaowmiaow.core.domain.session.runAllCleanupSteps
 import com.miaowmiaow.core.webview.cache.WebResourceCache
 import com.miaowmiaow.core.webview.pool.WebViewPool
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -41,23 +41,25 @@ class WebSessionCacheCleaner @Inject constructor(
 ) : SessionCacheCleaner {
 
     override suspend fun clearSessionCaches() {
-        clearStep("web cache clear") { cache.clearAll() }
-        withContext(Dispatchers.Main.immediate) {
-            clearStep("webview pool release") { pool.releaseAll() }
-            clearStep("web storage clear") { clearWebStorage() }
-        }
+        // 三步全部执行完再统一抛出：单步失败不跳过后续（否则旧账号的池实例 / storage 可能残留）
+        val failure = runAllCleanupSteps(
+            listOf(
+                { cache.clearAll() },
+                {
+                    withContext(Dispatchers.Main.immediate) {
+                        val innerFailure = runAllCleanupSteps(
+                            listOf(
+                                { pool.releaseAll() },
+                                { clearWebStorage() },
+                            ),
+                        )
+                        if (innerFailure != null) throw innerFailure
+                    }
+                },
+            ),
+        )
+        if (failure != null) throw failure
         Log.d(TAG, "web session caches cleared")
-    }
-
-    private suspend fun clearStep(label: String, block: suspend () -> Unit) {
-        try {
-            block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "$label failed", e)
-            throw e
-        }
     }
 
     /**

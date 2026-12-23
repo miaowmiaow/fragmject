@@ -1,14 +1,19 @@
 package com.miaowmiaow.core.data.repository.state
 
 import com.miaowmiaow.core.android.platform.app.AppCoroutineScope
-import com.miaowmiaow.core.domain.state.CollectState
 import com.miaowmiaow.core.domain.repository.MyRepository
+import com.miaowmiaow.core.domain.repository.UserRepository
+import com.miaowmiaow.core.domain.session.SessionCacheCleaner
+import com.miaowmiaow.core.domain.state.CollectState
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -44,7 +49,8 @@ import javax.inject.Singleton
 class CollectStateImpl @Inject constructor(
     private val myRepository: MyRepository,
     private val appScope: AppCoroutineScope,
-) : CollectState {
+    private val userRepository: UserRepository,
+) : CollectState, SessionCacheCleaner {
 
     private val _overrides = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     override val overrides: StateFlow<Map<String, Boolean>> = _overrides.asStateFlow()
@@ -52,8 +58,14 @@ class CollectStateImpl @Inject constructor(
     private val _collectFailed = MutableSharedFlow<String>(extraBufferCapacity = 1)
     override val collectFailed: SharedFlow<String> = _collectFailed.asSharedFlow()
 
+    /**
+     * 会话代际：清理时在 [intentLock] 内递增。在途请求返回后发现代际不符，
+     * 其成功/失败结果一律丢弃（不写 confirmed、不 rollback、不发失败提示）。
+     */
+    private var epoch: Long = 0
+
     /** 每篇文章的最新用户意图；revision 可区分值相同但先后不同的点按。 */
-    private data class PendingIntent(val collect: Boolean, val revision: Long)
+    private data class PendingIntent(val collect: Boolean, val revision: Long, val epoch: Long)
 
     private val pending = ConcurrentHashMap<String, PendingIntent>()
     private val nextRevision = AtomicLong()
@@ -73,14 +85,42 @@ class CollectStateImpl @Inject constructor(
      */
     private val locks = ConcurrentHashMap<String, Mutex>()
 
+    init {
+        // 兜底（Q2）：冷启动 UNKNOWN 期间进入登录页后换号没有经过登出清理；
+        // 以用户 id 变化作为会话切换信号重置乐观态（跳过首个当前值）
+        appScope.launch {
+            userRepository.observeCurrentUser()
+                .map { it?.id }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { resetSession() }
+        }
+    }
+
     override fun toggle(id: String, collect: Boolean) {
         synchronized(intentLock) {
             // revision 使 true → false → true 仍能识别为新意图，而非旧请求的相同值。
-            pending[id] = PendingIntent(collect, nextRevision.incrementAndGet())
+            pending[id] = PendingIntent(collect, nextRevision.incrementAndGet(), epoch)
             _overrides.update { it + (id to collect) }
         }
         // 只登记意图，不取消在途请求（取消拦不住服务端，见类注释）
         appScope.launch { flush(id) }
+    }
+
+    /**
+     * 会话清理：代际递增并清空乐观态（[locks] 保留，I4）。
+     * 清理链上在撤 Cookie 之后执行，满足「先撤凭证再清内容」的顺序约定。
+     */
+    override suspend fun clearSessionCaches() = resetSession()
+
+    /** 原子执行：epoch++ 与清空 overrides / pending / confirmed 在同一把锁内完成。 */
+    private fun resetSession() {
+        synchronized(intentLock) {
+            epoch++
+            pending.clear()
+            confirmed.clear()
+            _overrides.value = emptyMap()
+        }
     }
 
     /** 排队写入：同一 id 串行，失败提示在锁外广播，避免慢订阅者拖住后续请求。 */
@@ -109,21 +149,31 @@ class CollectStateImpl @Inject constructor(
         }
         if (!result.success) {
             // 仅失败的 revision 仍是最新意图时才回滚；值相同的后续点按也必须保留并补发。
-            val intentWasCurrent = synchronized(intentLock) {
-                if (pending.remove(id, intent)) {
+            var intentWasCurrent = false
+            var stale = false
+            synchronized(intentLock) {
+                if (intent.epoch != epoch) {
+                    // 旧账号的在途请求失败：丢弃结果，也不向新会话弹失败提示
+                    pending.remove(id, intent)
+                    stale = true
+                } else if (pending.remove(id, intent)) {
                     rollback(id)
-                    true
-                } else {
-                    false
+                    intentWasCurrent = true
                 }
             }
+            if (stale) return null
             return if (intentWasCurrent) result.message.ifBlank { "操作失败" } else null
         }
 
         synchronized(intentLock) {
-            confirmed[id] = intent.collect
-            // 只清除本次发送的 revision；期间更新的最新意图留给排队的 flush。
-            pending.remove(id, intent)
+            if (intent.epoch != epoch) {
+                // 旧账号的在途请求成功：不写 confirmed
+                pending.remove(id, intent)
+            } else {
+                confirmed[id] = intent.collect
+                // 只清除本次发送的 revision；期间更新的最新意图留给排队的 flush。
+                pending.remove(id, intent)
+            }
         }
         return null
     }

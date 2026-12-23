@@ -69,10 +69,22 @@ class ImageClipState {
         refreshTrigger++
     }
 
-    /** 释放持有的位图（关闭裁剪子页时调用；矩阵状态随之作废）。 */
+    /** 释放持有的位图引用（关闭裁剪子页时调用；矩阵状态随之作废）。 */
     internal fun clear() {
         orgBitmap = null
         _bitmap = null
+        refreshTrigger++
+    }
+
+    /** 本状态自己创建的位图（旋转产物）；调用方传入的源图归调用方所有，不在此回收。 */
+    private val ownedBitmaps = ArrayList<Bitmap>()
+
+    /** 离开组合时调用：回收自己创建的全部位图（只在 release 阶段回收，D7.3 B）。 */
+    fun release() {
+        orgBitmap = null
+        _bitmap = null
+        ownedBitmaps.forEach { if (!it.isRecycled) it.recycle() }
+        ownedBitmaps.clear()
         refreshTrigger++
     }
 
@@ -100,6 +112,8 @@ class ImageClipState {
             val rotated = withContext(Dispatchers.Default) {
                 Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, rotation, true)
             }
+            // 记录自己创建的位图，仅在 release 阶段统一回收
+            if (rotated !== bitmap) ownedBitmaps += rotated
             bitmapMatrix.reset()
             _bitmap = rotated
             bitmapRectF.set(0f, 0f, rotated.width.toFloat(), rotated.height.toFloat())

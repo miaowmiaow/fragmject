@@ -89,6 +89,10 @@ class AuthenticatorLockViewModel @Inject constructor(
 
     /** 设备没有可用认证方式时的唯一出口：关闭锁，否则用户永远进不来。 */
     fun disableLock() {
-        viewModelScope.launch { settings.setEnabled(false) }
+        viewModelScope.launch {
+            if (!settings.setEnabled(false)) {
+                android.util.Log.w("AuthenticatorLock", "disableLock write failed")
+            }
+        }
     }
 }

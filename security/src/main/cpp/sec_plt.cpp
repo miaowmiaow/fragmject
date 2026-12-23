@@ -37,16 +37,18 @@ constexpr int kRelocGlobDatX8664 = 6;
 constexpr int kRelocJumpSlotArm = 22;
 constexpr int kRelocGlobDatArm = 21;
 
-/** 安全敏感的导入符号：被改就意味着检测能力可能被"合法地"绕过。 */
-bool isSensitiveImport(const char *name) {
+/** 安全敏感的导入符号（有界比较：调用方保证 name 在 maxLen 内可读）。 */
+bool isSensitiveImportBounded(const char *name, std::size_t maxLen) {
     static const char *const kNames[] = {
             "open", "openat", "fopen", "fgets", "fread", "opendir", "readdir",
             "access", "stat", "lstat", "readlink", "kill", "prctl", "ptrace",
             "dladdr", "dlsym", "strstr", "memcmp", "snprintf", "sprintf",
             "getpid", "syscall",
     };
+    const std::size_t len = strnlen(name, maxLen);
     for (const char *candidate : kNames) {
-        if (std::strcmp(name, candidate) == 0) {
+        const std::size_t candidateLen = std::strlen(candidate);
+        if (len == candidateLen && std::memcmp(name, candidate, len) == 0) {
             return true;
         }
     }
@@ -63,6 +65,11 @@ struct DynInfo {
     std::size_t relasz = 0;
     std::uintptr_t rel = 0;
     std::size_t relsz = 0;
+    std::size_t strsz = 0;
+    std::uintptr_t hash = 0;
+    std::uintptr_t gnuHash = 0;
+    std::uintptr_t moduleStart = 0;
+    std::uintptr_t moduleEnd = 0;
     bool valid = false;
 };
 
@@ -74,6 +81,17 @@ int collectDynCallback(dl_phdr_info *info, size_t, void *data) {
     }
     for (int i = 0; i < info->dlpi_phnum; ++i) {
         const ElfW(Phdr) &ph = info->dlpi_phdr[i];
+        if (ph.p_type == PT_LOAD) {
+            const std::uintptr_t segStart = info->dlpi_addr + ph.p_vaddr;
+            const std::uintptr_t segEnd = segStart + ph.p_memsz;
+            if (want->second->moduleStart == 0 || segStart < want->second->moduleStart) {
+                want->second->moduleStart = segStart;
+            }
+            if (segEnd > want->second->moduleEnd) {
+                want->second->moduleEnd = segEnd;
+            }
+            continue;
+        }
         if (ph.p_type != PT_DYNAMIC) {
             continue;
         }
@@ -83,6 +101,9 @@ int collectDynCallback(dl_phdr_info *info, size_t, void *data) {
             switch (dyn->d_tag) {
                 case DT_SYMTAB: out.symtab = dyn->d_un.d_ptr; break;
                 case DT_STRTAB: out.strtab = dyn->d_un.d_ptr; break;
+                case DT_STRSZ: out.strsz = dyn->d_un.d_val; break;
+                case DT_HASH: out.hash = dyn->d_un.d_ptr; break;
+                case DT_GNU_HASH: out.gnuHash = dyn->d_un.d_ptr; break;
                 case DT_JMPREL: out.jmprel = dyn->d_un.d_ptr; break;
                 case DT_PLTRELSZ: out.pltrelsz = dyn->d_un.d_val; break;
                 case DT_RELA: out.rela = dyn->d_un.d_ptr; break;
@@ -93,9 +114,9 @@ int collectDynCallback(dl_phdr_info *info, size_t, void *data) {
             }
         }
         out.valid = out.symtab != 0 && out.strtab != 0;
-        return 1;
+        // 继续遍历剩余 phdr，确保收集完整 PT_LOAD 范围
     }
-    return 0;
+    return 1;
 }
 
 
@@ -164,13 +185,29 @@ jint jniCountPltHooks(JNIEnv *, jobject) {
              dynInfo.pltrelsz);
 
     // 归一化后仍然落在模块映射之外 → 放弃（fail-open，不能因为解析失败就杀用户）
-    const auto inModule = [base](std::uintptr_t addr) {
-        return addr >= base && addr < base + 0x10000000UL;
+    const std::uintptr_t moduleStart = dynInfo.moduleStart;
+    const std::uintptr_t moduleEnd = dynInfo.moduleEnd;
+    const auto inModule = [moduleStart, moduleEnd](std::uintptr_t addr) {
+        return addr >= moduleStart && addr < moduleEnd;
     };
     if (!inModule(dynInfo.symtab) || !inModule(dynInfo.strtab)) {
         SEC_LOGW("plt check: unexpected dyn pointers, skipped");
         return -1;
     }
+
+    // 符号数上界：优先用 DT_HASH 的 nchain（准确值），再用 PT_LOAD 映射范围兜底，
+    // 避免对 symtab[symIndex] 越界解引用（SEC-2）。
+    const std::uintptr_t symEntrySize = sizeof(ElfW(Sym));
+    std::uintptr_t symCount = (moduleEnd - dynInfo.symtab) / symEntrySize;
+    if (dynInfo.hash != 0 && inModule(dynInfo.hash)) {
+        const auto *hashTable = reinterpret_cast<const std::uint32_t *>(dynInfo.hash);
+        // SysV hash: [0]=nbucket, [1]=nchain
+        const std::uint32_t nchain = hashTable[1];
+        if (nchain > 0 && static_cast<std::uintptr_t>(nchain) < symCount) {
+            symCount = nchain;
+        }
+    }
+    const std::size_t strtabSize = dynInfo.strsz;
 
     const auto *symtab = reinterpret_cast<const ElfW(Sym) *>(dynInfo.symtab);
     const auto *strtab = reinterpret_cast<const char *>(dynInfo.strtab);
@@ -180,6 +217,11 @@ jint jniCountPltHooks(JNIEnv *, jobject) {
 
     auto scan = [&](const auto *relStart, std::size_t size, bool isRela) {
         if (relStart == nullptr || size == 0) {
+            return;
+        }
+        const auto relAddr = reinterpret_cast<std::uintptr_t>(relStart);
+        // 重定位表范围必须在模块映射内，避免 size 被篡改时越界读取
+        if (!inModule(relAddr) || size > moduleEnd - relAddr) {
             return;
         }
         const std::size_t count = size / (isRela ? sizeof(ElfW(Rela)) : sizeof(ElfW(Rel)));
@@ -201,15 +243,25 @@ jint jniCountPltHooks(JNIEnv *, jobject) {
             if (symIndex == 0) {
                 continue;
             }
-            const char *name = strtab + symtab[symIndex].st_name;
-            if (name == nullptr || name[0] == '\0' || !isSensitiveImport(name)) {
+            // 先校验符号下标与字符串偏移，再解引用
+            if (symIndex >= symCount) {
                 continue;
             }
-            if (symIndex > 65535) {
+            const std::size_t strOffset = symtab[symIndex].st_name;
+            if (strtabSize == 0 || strOffset >= strtabSize) {
+                continue;
+            }
+            const char *name = strtab + strOffset;
+            const std::size_t maxNameLen = strtabSize - strOffset;
+            if (!isSensitiveImportBounded(name, maxNameLen)) {
                 continue;
             }
             const std::uintptr_t slotAddr = base + offset;
-            if (slotAddr < base || slotAddr >= base + 0x10000000UL) {
+            if (!inModule(slotAddr)) {
+                continue;
+            }
+            // name 可能在该范围内没有 NUL 终止：比较前先确认有界长度，dlsym 需要以 \0 结尾的 C 串
+            if (strnlen(name, maxNameLen) >= maxNameLen) {
                 continue;
             }
             auto **slot = reinterpret_cast<void **>(slotAddr);

@@ -9,13 +9,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlin.math.roundToInt
 
 @SuppressLint("UnusedBoxWithConstraintsScope")
@@ -46,6 +51,20 @@ fun <T> WheelPicker(
             initialFirstVisibleItemScrollOffset = ((itemHeightPx - pickerHeightPx) / 2).roundToInt(),
         )
         val layoutInfo by remember { computedStateOf { listState.layoutInfo } }
+        val currentOnSelect by rememberUpdatedState(onSelect)
+        // 选中回调移出组合阶段：只有中心项真正变化时才回调，避免重组时重复触发副作用
+        LaunchedEffect(listState, size, data, pickerCenterLinePx, startIndex) {
+            if (size <= 0) return@LaunchedEffect
+            snapshotFlow {
+                if (listState.isScrollInProgress) return@snapshotFlow null
+                val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
+                    info.offset < pickerCenterLinePx && info.offset + info.size > pickerCenterLinePx
+                } ?: return@snapshotFlow null
+                (item.index - startIndex).floorMod(size)
+            }.filterNotNull()
+                .distinctUntilChanged()
+                .collect { currIndex -> currentOnSelect(currIndex, data[currIndex]) }
+        }
         LazyColumn(
             modifier = Modifier,
             state = listState,
@@ -61,12 +80,6 @@ fun <T> WheelPicker(
                         itemCenterY / pickerCenterLinePx
                     } else {
                         1 - (itemCenterY - pickerCenterLinePx) / pickerCenterLinePx
-                    }
-                    if (!listState.isScrollInProgress
-                        && item.offset < pickerCenterLinePx
-                        && item.offset + item.size > pickerCenterLinePx
-                    ) {
-                        onSelect(currIndex, data[currIndex])
                     }
                 }
                 Box(

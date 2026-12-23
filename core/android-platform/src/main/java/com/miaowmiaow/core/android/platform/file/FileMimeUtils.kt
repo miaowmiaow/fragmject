@@ -63,7 +63,8 @@ internal fun readFileHeadStringInternal(file: File): String {
         Log.e(TAG, "readFileHeadString open failed: ${LogSanitizer.path(file.absolutePath)}", e)
         null
     }
-    val bytes = readStreamBytesInternal(inputStream, 16)
+    // use 确保成功与失败路径都会关闭流
+    val bytes = inputStream.use { readStreamBytesInternal(it, 16) }
     return bytesToHexString(bytes)
 }
 
@@ -74,7 +75,7 @@ internal fun readFileHeadStringInternal(context: Context, fileUri: Uri): String 
         Log.e(TAG, "readFileHeadString open failed: ${LogSanitizer.url(fileUri.toString())}", e)
         null
     }
-    val bytes = readStreamBytesInternal(inputStream, 16)
+    val bytes = inputStream.use { readStreamBytesInternal(it, 16) }
     return bytesToHexString(bytes)
 }
 
@@ -90,6 +91,9 @@ internal fun getFileMimeTypeInternal(context: Context, fileUri: Uri): String {
         mimeType = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)
     } catch (e: Exception) {
         Log.e(TAG, "getFileMimeType(uri) MediaMetadataRetriever failed: ${LogSanitizer.url(fileUri.toString())}", e)
+    } finally {
+        // MediaMetadataRetriever 持有 native 资源，必须显式 release
+        runCatching { mmr.release() }
     }
     if (mimeType != null) {
         return mimeType
@@ -144,6 +148,8 @@ internal fun getFileMimeTypeInternal(file: File): String {
         mimeType = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)
     } catch (e: Exception) {
         Log.e(TAG, "getFileMimeType MediaMetadataRetriever failed: ${LogSanitizer.path(filePath)}", e)
+    } finally {
+        runCatching { mmr.release() }
     }
     if (mimeType != null) {
         return mimeType

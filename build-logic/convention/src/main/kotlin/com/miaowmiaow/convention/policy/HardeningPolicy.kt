@@ -38,3 +38,10 @@ internal object HardeningPolicy {
         return !resolveDisabled(disabledAll) && flagValue?.trim()?.toBoolean() ?: default
     }
 }
+
+/**
+ * 唯一的公开开关解析入口：各模块脚本（含 app 的 manifest 占位符与 build-logic 的加固配置）
+ * 必须调用本函数，避免有一处绕过 `-PdisableHardening=true` 造成开关不一致。
+ */
+fun Project.isHardeningEnabled(flag: String, default: Boolean): Boolean =
+    HardeningPolicy.enabled(this, flag, default)

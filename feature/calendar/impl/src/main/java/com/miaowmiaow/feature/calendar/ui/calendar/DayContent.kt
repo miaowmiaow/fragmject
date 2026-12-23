@@ -104,7 +104,7 @@ private fun DayCircle(
                     onClick()
                 }
             }
-            .then(selectionDecoration(date.currMonth, isSelected, hasFestival))
+            .selectionDecoration(date.currMonth, isSelected, hasFestival)
     ) {
         Text(
             text = date.day.toString(),
@@ -132,18 +132,17 @@ private fun DayCircle(
 
 /** 选中态的装饰：节日格只描边，普通格描边 + 底色。 */
 @Composable
-private fun selectionDecoration(
+private fun Modifier.selectionDecoration(
     isCurrMonth: Boolean,
     isSelected: Boolean,
     hasFestival: Boolean,
 ): Modifier {
-    if (!isCurrMonth || !isSelected) return Modifier
+    if (!isCurrMonth || !isSelected) return this
     val colors = MaterialTheme.colorScheme
     return if (hasFestival) {
-        Modifier.border(1.dp, colors.onSecondaryContainer, CircleShape)
+        border(1.dp, colors.onSecondaryContainer, CircleShape)
     } else {
-        Modifier
-            .background(colors.onSecondaryContainer)
+        background(colors.onSecondaryContainer)
             .border(1.dp, colors.onSecondaryContainer, CircleShape)
     }
 }

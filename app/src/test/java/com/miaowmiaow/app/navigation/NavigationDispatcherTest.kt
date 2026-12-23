@@ -7,9 +7,22 @@ import org.junit.Test
 class NavigationDispatcherTest {
     private data class TestKey(val id: Int) : NavKey
 
+    /** 纯 JUnit 下 Looper 不可用：构造后替换主线程断言。 */
+    private fun newDispatcher(): NavigationDispatcher =
+        NavigationDispatcher().apply { assertMainThread = {} }
+
+    @Test
+    fun `non main thread assertion failure is propagated`() {
+        val dispatcher = NavigationDispatcher().apply {
+            assertMainThread = { throw IllegalStateException("not main thread") }
+        }
+        val error = runCatching { dispatcher.navigate(TestKey(1)) }.exceptionOrNull()
+        assertEquals("not main thread", error?.message)
+    }
+
     @Test
     fun `commands before binding are replayed in order`() {
-        val dispatcher = NavigationDispatcher()
+        val dispatcher = newDispatcher()
         val events = mutableListOf<String>()
         dispatcher.navigate(TestKey(1))
         dispatcher.navigateUp()
@@ -28,7 +41,7 @@ class NavigationDispatcherTest {
 
     @Test
     fun `released graph does not receive new commands`() {
-        val dispatcher = NavigationDispatcher()
+        val dispatcher = newDispatcher()
         val oldEvents = mutableListOf<NavKey>()
         val newEvents = mutableListOf<NavKey>()
         val release = dispatcher.bind({ oldEvents += it }, {}, {}, {})
@@ -42,7 +55,7 @@ class NavigationDispatcherTest {
 
     @Test
     fun `old owner cannot release a newer graph`() {
-        val dispatcher = NavigationDispatcher()
+        val dispatcher = newDispatcher()
         val events = mutableListOf<NavKey>()
         val releaseOld = dispatcher.bind({}, {}, {}, {})
         dispatcher.bind({ events += it }, {}, {}, {})
@@ -54,7 +67,7 @@ class NavigationDispatcherTest {
 
     @Test
     fun `reentrant commands during replay are appended to the queue`() {
-        val dispatcher = NavigationDispatcher()
+        val dispatcher = newDispatcher()
         val events = mutableListOf<NavKey>()
         dispatcher.navigate(TestKey(1))
         dispatcher.navigate(TestKey(2))

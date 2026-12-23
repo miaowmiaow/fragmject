@@ -18,6 +18,7 @@ project(appsecurity LANGUAGES CXX)
 add_library(appsecurity SHARED
     security.cpp
     sec_integrity.cpp
+    sec_elf.cpp
     sec_maps.cpp
     sec_scan.cpp
     sec_plt.cpp

@@ -34,7 +34,7 @@ import dagger.hilt.android.EntryPointAccessors
 @Stable
 private class WebViewUiCallbacks(
     val onTitle: (String?) -> Unit,
-    val onCustomView: (View?) -> Unit,
+    val onCustomView: (View?, () -> Unit) -> Unit,
     val shouldOverrideUrl: (String) -> Unit,
     val interceptUserNavigation: Boolean,
     val onUrlChanged: (String) -> Unit,
@@ -57,7 +57,7 @@ fun WebViewContainer(
     url: String,
     control: WebViewControl,
     onTitle: (String?) -> Unit = {},
-    onCustomView: (View?) -> Unit = {},
+    onCustomView: (View?, () -> Unit) -> Unit = { _, _ -> },
     shouldOverrideUrl: (String) -> Unit = {},
     interceptUserNavigation: Boolean = true,
     onUrlChanged: (String) -> Unit = {},
@@ -154,7 +154,6 @@ private fun rememberWebViewCallbacks(
 ): WebViewCallbacks {
     // 一份与 Composable 状态绑定的回调容器；WebView 复用时只需替换里面的字段，不会替换 client 本体
     val callbacks = remember { WebViewCallbacks(url = url) }
-    callbacks.url = url
     callbacks.onProgress = { progress ->
         control.progress = progress
         if (progress > 0f) onError(null)
@@ -175,6 +174,8 @@ private fun rememberWebViewCallbacks(
     callbacks.onReceivedError = { errorCode, description, _ ->
         onError(webViewErrorMessage(errorCode, description))
     }
+    // URL 只在外部请求地址变化时写入一次；之后由 WebViewClient 的页面回调跟随当前页更新
+    LaunchedEffect(url) { callbacks.url = url }
     return callbacks
 }
 
@@ -196,6 +197,9 @@ private fun WebViewHost(
     modifier: Modifier,
     onCreated: (WebView) -> Unit,
 ) {
+    // 记录「最近一次由调用方请求加载的地址」：update 只在它变化时才 loadUrl，
+    // 避免站内原地跳转后重组合又回拉到入参 URL
+    val loadTracker = remember { UrlLoadTracker() }
     AndroidView(
         factory = { ctx ->
             // 进入 WebView 页面时触发缓存维护（文件数超限按 mtime 淘汰），内部异步执行
@@ -222,27 +226,44 @@ private fun WebViewHost(
                 webChromeClient = chromeClient
                 webViewClient =
                     PooledWebViewClient(callbacks, webResourceCache) { chromeClient.resetInjection() }
-                loadUrlIfNeeded(this, url, webResourceCache)
+                loadUrlIfNeeded(this, url, webResourceCache, loadTracker)
                 // keep-alive 命中时页面不会重新加载，onReceivedTitle 不会再回调，
                 // 必须从实例自身回读当前页标题，否则二次进入后顶栏标题为空
                 // （标题同时被收藏 / 浏览记录使用，空串会写脏数据）。
                 // 空白标题不上抛：新建或新载入的实例此时还没有标题，交给后续 onReceivedTitle。
                 title?.takeIf { it.isNotBlank() }?.let(callbacks.onTitle)
+                // 同理回读前进历史，否则原地跳转后的返回按钮状态在复用时不准确
+                callbacks.onCanGoBackChanged(canGoBack())
                 onCreated(this)
             }
         },
-        update = { wv -> loadUrlIfNeeded(wv, url, webResourceCache) },
+        update = { wv -> loadUrlIfNeeded(wv, url, webResourceCache, loadTracker) },
         modifier = modifier,
         onRelease = { webViewPool.recycle(it) }
     )
 }
 
+/** 记录外部请求加载过的 URL，供 [loadUrlIfNeeded] 去重。 */
+private class UrlLoadTracker {
+    var lastRequestedUrl: String? = null
+}
+
 /** url 变化时主动 loadUrl，避免复用同一个 WebView 时新地址不生效。 */
-private fun loadUrlIfNeeded(webView: WebView, url: String, webResourceCache: WebResourceCache) {
-    if (WebViewCommons.isLoadableUrl(url) && webView.url != url) {
-        webResourceCache.prefetchDns(url)
-        webView.loadUrl(url)
+private fun loadUrlIfNeeded(
+    webView: WebView,
+    url: String,
+    webResourceCache: WebResourceCache,
+    tracker: UrlLoadTracker,
+) {
+    if (!WebViewCommons.isLoadableUrl(url)) return
+    if (tracker.lastRequestedUrl == url) return
+    tracker.lastRequestedUrl = url
+    if (webView.url == url) {
+        // keep-alive 命中：页面已是目标地址，保留当前状态，不重新加载
+        return
     }
+    webResourceCache.prefetchDns(url)
+    webView.loadUrl(url)
 }
 
 /** 网络错误覆盖层：ERR_CONNECTION_REFUSED 等 WebView 不可达错误在此展示。 */

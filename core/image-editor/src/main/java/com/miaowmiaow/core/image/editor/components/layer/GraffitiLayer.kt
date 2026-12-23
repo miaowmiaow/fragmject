@@ -53,4 +53,13 @@ class GraffitiLayer(state: ImageEditorState) : StrokeLayer(state) {
     override fun onDraw(canvas: Canvas) {
         canvas.drawBitmap(graffitiBitmap, 0f, 0f, null)
     }
+
+    /** 回收本图层持有的涂鸦位图。 */
+    fun release() {
+        if (::graffitiBitmap.isInitialized) {
+            layerCanvas.setBitmap(null)
+            if (!graffitiBitmap.isRecycled) graffitiBitmap.recycle()
+        }
+        clear()
+    }
 }

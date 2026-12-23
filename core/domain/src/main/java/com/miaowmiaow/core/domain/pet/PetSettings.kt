@@ -20,10 +20,14 @@ data class PetSettings(
 
     fun sanitized(): PetSettings = PetSettings(
         enabled = enabled,
-        opacity = opacity.coerceIn(MIN_OPACITY, MAX_OPACITY),
-        sizeScale = sizeScale.coerceIn(MIN_SIZE_SCALE, MAX_SIZE_SCALE),
-        speedScale = speedScale.coerceIn(MIN_SPEED_SCALE, MAX_SPEED_SCALE),
+        opacity = sanitize(opacity, MIN_OPACITY, MAX_OPACITY, DEFAULT_OPACITY),
+        sizeScale = sanitize(sizeScale, MIN_SIZE_SCALE, MAX_SIZE_SCALE, DEFAULT_SIZE_SCALE),
+        speedScale = sanitize(speedScale, MIN_SPEED_SCALE, MAX_SPEED_SCALE, DEFAULT_SPEED_SCALE),
     )
+
+    private fun sanitize(value: Float, min: Float, max: Float, default: Float): Float =
+        // NaN 参与比较恒为 false，coerceIn 对 NaN 无效，必须先显式回落默认值
+        if (value.isFinite()) value.coerceIn(min, max) else default
 
     companion object {
         const val MIN_OPACITY = 0.2f

@@ -111,6 +111,15 @@ private fun AuthenticatorScreenContent(
         SensitiveClipboard.copy(context, text)
         scope.launch { snackbarHostState.showSnackbar(message) }
     }
+    LaunchedEffect(Unit) {
+        viewModel.effects.collect { effect ->
+            val message = when (effect) {
+                AuthenticatorEffect.HotpAdvanceFailed ->
+                    context.getString(R.string.authenticator_hotp_advance_failed)
+            }
+            snackbarHostState.showSnackbar(message)
+        }
+    }
     AuthenticatorDialogs(
         pendingDeleteId = pendingDeleteId,
         detailItem = detailItem,
@@ -160,6 +169,7 @@ private fun AuthenticatorScreenContent(
                 onLongClick = { detailItem = it },
                 onDeleteRequest = { pendingDeleteId = it },
                 onRetry = viewModel::retry,
+                onNextHotp = viewModel::onNextHotpCode,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -180,6 +190,7 @@ private fun AuthenticatorListSection(
     onLongClick: (OtpCodeItem) -> Unit,
     onDeleteRequest: (Long) -> Unit,
     onRetry: () -> Unit,
+    onNextHotp: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when {
@@ -221,6 +232,7 @@ private fun AuthenticatorListSection(
             onCopy = { item -> onCopyCode(item.code) },
             onLongClick = onLongClick,
             onDeleteRequest = onDeleteRequest,
+            onNextHotp = onNextHotp,
         )
     }
 }
@@ -233,6 +245,7 @@ private fun AuthenticatorAccountList(
     onCopy: (OtpCodeItem) -> Unit,
     onLongClick: (OtpCodeItem) -> Unit,
     onDeleteRequest: (Long) -> Unit,
+    onNextHotp: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
@@ -273,6 +286,7 @@ private fun AuthenticatorAccountList(
                     nowMillis = nowMillis,
                     onCopy = { onCopy(item) },
                     onLongClick = { onLongClick(item) },
+                    onNext = { onNextHotp(item.account.id) },
                 )
             }
             if (index == items.lastIndex) {

@@ -24,9 +24,8 @@ class AuthenticatorLockSettingsImpl @Inject constructor(
             value.toBooleanStrictOrNull() ?: false
         }
 
-    override suspend fun setEnabled(enabled: Boolean) {
+    override suspend fun setEnabled(enabled: Boolean): Boolean =
         local.setValue(KEY_ENABLED, enabled.toString())
-    }
 
     private companion object {
         const val KEY_ENABLED = "authenticator_lock_enabled"

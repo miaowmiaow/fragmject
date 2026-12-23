@@ -29,7 +29,7 @@ class OtpEdgeCaseTest {
         val uris = OtpMigrationUri.generate(listOf(account))
 
         assertEquals(1, uris.size)
-        val parsed = OtpMigrationUri.parse(uris.single()).single()
+        val parsed = requireNotNull(OtpMigrationUri.parse(uris.single())).accounts.single()
         assertEquals("acct", parsed.accountName)
         assertEquals("", parsed.issuer)
         assertEquals(OtpAlgorithm.SHA512, parsed.algorithm)
@@ -40,16 +40,21 @@ class OtpEdgeCaseTest {
     }
 
     @Test
-    fun `generate keeps issuer and skips blank account names`() {
+    fun `generate keeps issuer and rejects blank account names`() {
         val valid = OtpAccount(issuer = "ACME", accountName = "alice", secret = secret)
         val blank = OtpAccount(issuer = "ACME", accountName = "  ", secret = secret)
 
-        val uris = OtpMigrationUri.generate(listOf(blank, valid), batchId = 42)
+        val uris = OtpMigrationUri.generate(listOf(valid), batchId = 42)
 
-        val parsed = OtpMigrationUri.parse(uris.single()).single()
+        val parsed = requireNotNull(OtpMigrationUri.parse(uris.single())).accounts.single()
         assertEquals("ACME", parsed.issuer)
         assertEquals("alice", parsed.accountName)
-        assertTrue(OtpMigrationUri.generate(listOf(blank)).isEmpty())
+        try {
+            OtpMigrationUri.generate(listOf(blank))
+            fail("空白账户名应拒绝导出")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("账户名"))
+        }
     }
 
     @Test
@@ -62,7 +67,7 @@ class OtpEdgeCaseTest {
             OtpMigrationUri.generate(listOf(account)).single().substringAfter("data="),
         )
 
-        val parsed = OtpMigrationUri.parse(migrationUri(payload)).single()
+        val parsed = requireNotNull(OtpMigrationUri.parse(migrationUri(payload))).accounts.single()
         assertEquals(longName, parsed.accountName)
         assertEquals(longIssuer, parsed.issuer)
     }
@@ -76,14 +81,17 @@ class OtpEdgeCaseTest {
         )
         val unknownFields = tag(2, 1) + ByteArray(8) + tag(3, 5) + ByteArray(4)
 
-        assertEquals("a", OtpMigrationUri.parse(migrationUri(base + unknownFields)).single().accountName)
-        assertTrue(OtpMigrationUri.parse(migrationUri(base + tag(5, 3))).isEmpty())
-        assertTrue(OtpMigrationUri.parse(migrationUri(ByteArray(10) { 0x80.toByte() })).isEmpty())
+        assertEquals(
+            "a",
+            requireNotNull(OtpMigrationUri.parse(migrationUri(base + unknownFields))).accounts.single().accountName,
+        )
+        assertEquals(null, OtpMigrationUri.parse(migrationUri(base + tag(5, 3))))
+        assertEquals(null, OtpMigrationUri.parse(migrationUri(ByteArray(10) { 0x80.toByte() })))
     }
 
     @Test
     fun `parse ignores payload that only contains unsupported wire types`() {
-        assertTrue(OtpMigrationUri.parse(migrationUri(tag(1, 7))).isEmpty())
+        assertEquals(null, OtpMigrationUri.parse(migrationUri(tag(1, 7))))
     }
 
     @Test
@@ -106,6 +114,25 @@ class OtpEdgeCaseTest {
             fail("digits 必须在 1..10")
         } catch (expected: IllegalArgumentException) {
             assertTrue(expected.message.orEmpty().contains("digits"))
+        }
+
+        try {
+            Hotp.generate(ByteArray(0), 0L)
+            fail("空密钥应被拒绝")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("密钥"))
+        }
+    }
+
+    @Test
+    fun `hotp matches RFC 4226 counter 0 to 9 vectors`() {
+        val rfcSecret = "12345678901234567890".toByteArray(Charsets.US_ASCII)
+        val expected = listOf(
+            "755224", "287082", "359152", "969429", "338314",
+            "254676", "287922", "162583", "399871", "520489",
+        )
+        expected.forEachIndexed { counter, code ->
+            assertEquals("counter=$counter", code, Hotp.generate(rfcSecret, counter.toLong()))
         }
     }
 

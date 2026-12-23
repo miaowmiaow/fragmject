@@ -22,7 +22,6 @@ class ThemeLocalDataSourceImpl @Inject constructor(
     override fun observeDarkTheme(): Flow<Boolean> =
         kvDatabase.observeValue(KEY_DARK_THEME).map { it.toBoolean() }
 
-    override suspend fun setDarkTheme(dark: Boolean) {
+    override suspend fun setDarkTheme(dark: Boolean): Boolean =
         kvDatabase.setValue(KEY_DARK_THEME, dark.toString())
-    }
 }

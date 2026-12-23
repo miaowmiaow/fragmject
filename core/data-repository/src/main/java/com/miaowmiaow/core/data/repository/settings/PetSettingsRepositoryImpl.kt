@@ -35,24 +35,26 @@ class PetSettingsRepositoryImpl @Inject constructor(
         ).sanitized()
     }
 
-    override suspend fun setEnabled(enabled: Boolean) {
+    override suspend fun setEnabled(enabled: Boolean): Boolean =
         local.setValue(KEY_ENABLED, enabled.toString())
-    }
 
-    override suspend fun setOpacity(opacity: Float) {
-        local.setValue(KEY_OPACITY, opacity.coerceIn(PetSettings.MIN_OPACITY, PetSettings.MAX_OPACITY).toString())
-    }
+    override suspend fun setOpacity(opacity: Float): Boolean =
+        local.setValue(
+            KEY_OPACITY,
+            opacity.coerceIn(PetSettings.MIN_OPACITY, PetSettings.MAX_OPACITY).toString(),
+        )
 
-    override suspend fun setSizeScale(scale: Float) {
-        local.setValue(KEY_SIZE_SCALE, scale.coerceIn(PetSettings.MIN_SIZE_SCALE, PetSettings.MAX_SIZE_SCALE).toString())
-    }
+    override suspend fun setSizeScale(scale: Float): Boolean =
+        local.setValue(
+            KEY_SIZE_SCALE,
+            scale.coerceIn(PetSettings.MIN_SIZE_SCALE, PetSettings.MAX_SIZE_SCALE).toString(),
+        )
 
-    override suspend fun setSpeedScale(scale: Float) {
+    override suspend fun setSpeedScale(scale: Float): Boolean =
         local.setValue(
             KEY_SPEED_SCALE,
             scale.coerceIn(PetSettings.MIN_SPEED_SCALE, PetSettings.MAX_SPEED_SCALE).toString(),
         )
-    }
 
     private companion object {
         const val KEY_ENABLED = "pet_enabled"

@@ -1,10 +1,20 @@
 package com.miaowmiaow.convention.plugin
 
+import com.miaowmiaow.convention.policy.ComposeStabilityConfigValidator
+import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
-import com.miaowmiaow.convention.policy.ComposeStabilityConfigValidator
-import com.miaowmiaow.convention.policy.validate
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.Optional
+import org.gradle.api.tasks.OutputFile
+import org.gradle.api.tasks.TaskAction
+import java.io.File
 
 /**
  * Compose 稳定性配置校验插件（id = "fragmject.android.stability-check"）。
@@ -27,37 +37,68 @@ class FragmjectAndroidStabilityCheckPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         if (target != target.rootProject) return
         val rootDir = target.rootProject.projectDir
+        val layout = target.layout
 
-        target.tasks.register("verifyComposeStabilityConfig") {
+        target.tasks.register(
+            "verifyComposeStabilityConfig",
+            VerifyComposeStabilityConfigTask::class.java,
+        ) {
             group = "verification"
             description = "校验 compose_stability_config.conf 与 core/model 稳定数据类双向一致"
+            configFile.set(layout.projectDirectory.file("compose_stability_config.conf"))
+            sourceDir.set(layout.projectDirectory.dir("core/model/src/main"))
+            markerFile.set(layout.buildDirectory.file("reports/verifyComposeStabilityConfig.ok"))
+            rootPath.set(rootDir.absolutePath)
+        }
+    }
+}
 
-            doLast {
-                val configFile = rootDir.resolve("compose_stability_config.conf")
-                if (!configFile.exists()) {
-                    throw GradleException("未找到稳定性配置文件：${configFile.name}")
-                }
-                val configuredTypes = configFile.readLines()
+/** 带输入 / 输出声明的稳定性校验任务（支持增量与 up-to-date 判定）。 */
+abstract class VerifyComposeStabilityConfigTask : DefaultTask() {
 
-                val sourceDir = rootDir.resolve("core/model/src/main")
-                val sourceFiles = if (sourceDir.exists()) {
-                    sourceDir.walkTopDown()
-                        .filter { it.isFile && it.extension == "kt" }
-                        .associate { file ->
-                            file.relativeTo(rootDir).invariantSeparatorsPath to file.readText()
-                        }
-                } else {
-                    emptyMap()
-                }
+    @get:InputFile
+    abstract val configFile: RegularFileProperty
 
-                val result = ComposeStabilityConfigValidator.validate(
-                    sourceFiles = sourceFiles,
-                    configuredTypes = configuredTypes,
-                )
-                if (!result.isValid) {
-                    throw GradleException(result.errorMessage())
+    @get:InputDirectory
+    @get:Optional
+    abstract val sourceDir: DirectoryProperty
+
+    @get:OutputFile
+    abstract val markerFile: RegularFileProperty
+
+    @get:Input
+    abstract val rootPath: Property<String>
+
+    @TaskAction
+    fun verify() {
+        val config = configFile.get().asFile
+        if (!config.exists()) {
+            throw GradleException("未找到稳定性配置文件：${config.name}")
+        }
+        val root = File(rootPath.get())
+        val configuredTypes = config.readLines()
+
+        val sourceDirFile = sourceDir.orNull?.asFile
+        val sourceFiles = if (sourceDirFile != null && sourceDirFile.exists()) {
+            sourceDirFile.walkTopDown()
+                .filter { it.isFile && it.extension == "kt" }
+                .associate { file ->
+                    file.relativeTo(root).invariantSeparatorsPath to file.readText()
                 }
-            }
+        } else {
+            emptyMap()
+        }
+
+        val result = ComposeStabilityConfigValidator.validate(
+            sourceFiles = sourceFiles,
+            configuredTypes = configuredTypes,
+        )
+        if (!result.isValid) {
+            throw GradleException(result.errorMessage())
+        }
+        markerFile.get().asFile.apply {
+            parentFile?.mkdirs()
+            writeText("ok\n")
         }
     }
 }

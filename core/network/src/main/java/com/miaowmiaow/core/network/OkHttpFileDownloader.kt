@@ -47,7 +47,17 @@ class OkHttpFileDownloader(
         val cancellationHandle = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
             if (cause is CancellationException) callRef.get()?.cancel()
         }
+        var partFile: File? = null
         try {
+            // 文件名必须是单段，拒绝路径分隔符与 .. 路径穿越
+            if (!isSafeSingleSegmentName(fileName)) {
+                return@withContext DownloadFileResult(
+                    response = HttpResponse(
+                        errorCode = ApiCode.CLIENT_FAILURE,
+                        errorMsg = "invalid file name",
+                    ),
+                )
+            }
             val okRequest = Request.Builder()
                 .url(url)
                 .apply { headers.forEach { addHeader(it.key, it.value) } }
@@ -69,12 +79,34 @@ class OkHttpFileDownloader(
                     )
                 }
                 val body = res.body
-                val file = File(savePath, fileName)
+                val dir = File(savePath)
+                if (!dir.exists() && !dir.mkdirs()) {
+                    return@withContext DownloadFileResult(
+                        response = HttpResponse(
+                            errorCode = ApiCode.CLIENT_FAILURE,
+                            errorMsg = "cannot create directory",
+                        ),
+                    )
+                }
+                val file = File(dir, fileName)
+                // 先写 .part，成功后原子重命名，失败或取消不留半文件
+                val part = File(dir, "$fileName.part").also { partFile = it }
                 body.byteStream().use { inputStream ->
-                    file.outputStream().use { outputStream ->
+                    part.outputStream().use { outputStream ->
                         inputStream.copyTo(outputStream, bufferSize = 64 * 1024)
                     }
                 }
+                if (file.exists()) file.delete()
+                if (!part.renameTo(file)) {
+                    part.delete()
+                    return@withContext DownloadFileResult(
+                        response = HttpResponse(
+                            errorCode = ApiCode.CLIENT_FAILURE,
+                            errorMsg = "rename part file failed",
+                        ),
+                    )
+                }
+                partFile = null
                 DownloadFileResult(
                     response = HttpResponse(errorCode = ApiCode.SUCCESS, errorMsg = "success"),
                     headers = res.headers.cacheRelevantHeaders(),
@@ -83,8 +115,10 @@ class OkHttpFileDownloader(
         } catch (e: CancellationException) {
             // 与 NetworkResultMapper / BasePagingSource 一致：取消信号必须原样抛出，
             // 否则「超时取消」会被误报为下载失败（WebResourceCacheManager 依赖此区分）
+            partFile?.delete()
             throw e
         } catch (e: Exception) {
+            partFile?.delete()
             DownloadFileResult(
                 response = HttpResponse(
                     errorCode = ApiCode.CLIENT_FAILURE,
@@ -94,6 +128,13 @@ class OkHttpFileDownloader(
         } finally {
             cancellationHandle?.dispose()
         }
+    }
+
+    private fun isSafeSingleSegmentName(name: String): Boolean {
+        if (name.isBlank()) return false
+        if (name.contains('/') || name.contains('\\')) return false
+        if (name == "." || name == ".." || name.contains("..")) return false
+        return true
     }
 
 }

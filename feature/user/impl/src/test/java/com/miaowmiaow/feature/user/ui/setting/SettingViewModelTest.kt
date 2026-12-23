@@ -4,27 +4,26 @@ import com.miaowmiaow.core.domain.repository.FontScaleRepository
 import com.miaowmiaow.core.domain.repository.ThemeRepository
 import com.miaowmiaow.core.domain.result.SimpleResult
 import com.miaowmiaow.core.domain.system.SystemStorage
-import com.miaowmiaow.core.domain.usecase.AuthSessionCoordinator
 import com.miaowmiaow.core.domain.text.FontScale
+import com.miaowmiaow.core.domain.usecase.AuthSessionCoordinator
 import com.miaowmiaow.core.domain.usecase.LogoutUseCase
 import com.miaowmiaow.core.testing.FakeAuthGateway
 import com.miaowmiaow.core.testing.FakeCookieStore
 import com.miaowmiaow.core.testing.FakeUserRepository
 import com.miaowmiaow.core.testing.MainDispatcherRule
 import com.miaowmiaow.core.ui.text.UiText
-import java.io.File
-import java.io.IOException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
+import java.io.IOException
 
 /**
  * [SettingViewModel] 测试：登出与清缓存的事件出口。
@@ -47,7 +46,7 @@ class SettingViewModelTest {
         viewModel.logout()
 
         assertEquals(SettingUiEffect.LogoutSucceeded, viewModel.effects.first())
-        assertFalse(viewModel.uiState.value.isLoading)
+        assertFalse(viewModel.isLoggingOut.value)
     }
 
     @Test
@@ -58,7 +57,7 @@ class SettingViewModelTest {
         viewModel.logout()
 
         assertEquals(SettingUiEffect.LogoutSucceeded, viewModel.effects.first())
-        assertFalse(viewModel.uiState.value.isLoading)
+        assertFalse(viewModel.isLoggingOut.value)
     }
 
     @Test
@@ -70,7 +69,7 @@ class SettingViewModelTest {
         viewModel.logout()
 
         assertEquals(SettingUiEffect.LogoutFailed, viewModel.effects.first())
-        assertFalse("异常后必须退出 Loading，否则设置页永久转圈", viewModel.uiState.value.isLoading)
+        assertFalse("异常后必须复位 isLoggingOut，否则按钮永久禁用", viewModel.isLoggingOut.value)
     }
 
     @Test
@@ -81,7 +80,7 @@ class SettingViewModelTest {
         viewModel.logout()
 
         assertEquals(SettingUiEffect.LogoutPartiallySucceeded, viewModel.effects.first())
-        assertFalse("部分成功也必须退出 Loading", viewModel.uiState.value.isLoading)
+        assertFalse("部分成功也必须复位 isLoggingOut", viewModel.isLoggingOut.value)
     }
 
     @Test
@@ -95,7 +94,7 @@ class SettingViewModelTest {
         viewModel.logout()
 
         assertEquals(SettingUiEffect.LogoutFailed, viewModel.effects.first())
-        assertFalse(viewModel.uiState.value.isLoading)
+        assertFalse(viewModel.isLoggingOut.value)
     }
 
     @Test
@@ -111,6 +110,7 @@ class SettingViewModelTest {
         )
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `body font size follows repository and forwards writes`() = runTest {
         val repo = FakeFontScaleRepository(initial = 16f)
@@ -142,8 +142,9 @@ class SettingViewModelTest {
 private class FakeThemeRepository : ThemeRepository {
     private val darkTheme = MutableStateFlow(false)
     override fun observeDarkTheme(): Flow<Boolean> = darkTheme
-    override suspend fun setDarkTheme(dark: Boolean) {
+    override suspend fun setDarkTheme(dark: Boolean): Boolean {
         darkTheme.value = dark
+        return true
     }
 }
 
@@ -169,7 +170,8 @@ private class FakeFontScaleRepository(
 
     override fun observeBodyFontSp(): Flow<Float> = sp
 
-    override suspend fun setBodyFontSp(sp: Float) {
+    override suspend fun setBodyFontSp(sp: Float): Boolean {
         this.sp.value = sp
+        return true
     }
 }

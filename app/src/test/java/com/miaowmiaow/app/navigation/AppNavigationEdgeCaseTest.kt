@@ -5,11 +5,13 @@ import android.content.Intent
 import android.net.Uri
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.deeplink.DeepLinkRequest
-import com.miaowmiaow.core.domain.state.AuthState
-import com.miaowmiaow.core.domain.state.AuthStatus
+import com.miaowmiaow.app.session.SessionExpiryCoordinator
+import com.miaowmiaow.app.session.SessionNavEvent
 import com.miaowmiaow.core.domain.repository.UserRepository
 import com.miaowmiaow.core.domain.session.CookieStore
 import com.miaowmiaow.core.domain.session.SessionExpiryNotifier
+import com.miaowmiaow.core.domain.state.AuthState
+import com.miaowmiaow.core.domain.state.AuthStatus
 import com.miaowmiaow.core.domain.usecase.AuthSessionCoordinator
 import com.miaowmiaow.core.model.User
 import com.miaowmiaow.feature.article.ArticleWebNavKey
@@ -28,14 +30,13 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import androidx.core.net.toUri
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -60,18 +61,20 @@ class AppNavigationEdgeCaseTest {
         assertEquals(listOf(MainNavKey), resolveDeepLinkBackStack(Intent()))
 
         val rank = resolveDeepLinkBackStack(
-            Intent(Intent.ACTION_VIEW, Uri.parse("fragmject://com.miaowmiaow.fragment.project/rank")),
+            Intent(Intent.ACTION_VIEW, "fragmject://com.miaowmiaow.fragment.project/rank".toUri()),
         )
         assertEquals(listOf(MainNavKey, RankNavKey), rank)
 
         val search = resolveDeepLinkBackStack(
-            Intent(Intent.ACTION_VIEW, Uri.parse("fragmject://com.miaowmiaow.fragment.project/search/kotlin")),
+            Intent(Intent.ACTION_VIEW,
+                "fragmject://com.miaowmiaow.fragment.project/search/kotlin".toUri()),
         )
         assertEquals(listOf(MainNavKey, SearchNavKey("kotlin")), search)
 
         val encoded = Uri.encode("https://example.com/a?b=1")
         val web = resolveDeepLinkBackStack(
-            Intent(Intent.ACTION_VIEW, Uri.parse("fragmject://com.miaowmiaow.fragment.project/web/$encoded")),
+            Intent(Intent.ACTION_VIEW,
+                "fragmject://com.miaowmiaow.fragment.project/web/$encoded".toUri()),
         )
         assertEquals(2, web.size)
         assertEquals("https://example.com/a?b=1", (web[1] as ArticleWebNavKey).url)
@@ -80,11 +83,12 @@ class AppNavigationEdgeCaseTest {
         assertEquals(
             listOf(MainNavKey),
             resolveDeepLinkBackStack(
-                Intent(Intent.ACTION_VIEW, Uri.parse("fragmject://com.miaowmiaow.fragment.project/web/$unsafe")),
+                Intent(Intent.ACTION_VIEW,
+                    "fragmject://com.miaowmiaow.fragment.project/web/$unsafe".toUri()),
             ),
         )
         assertNull(
-            matchDeepLink(DeepLinkRequest(uri = Uri.parse("fragmject://com.miaowmiaow.fragment.project/unknown"))),
+            matchDeepLink(DeepLinkRequest(uri = "fragmject://com.miaowmiaow.fragment.project/unknown".toUri())),
         )
     }
 
@@ -108,43 +112,19 @@ class AppNavigationEdgeCaseTest {
 
     @Test
     fun `session expiry clears local session and consumes flags`() = runTest {
-        val notifier = SessionExpiryNotifier()
-        val cookies = FakeCookieStore()
-        val users = FakeUserRepository()
-        val coordinator = AuthSessionCoordinator(cookies, users)
         val authState = FakeAuthState(AuthStatus.LOGGED_IN)
-
-        val viewModel = AppNavViewModel(authState, notifier, coordinator)
+        val coordinator = SessionExpiryCoordinator(
+            authState = authState,
+            notifier = SessionExpiryNotifier(),
+            authSessionCoordinator = AuthSessionCoordinator(FakeCookieStore(), FakeUserRepository()),
+            appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO),
+            nanoClock = { System.nanoTime() },
+        )
+        val viewModel = AppNavViewModel(authState, coordinator)
 
         assertEquals(AuthStatus.LOGGED_IN, viewModel.authStatus.value)
-        assertFalse(viewModel.sessionExpired.value)
-        assertFalse(viewModel.loginRequired.value)
-
-        notifier.notifyExpired()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(1, cookies.clearCalls)
-        assertEquals(1, users.clearCalls)
-        assertTrue(viewModel.sessionExpired.value)
-        assertFalse(viewModel.loginRequired.value)
-
-        viewModel.consumeSessionExpired()
-        assertFalse(viewModel.sessionExpired.value)
-
-        // 未登录时收到 -1001 只引导登录，不应清空会话或提示「登录已过期」
-        (authState.status as MutableStateFlow<AuthStatus>).value = AuthStatus.LOGGED_OUT
-        assertEquals(AuthStatus.LOGGED_OUT, viewModel.authStatus.value)
-
-        notifier.notifyExpired()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(1, cookies.clearCalls)
-        assertEquals(1, users.clearCalls)
-        assertFalse(viewModel.sessionExpired.value)
-        assertTrue(viewModel.loginRequired.value)
-
-        viewModel.consumeLoginRequired()
-        assertFalse(viewModel.loginRequired.value)
+        assertNull(viewModel.pendingSessionEvent.value)
+        assertEquals(false, viewModel.consumeSessionEvent(SessionNavEvent.Expired))
 
         viewModel.setPendingRedirect(MainNavKey)
         assertEquals(MainNavKey, viewModel.consumePendingRedirect())

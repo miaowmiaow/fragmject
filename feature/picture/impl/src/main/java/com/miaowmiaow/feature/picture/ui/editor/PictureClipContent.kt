@@ -1,7 +1,10 @@
 package com.miaowmiaow.feature.picture.ui.editor
 
+import android.Manifest
 import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -21,7 +24,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -29,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import com.miaowmiaow.core.ui.utils.needsLegacyStoragePermission
 import com.miaowmiaow.core.designsystem.AppColors
 import com.miaowmiaow.core.image.editor.ImageEditorSession
 import com.miaowmiaow.core.image.editor.components.ImageClipCanvas
@@ -50,7 +58,9 @@ fun PictureClipContent(
     LaunchedEffect(bitmap) {
         clipState.setBitmap(bitmap)
     }
-    val onConfirm: () -> Unit = {
+    val permissionDeniedText = stringResource(R.string.picture_save_permission_denied)
+    var pendingSaveAfterPermission by rememberSaveable { mutableStateOf(false) }
+    val saveClip: () -> Unit = {
         if (!isSaving && !clipState.isRotating) {
             if (!clipState.isBitmapReady) {
                 Toast.makeText(context, "图片加载失败，请重试", Toast.LENGTH_SHORT).show()
@@ -62,6 +72,27 @@ fun PictureClipContent(
                         Toast.makeText(context, "保存失败，请重试", Toast.LENGTH_SHORT).show()
                     },
                 )
+            }
+        }
+    }
+    val savePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val shouldSave = pendingSaveAfterPermission
+        pendingSaveAfterPermission = false
+        if (granted && shouldSave) {
+            saveClip()
+        } else if (shouldSave) {
+            Toast.makeText(context, permissionDeniedText, Toast.LENGTH_SHORT).show()
+        }
+    }
+    val onConfirm: () -> Unit = {
+        if (!isSaving && !clipState.isRotating) {
+            if (needsLegacyStoragePermission(context)) {
+                pendingSaveAfterPermission = true
+                savePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            } else {
+                saveClip()
             }
         }
     }

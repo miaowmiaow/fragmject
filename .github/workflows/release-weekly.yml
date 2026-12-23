@@ -94,7 +94,7 @@ jobs:
 
           # 3) 签名与对齐：证书必须与 H1 期望一致，否则装上也活不过 1.2s
           "$BT/apksigner" verify --print-certs "$APK"
-          "$BT/zipalign" -c -p 4 "$APK"
+          "$BT/zipalign" -c -P 16 4 "$APK"
 
       - name: Upload release APK
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

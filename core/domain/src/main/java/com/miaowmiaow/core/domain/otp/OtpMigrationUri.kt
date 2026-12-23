@@ -41,14 +41,33 @@ object OtpMigrationUri {
     /** data 参数在 query 中的键。 */
     private const val DATA_KEY = "data"
 
-    fun parse(raw: String): List<OtpAccount> {
-        if (!raw.startsWith(SCHEME, ignoreCase = true)) return emptyList()
+    /**
+     * 迁移码解析结果。
+     *
+     * [rejectedCount] 是无法识别的账户数量（未知枚举、缺 secret、缺账户名等）；
+     * 它大于 0 时调用方应整批拒绝导入，不能静默丢弃。
+     */
+    data class MigrationParseResult(
+        val accounts: List<OtpAccount>,
+        val rejectedCount: Int,
+    )
+
+    fun parse(raw: String): MigrationParseResult? {
+        if (!raw.startsWith(SCHEME, ignoreCase = true)) return null
         val host = raw.substring(SCHEME.length).substringBefore('/').substringBefore('?')
-        if (!host.equals(HOST, ignoreCase = true)) return emptyList()
-        val data = queryParam(raw.substringAfter('?', ""), DATA_KEY) ?: return emptyList()
-        val payload = decodeBase64(data) ?: return emptyList()
-        return runCatching { readMigration(payload).mapNotNull { it.toAccount() } }
-            .getOrDefault(emptyList())
+        if (!host.equals(HOST, ignoreCase = true)) return null
+        val data = queryParam(raw.substringAfter('?', ""), DATA_KEY) ?: return null
+        val payload = decodeBase64(data) ?: return null
+        return runCatching {
+            val params = readMigration(payload)
+            val accounts = ArrayList<OtpAccount>(params.size)
+            var rejected = 0
+            for (p in params) {
+                val account = p.toAccount()
+                if (account == null) rejected++ else accounts += account
+            }
+            MigrationParseResult(accounts, rejected)
+        }.getOrNull()
     }
 
     // ---- 编码（导出方向）----
@@ -83,7 +102,9 @@ object OtpMigrationUri {
         batchId: Int = (System.currentTimeMillis() / 1000).toInt(),
         maxPayloadChars: Int = MAX_PAYLOAD_CHARS,
     ): List<String> {
-        val encoded = accounts.mapNotNull { it.encodeParameters() }
+        if (accounts.isEmpty()) return emptyList()
+        // 无法编码的账户（不可读、密钥非法、缺账户名）一律拒绝，不再静默跳过
+        val encoded = accounts.map { it.encodeParameters() }
         if (encoded.isEmpty()) return emptyList()
 
         val batches = chunkByCapacity(encoded, maxPayloadChars)
@@ -119,10 +140,13 @@ object OtpMigrationUri {
 
     private fun base64Length(bytes: Int): Int = ((bytes + 2) / 3) * 4
 
-    /** 单个账户 → OtpParameters 子消息；密钥不是合法 Base32 时无法编码，跳过。 */
-    private fun OtpAccount.encodeParameters(): ByteArray? {
-        val secretBytes = Base32.decode(secret) ?: return null
-        if (accountName.isBlank()) return null
+    /** 单个账户 → OtpParameters 子消息；无法编码（不可读/密钥非法/缺账户名）时抛异常，拒绝导出。 */
+    private fun OtpAccount.encodeParameters(): ByteArray {
+        require(!unreadable) { "不可读账户无法导出" }
+        val secretBytes = Base32.decode(secret)
+            ?: throw IllegalArgumentException("密钥不是合法 Base32，无法导出")
+        require(secretBytes.isNotEmpty()) { "密钥为空，无法导出" }
+        require(accountName.isNotBlank()) { "账户名为空，无法导出" }
         val label = if (issuer.isNotBlank()) "$issuer:$accountName" else accountName
         return lenDelimited(1, secretBytes) +
             lenDelimited(2, label.toByteArray(Charsets.UTF_8)) +
@@ -191,13 +215,20 @@ object OtpMigrationUri {
     private fun readMigration(bytes: ByteArray): List<OtpParameters> {
         val reader = ProtoReader(bytes)
         val result = ArrayList<OtpParameters>()
+        var batchSize = 0L
+        var batchIndex = 0L
         while (reader.hasNext()) {
             val (field, wireType) = reader.readTag()
-            if (field == 1 && wireType == WIRE_LEN) {
-                result += readOtpParameters(reader.readLengthDelimited())
-            } else {
-                reader.skipValue(wireType)
+            when (field) {
+                1 if wireType == WIRE_LEN -> result += readOtpParameters(reader.readLengthDelimited())
+                2 if wireType == WIRE_VARINT -> batchSize = reader.readVarint()
+                3 if wireType == WIRE_VARINT -> batchIndex = reader.readVarint()
+                else -> reader.skipValue(wireType)
             }
+        }
+        // 仅校验批次字段合法性（不做跨批合并）：有批次大小时索引必须落在 [0, batchSize)
+        if (batchSize > 0L) {
+            require(batchIndex in 0L..<batchSize) { "批次索引越界" }
         }
         return result
     }
@@ -256,18 +287,35 @@ object OtpMigrationUri {
             val accountName = if (colonIndex >= 0) name.substring(colonIndex + 1) else name
             if (accountName.isBlank()) return null
 
+            // 枚举按 Google 迁移 proto 定义严格识别：未知值不猜测，计入 rejectedCount
+            // Algorithm：0=UNSPECIFIED、1=SHA1、2=SHA256、3=SHA512（4=MD5 不支持）
+            val mappedAlgorithm = when (algorithm) {
+                0L, 1L -> OtpAlgorithm.SHA1
+                2L -> OtpAlgorithm.SHA256
+                3L -> OtpAlgorithm.SHA512
+                else -> return null
+            }
+            // DigitCount：0=UNSPECIFIED、1=SIX、2=EIGHT
+            val mappedDigits = when (digits) {
+                0L, 1L -> 6
+                2L -> 8
+                else -> return null
+            }
+            // OtpType：0=UNSPECIFIED、1=HOTP、2=TOTP
+            val mappedType = when (type) {
+                0L, 2L -> OtpType.TOTP
+                1L -> OtpType.HOTP
+                else -> return null
+            }
+            if (counter < 0) return null
+
             return OtpAccount(
                 issuer = issuer.ifBlank { labelIssuer.orEmpty() },
                 accountName = accountName,
                 secret = Base32.encode(secret),
-                algorithm = when (algorithm) {
-                    2L -> OtpAlgorithm.SHA256
-                    3L -> OtpAlgorithm.SHA512
-                    else -> OtpAlgorithm.SHA1
-                },
-                // 枚举是 1=SIX / 2=EIGHT，不是 6/8
-                digits = if (digits == 2L) 8 else 6,
-                type = if (type == 1L) OtpType.HOTP else OtpType.TOTP,
+                algorithm = mappedAlgorithm,
+                digits = mappedDigits,
+                type = mappedType,
                 counter = counter,
             )
         }
@@ -299,10 +347,13 @@ object OtpMigrationUri {
         }
 
         fun readLengthDelimited(): ByteArray {
-            val length = readVarint().toInt()
-            require(length >= 0 && pos + length <= bytes.size) { "长度越界" }
-            val out = bytes.copyOfRange(pos, pos + length)
-            pos += length
+            // 用 Long 做上界计算，避免 Int 溢出绕过长度校验
+            val length = readVarint()
+            val remaining = (bytes.size - pos).toLong()
+            require(length in 0L..remaining) { "长度越界" }
+            val len = length.toInt()
+            val out = bytes.copyOfRange(pos, pos + len)
+            pos += len
             return out
         }
 
@@ -311,9 +362,15 @@ object OtpMigrationUri {
         fun skipValue(wireType: Int) {
             when (wireType) {
                 WIRE_VARINT -> readVarint()
-                WIRE_FIXED64 -> pos += 8
+                WIRE_FIXED64 -> {
+                    require((bytes.size - pos).toLong() >= 8L) { "长度越界" }
+                    pos += 8
+                }
                 WIRE_LEN -> readLengthDelimited()
-                WIRE_FIXED32 -> pos += 4
+                WIRE_FIXED32 -> {
+                    require((bytes.size - pos).toLong() >= 4L) { "长度越界" }
+                    pos += 4
+                }
                 else -> throw IllegalArgumentException("不支持的 wire type $wireType")
             }
         }

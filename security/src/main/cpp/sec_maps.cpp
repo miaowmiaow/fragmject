@@ -2,6 +2,7 @@
 
 #include "sec_common.h"
 #include "sec_jni.h"
+#include <mutex>
 
 namespace {
 
@@ -120,6 +121,8 @@ long long monotonicMs() {
 const std::string &mapsSnapshot() {
     // 100ms：一轮检测内三个调用紧邻，远小于轮询间隔（最短 1s）
     constexpr long long kCacheWindowMs = 100;
+    static std::mutex snapshotMutex;
+    std::lock_guard<std::mutex> guard(snapshotMutex);
     static std::string snapshot;
     static long long cachedAtMs = 0;
 

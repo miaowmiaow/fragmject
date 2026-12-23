@@ -45,8 +45,17 @@ NATIVE_METHODS=(
     installAntiPtrace readTracerPid countAnonymousExecSegments findFridaInMaps findRootInMaps
     findFridaThreads findFridaFiles findRootFiles verifyLibcTextCrc verifySelfSoTextCrc
     verifySelfSoDataCrc killSelf hardenProcess countPltHooks verifyApkSignature
+    hasExpectedSignaturePin
 )
 check_members "com.miaowmiaow.security.SecurityNative" "${NATIVE_METHODS[@]}" || fail=1
+
+# Room3 生成实现类必须保留（实体 / DAO 由包级 keep 覆盖，此处防回归）
+if grep -q "^com.miaowmiaow.core.database.AppDatabase_Impl ->" "$MAPPING"; then
+    :
+else
+    echo "FAIL: com.miaowmiaow.core.database.AppDatabase_Impl 不在 mapping 中"
+    fail=1
+fi
 
 if [[ $fail -eq 0 ]]; then
     echo "PASS: 关键注册类与 native 方法名在 mapping 中保持不变"

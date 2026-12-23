@@ -23,7 +23,7 @@ trap 'rm -rf "$WORK"' EXIT
 # 1) 用一次性测试证书改签（不复用任何仓库内密钥，避免误用）
 keytool -genkeypair -keystore "$WORK/t.jks" -storepass tamper123 -keypass tamper123 \
     -alias tamper -keyalg RSA -keysize 2048 -validity 1 -dname "CN=signature-guard-check" >/dev/null 2>&1
-"$BT/zipalign" -f -p 4 "$APK" "$WORK/aligned.apk"
+"$BT/zipalign" -P 16 -f 4 "$APK" "$WORK/aligned.apk"
 "$BT/apksigner" sign --ks "$WORK/t.jks" --ks-pass pass:tamper123 --key-pass pass:tamper123 \
     --ks-key-alias tamper --out "$WORK/tampered.apk" "$WORK/aligned.apk"
 

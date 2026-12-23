@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -90,6 +91,8 @@ fun ArticleWebScreen(
     val scope = rememberCoroutineScope()
     val webViewModel: WebViewModel = hiltViewModel()
     var customView by remember { mutableStateOf<View?>(null) }
+    // 退出全屏请求（WebChromeClient 的 CustomViewCallback）：由全屏层返回键与页面离开触发
+    var exitFullScreen by remember { mutableStateOf<(() -> Unit)?>(null) }
     var sheetValue by rememberSaveable { mutableStateOf(SheetValue.PartiallyExpanded) }
     // initialValue 只参与首次创建：跨重建的停靠位置由 rememberSaveable 的 sheetValue 回填，
     // confirmValueChange 负责把后续变化写回去。enabledValues 用默认值（Hidden/半展开/展开），
@@ -115,66 +118,74 @@ fun ArticleWebScreen(
     val onWebBack = rememberWebBackAction(openInNewPage, control.canGoBack, control, onNavigateUp)
     WebSystemBarsEffect(customView = customView)
     val snackbarHostState = rememberCredentialedCacheNotice()
-    // 全屏视频：进入全屏时独占渲染，不再渲染 Scaffold/Sheet/进度条等下层内容
-    if (fullScreenVideo(customView)) return
+    val currentExitFullScreen by rememberUpdatedState(exitFullScreen)
+    // 全屏视频：返回键优先退出全屏（独立于 openInNewPage，且注册在页面返回之后以优先生效）
+    BackHandler(enabled = customView != null) { currentExitFullScreen?.invoke() }
+    // 页面离开时确保退出全屏，避免残留全屏状态
+    DisposableEffect(Unit) {
+        onDispose { currentExitFullScreen?.invoke() }
+    }
+    val onCustomView: (View?, () -> Unit) -> Unit = { view, exit ->
+        customView = view
+        exitFullScreen = if (view != null) exit else null
+    }
 
     // 面板上每个动作执行后都收回半屏
     val collapseSheet: () -> Unit = { scope.launch { bottomSheetState.partialExpand() } }
-    Scaffold(
-        modifier = Modifier
-            .background(MaterialTheme.colorScheme.secondaryContainer)
-            .navigationBarsPadding(),
-        snackbarHost = { SnackbarHost(snackbarHostState) { data -> Snackbar(snackbarData = data) } },
-        topBar = {
-            WebTopBar(displayTitle, sheetValue, bottomSheetState, scope, onWebBack)
-        },
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier.padding(innerPadding)
-        ) {
-            WebActionSheetHost(
-                bottomSheetState = bottomSheetState,
-                pageState = WebActionState(bookmark, injectState),
-                actions = WebSheetActions(
-                    onReload = { control.reload(); collapseSheet() },
-                    onOpenHistory = { userNavigator.openBrowseHistory(); collapseSheet() },
-                    onToggleBookmark = { webViewModel.toggleBookmark(displayTitle, currentUrl); collapseSheet() },
-                    onToggleInject = { injectState = !injectState; control.reload(); collapseSheet() },
-                ),
-            ) { padding ->
-                ArticleWebBody(
-                    page = WebPageResources(
-                        url = url,
-                        control = control,
-                        mediaController = mediaController,
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier
+                .background(MaterialTheme.colorScheme.secondaryContainer)
+                .navigationBarsPadding(),
+            snackbarHost = { SnackbarHost(snackbarHostState) { data -> Snackbar(snackbarData = data) } },
+            topBar = {
+                WebTopBar(displayTitle, sheetValue, bottomSheetState, scope, onWebBack)
+            },
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier.padding(innerPadding)
+            ) {
+                WebActionSheetHost(
+                    bottomSheetState = bottomSheetState,
+                    pageState = WebActionState(bookmark, injectState),
+                    actions = WebSheetActions(
+                        onReload = { control.reload(); collapseSheet() },
+                        onOpenHistory = { userNavigator.openBrowseHistory(); collapseSheet() },
+                        onToggleBookmark = { webViewModel.toggleBookmark(displayTitle, currentUrl); collapseSheet() },
+                        onToggleInject = { injectState = !injectState; control.reload(); collapseSheet() },
                     ),
-                    injectState = injectState,
-                    padding = padding,
-                    onReceivedTitle = { received ->
-                        title = received
-                        webViewModel.recordBrowseVisit(webDisplayTitle(received, currentUrl), currentUrl)
-                    },
-                    onCustomView = { customView = it },
-                    shouldOverrideUrl = { articleNavigator.openArticle(it) },
-                    interceptUserNavigation = openInNewPage,
-                    onUrlChanged = { newUrl ->
-                        currentUrl = newUrl
-                        webViewModel.init(newUrl)
-                    },
-                    saveEffects = webViewModel.effects,
-                    onSaveImage = webViewModel::saveImage,
-                )
+                ) { padding ->
+                    ArticleWebBody(
+                        page = WebPageResources(
+                            url = url,
+                            control = control,
+                            mediaController = mediaController,
+                        ),
+                        injectState = injectState,
+                        padding = padding,
+                        onReceivedTitle = { received ->
+                            title = received
+                            webViewModel.recordBrowseVisit(webDisplayTitle(received, currentUrl), currentUrl)
+                        },
+                        onCustomView = onCustomView,
+                        shouldOverrideUrl = { articleNavigator.openArticle(it) },
+                        interceptUserNavigation = openInNewPage,
+                        onUrlChanged = { newUrl ->
+                            currentUrl = newUrl
+                            webViewModel.init(newUrl)
+                        },
+                        saveEffects = webViewModel.effects,
+                        onSaveImage = webViewModel::saveImage,
+                    )
+                }
             }
         }
+        // 全屏层与 Scaffold 同处一个 Box、后绘制叠在上面：WebView 不离开组合，
+        // 避免被回收导致 webChromeClient 置空、无法退出全屏（WEB-1）
+        customView?.let { view ->
+            AndroidView(factory = { view }, modifier = Modifier.fillMaxSize())
+        }
     }
-}
-
-/** 全屏视频独占渲染；返回 true 表示本次组合已被全屏内容接管。 */
-@Composable
-private fun fullScreenVideo(customView: View?): Boolean {
-    if (customView == null) return false
-    AndroidView(factory = { customView }, modifier = Modifier.fillMaxSize())
-    return true
 }
 
 /** 半屏面板的动作回调集合。 */
@@ -223,7 +234,7 @@ private fun ArticleWebBody(
     injectState: Boolean,
     padding: PaddingValues,
     onReceivedTitle: (String?) -> Unit,
-    onCustomView: (View?) -> Unit,
+    onCustomView: (View?, () -> Unit) -> Unit,
     shouldOverrideUrl: (String) -> Unit,
     interceptUserNavigation: Boolean,
     onUrlChanged: (String) -> Unit,

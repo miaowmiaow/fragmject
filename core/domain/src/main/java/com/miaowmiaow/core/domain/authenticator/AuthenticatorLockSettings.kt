@@ -15,5 +15,5 @@ interface AuthenticatorLockSettings {
     /** 观察开关；首次读取到之前不应假定任何一侧的值。 */
     fun observeEnabled(): Flow<Boolean>
 
-    suspend fun setEnabled(enabled: Boolean)
+    suspend fun setEnabled(enabled: Boolean): Boolean
 }

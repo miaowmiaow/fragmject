@@ -80,9 +80,13 @@ class ImageEditorSession internal constructor(
         if (isPreparingClip || isSaving) return
         isPreparingClip = true
         clipJob = scope.launch {
-            val composed = withContext(Dispatchers.Default) { editorState.saveBitmap() }
-            isPreparingClip = false
-            if (composed != null) clipSource = composed
+            try {
+                val composed = withContext(Dispatchers.Default) { editorState.saveBitmap() }
+                if (composed != null) clipSource = composed
+            } finally {
+                // 异常 / 取消同样复位，避免遮罩与入口永久卡住
+                isPreparingClip = false
+            }
         }
     }
 
@@ -134,8 +138,10 @@ class ImageEditorSession internal constructor(
         stickerJob?.cancel()
         stickerJob = null
         isPreparingClip = false
+        // 裁剪源图由会话自己合成持有，离开时回收
+        clipSource?.takeIf { !it.isRecycled }?.recycle()
         clipSource = null
-        clipState.clear()
+        clipState.release()
         editorState.release()
     }
 

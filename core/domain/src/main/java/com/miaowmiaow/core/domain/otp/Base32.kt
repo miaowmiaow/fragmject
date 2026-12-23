@@ -36,6 +36,8 @@ object Base32 {
             .uppercase()
             .trimEnd('=')
         if (normalized.isEmpty()) return null
+        // RFC 4648：合法余数长度只有 0/2/4/5/7；1/3/6 个字符不足一个完整字节，解出空或残缺结果
+        if (normalized.length % 8 in setOf(1, 3, 6)) return null
         val bits = StringBuilder(normalized.length * 5)
         for (c in normalized) {
             val index = ALPHABET.indexOf(c)
@@ -44,6 +46,7 @@ object Base32 {
         }
         // 尾部不足 8 位的剩余比特是编码产生的填充位，直接丢弃
         val out = ByteArray(bits.length / 8)
+        if (out.isEmpty()) return null
         for (i in out.indices) {
             out[i] = bits.substring(i * 8, i * 8 + 8).toInt(radix = 2).toByte()
         }

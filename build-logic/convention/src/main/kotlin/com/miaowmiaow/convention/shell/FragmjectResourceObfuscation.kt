@@ -73,7 +73,7 @@ private const val PROP_ENABLE_RES_OBF = "enableResObf"
  *
  * 三步都不可省：
  * - `aapt2 optimize` 输出的包未对齐、且原有签名已失效；
- * - `zipalign -p 4` 保证 4 字节对齐与 so 页对齐（16KB 设备要求）；
+ * - `zipalign -P 16 -f 4` 保证 4 字节对齐与 16KB so 页对齐（`-P` 与 `-p` 不能同用）；
  * - 重签必须用**发布证书**，否则 H1 的签名校验会把自己的产物判成改包。
  */
 abstract class ObfuscateResourcesTask : DefaultTask() {

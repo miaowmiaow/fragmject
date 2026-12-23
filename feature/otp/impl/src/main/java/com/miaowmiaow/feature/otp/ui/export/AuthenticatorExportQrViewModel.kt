@@ -22,6 +22,8 @@ data class ExportQrUiState(
     val accountCount: Int = 0,
     /** 是否已完成入参设置（区分「还没传参」与「真的没有账户」）。 */
     val initialized: Boolean = false,
+    /** 选中账户里无效或不可读的数量；大于 0 时拒绝导出。 */
+    val rejectedCount: Int = 0,
 )
 
 /**
@@ -45,10 +47,19 @@ class AuthenticatorExportQrViewModel @Inject constructor(
         initialized,
     ) { accounts, ids, batch, initialized ->
         val selected = accounts.filter { it.id in ids }
+        val rejected = selected.count { !it.isExportable }
         ExportQrUiState(
-            items = if (batch) selected.toBatchQrItems() else selected.map { it.toQrItem() },
+            // 存在无效或不可读账户时拒绝导出，不再静默跳过
+            items = if (rejected > 0) {
+                emptyList()
+            } else if (batch) {
+                selected.toBatchQrItems()
+            } else {
+                selected.map { it.toQrItem() }
+            },
             accountCount = selected.size,
             initialized = initialized,
+            rejectedCount = rejected,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExportQrUiState())
 

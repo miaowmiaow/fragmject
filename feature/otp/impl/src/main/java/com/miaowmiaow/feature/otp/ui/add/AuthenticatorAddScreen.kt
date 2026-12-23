@@ -92,6 +92,17 @@ private fun AuthenticatorAddScreenContent(
     var mode by remember { mutableStateOf(AddMode.SCAN) }
     var scanState by remember { mutableStateOf<ScanState>(ScanState.Scanning) }
     var switchToManualAfterFeedback by remember { mutableStateOf(false) }
+    // 迁移码含无法识别账户时的数量；在组合期格式化提示，避免在回调里用 LocalContext 取资源
+    var rejectedCount by remember { mutableStateOf<Int?>(null) }
+    val rejectedMessage = rejectedCount?.let {
+        stringResource(R.string.authenticator_import_rejected, it)
+    }
+    LaunchedEffect(rejectedMessage) {
+        if (rejectedMessage != null) {
+            snackbarHostState.showSnackbar(rejectedMessage)
+            rejectedCount = null
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.effects.collect { effect ->
@@ -131,13 +142,17 @@ private fun AuthenticatorAddScreenContent(
                 when (current) {
                     AddMode.SCAN -> ScannerSection(
                         onResult = { raw ->
-                            when (viewModel.applyScan(raw)) {
+                            when (val outcome = viewModel.applyScan(raw)) {
                                 ScanOutcome.Filled -> {
                                     scanState = ScanState.Success
                                     // 先给「识别成功」的反馈，再切到表单让用户确认
                                     switchToManualAfterFeedback = true
                                 }
                                 is ScanOutcome.Imported -> scanState = ScanState.Success
+                                is ScanOutcome.Rejected -> {
+                                    scanState = ScanState.Error("存在无法识别的账户")
+                                    rejectedCount = outcome.count
+                                }
                                 ScanOutcome.Unrecognized -> {
                                     scanState = ScanState.Error("无法识别的二维码")
                                     scope.launch { snackbarHostState.showSnackbar("无法识别的二维码，请改用手动输入") }
@@ -279,10 +294,21 @@ private fun ManualForm(
                 singleLine = true,
             )
         } else {
+            Spacer(Modifier.height(12.dp))
             Text(
                 text = stringResource(R.string.authenticator_hotp_hint),
                 fontSize = 12.sp,
-                modifier = Modifier.padding(top = 12.dp),
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = uiState.counterText,
+                onValueChange = viewModel::updateCounter,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.authenticator_counter_label)) },
+                isError = uiState.counterError != null,
+                supportingText = { uiState.counterError?.let { Text(it.asString()) } },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
             )
         }
         Spacer(Modifier.height(24.dp))

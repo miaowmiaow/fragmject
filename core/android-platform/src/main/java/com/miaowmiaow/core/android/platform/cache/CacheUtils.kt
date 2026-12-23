@@ -68,12 +68,17 @@ object CacheUtils {
         }
     }
 
-    /** 删除目录下除 [protectedNames] 外的全部内容（目录本身保留）。 */
+    /**
+     * 删除目录下除 [protectedNames] 外的全部内容（目录本身保留）。
+     *
+     * 子目录只清内容、保留子目录自身：与修复前「清空缓存但 cacheDir 下子目录仍存在」的效果一致，
+     * 避免把 Chromium 等第三方放在 cacheDir 下的目录整体移除。
+     */
     private fun deleteChildren(dir: File?, protectedNames: Set<String>) {
         val target = dir ?: return
         target.listFiles()?.forEach { child ->
             if (child.name !in protectedNames) {
-                FileUtils.delete(child)
+                if (child.isDirectory) FileUtils.deleteContents(child) else FileUtils.delete(child)
             }
         }
     }

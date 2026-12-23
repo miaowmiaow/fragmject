@@ -40,6 +40,20 @@ class Base32Test {
     }
 
     @Test
+    fun `rejects illegal remainder lengths`() {
+        assertNull(Base32.decode("A"))
+        assertNull(Base32.decode("ABC"))
+        assertNull(Base32.decode("ABCDEF"))
+    }
+
+    @Test
+    fun `accepts legal remainder lengths including two chars`() {
+        assertArrayEquals(byteArrayOf(0), Base32.decode("AA"))
+        assertArrayEquals("fo".toByteArray(), Base32.decode("MZXQ"))
+        assertArrayEquals("foo".toByteArray(), Base32.decode("MZXW6"))
+    }
+
+    @Test
     fun `round trips arbitrary bytes`() {
         val bytes = byteArrayOf(0x00, 0x01, 0x7F, 0x80.toByte(), 0xFF.toByte(), 0x2B)
         assertArrayEquals(bytes, Base32.decode(Base32.encode(bytes)))

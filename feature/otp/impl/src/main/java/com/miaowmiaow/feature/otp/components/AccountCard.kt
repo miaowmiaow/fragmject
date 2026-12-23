@@ -26,19 +26,24 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.miaowmiaow.core.domain.otp.OtpType
+import com.miaowmiaow.feature.otp.impl.R
 import com.miaowmiaow.feature.otp.model.OtpCodeItem
+import com.miaowmiaow.feature.otp.model.OtpItemStatus
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -53,6 +58,7 @@ fun AccountCard(
     nowMillis: StateFlow<Long>,
     onCopy: () -> Unit,
     onLongClick: () -> Unit,
+    onNext: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -70,7 +76,7 @@ fun AccountCard(
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onCopy,
+                onClick = { if (item.hasValidCode) onCopy() },
                 onLongClick = onLongClick,
             ),
         shape = RoundedCornerShape(12.dp),
@@ -90,16 +96,42 @@ fun AccountCard(
                 accountName = item.account.accountName,
                 modifier = Modifier.weight(1f),
             )
-            AnimatedCode(code = item.displayCode)
+            AccountCode(item = item, onNext = onNext)
         }
     }
+}
+
+/** 右侧验证码区：正常显示码；无效 / 不可读显示状态文案，不显示「下一个」按钮。 */
+@Composable
+private fun AccountCode(item: OtpCodeItem, onNext: () -> Unit) {
+    Column(horizontalAlignment = Alignment.End) {
+        when (item.status) {
+            OtpItemStatus.NORMAL -> AnimatedCode(code = item.displayCode)
+            OtpItemStatus.INVALID_SECRET -> StatusText(stringResource(R.string.authenticator_secret_invalid_status))
+            OtpItemStatus.UNREADABLE -> StatusText(stringResource(R.string.authenticator_unreadable_status))
+        }
+        if (item.status == OtpItemStatus.NORMAL && item.account.type == OtpType.HOTP) {
+            TextButton(onClick = onNext) {
+                Text(text = stringResource(R.string.authenticator_next_code))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusText(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+    )
 }
 
 /** 左侧品牌色头像 + TOTP 倒计时环。 */
 @Composable
 private fun AccountAvatar(item: OtpCodeItem, nowMillis: StateFlow<Long>) {
     Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-        if (item.isTimeBased) {
+        if (item.isTimeBased && item.status == OtpItemStatus.NORMAL) {
             TOTPCountdown(periodMillis = item.periodMillis, nowMillis = nowMillis)
         }
         Box(

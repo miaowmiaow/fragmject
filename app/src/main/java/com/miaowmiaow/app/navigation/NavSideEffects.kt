@@ -80,13 +80,17 @@ internal fun HandlePendingDeepLink(
     navigate: (NavKey) -> Unit,
     placeKey: (NavKey) -> Unit,
     onDeepLinkConsumed: () -> Unit,
+    clearDetailSelection: () -> Unit,
 ) {
     val currentNavigate by rememberUpdatedState(navigate)
     val currentPlaceKey by rememberUpdatedState(placeKey)
     val currentOnConsumed by rememberUpdatedState(onDeepLinkConsumed)
+    val currentClearDetailSelection by rememberUpdatedState(clearDetailSelection)
     LaunchedEffect(pendingDeepLink) {
         val request = pendingDeepLink ?: return@LaunchedEffect
         matchDeepLink(request)?.let { newStack ->
+            // 深链生效前清空大屏详情选择，避免返回首页后旧详情重新出现（NAV-3）
+            currentClearDetailSelection()
             // 保留栈底 Main，避免用户在多层流程中时收到深链导致在途流程被整体丢弃
             backStack.clear()
             backStack.add(MainNavKey)

@@ -1,5 +1,6 @@
 package com.miaowmiaow.feature.picture.ui.editor
 
+import android.Manifest
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.ManagedActivityResultLauncher
@@ -14,11 +15,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
+import com.miaowmiaow.core.ui.utils.needsLegacyStoragePermission
 import com.miaowmiaow.core.designsystem.AppColors
+import com.miaowmiaow.feature.picture.impl.R
 import com.miaowmiaow.core.image.editor.ImageEditorSession
 import com.miaowmiaow.core.image.editor.components.ImageEditorCanvas
 import com.miaowmiaow.core.image.editor.components.layer.OnStickerClickListener
@@ -57,6 +62,31 @@ fun PictureEditorScreen(
     // 贴纸选择器：从系统图库选取贴纸图片
     val stickerLauncher = rememberStickerPickerLauncher(session, toolbar)
 
+    // API ≤28 保存到公共相册需要写存储权限；待执行的保存用 rememberSaveable 跨重建保留
+    var pendingSaveAfterPermission by rememberSaveable { mutableStateOf(false) }
+    val permissionDeniedText = stringResource(R.string.picture_save_permission_denied)
+    val saveEditor: () -> Unit = {
+        if (!isSaving) {
+            session.saveEditor(
+                onSuccess = { result -> onFinish(result.path, result.uri.toUri()) },
+                onError = {
+                    Toast.makeText(context, "保存失败，请重试", Toast.LENGTH_SHORT).show()
+                },
+            )
+        }
+    }
+    val savePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val shouldSave = pendingSaveAfterPermission
+        pendingSaveAfterPermission = false
+        if (granted && shouldSave) {
+            saveEditor()
+        } else if (shouldSave) {
+            Toast.makeText(context, permissionDeniedText, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     LaunchedEffect(bitmapPath, bitmapUri) {
         session.setSource(bitmapPath, bitmapUri)
     }
@@ -76,12 +106,12 @@ fun PictureEditorScreen(
             onDismiss = onDismiss,
             onSave = {
                 if (!isSaving) {
-                    session.saveEditor(
-                        onSuccess = { result -> onFinish(result.path, result.uri.toUri()) },
-                        onError = {
-                            Toast.makeText(context, "保存失败，请重试", Toast.LENGTH_SHORT).show()
-                        },
-                    )
+                    if (needsLegacyStoragePermission(context)) {
+                        pendingSaveAfterPermission = true
+                        savePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                    } else {
+                        saveEditor()
+                    }
                 }
             },
         )

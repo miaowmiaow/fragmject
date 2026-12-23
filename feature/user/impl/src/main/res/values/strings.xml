@@ -33,6 +33,7 @@
     <string name="user_logout_partial">已退出登录，但本地数据清理失败，请重试或重启应用</string>
     <string name="user_logout_failed">登出失败，请重试</string>
     <string name="user_cache_clear_failed">清除缓存失败，请重试</string>
+    <string name="user_setting_save_failed">保存设置失败，请重试</string>
     <string name="user_open_links_new_page">链接在新页面打开</string>
     <string name="user_web_setting_entry">网页设置</string>
     <string name="user_web_setting_title">网页设置</string>

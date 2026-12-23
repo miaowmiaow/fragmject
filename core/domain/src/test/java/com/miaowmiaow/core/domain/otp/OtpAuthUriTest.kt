@@ -71,7 +71,25 @@ class OtpAuthUriTest {
             "otpauth://weird/ACME:a@b.c?secret=JBSWY3DPEHPK3PXP", // 未知类型
             "otpauth://totp/ACME:a@b.c?secret=JBSWY3DPEHPK3PXP&digits=9",
             "otpauth://totp/ACME:a@b.c?secret=JBSWY3DPEHPK3PXP&period=0",
+            "otpauth://totp/ACME:a@b.c?secret=JBSWY3DPEHPK3PXP&period=3601",
+            "otpauth://totp/ACME:a@b.c?secret=JBSWY3DPEHPK3PXP&algorithm=MD5",
+            "otpauth://hotp/ACME:a@b.c?secret=JBSWY3DPEHPK3PXP&counter=-1",
+            "otpauth://totp/ACME:${"a".repeat(4100)}?secret=JBSWY3DPEHPK3PXP",
         ).forEach { assertNull("should reject: $it", OtpAuthUri.parse(it)) }
+    }
+
+    @Test
+    fun `emoji issuer round trips through generate and parse`() {
+        val source = OtpAuthUri(
+            type = OtpType.TOTP,
+            secret = "JBSWY3DPEHPK3PXP",
+            accountName = "alice@example.com",
+            issuer = "账户😀",
+        )
+
+        val encoded = OtpAuthUri.generate(source)
+
+        assertEquals(source, OtpAuthUri.parse(encoded))
     }
 
     @Test

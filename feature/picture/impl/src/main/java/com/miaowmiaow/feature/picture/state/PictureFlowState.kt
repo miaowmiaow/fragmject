@@ -26,6 +26,9 @@ import kotlinx.coroutines.sync.withLock
 
 private const val PICTURE_FLOW_TAG = "PictureFlowState"
 
+/** 等待拍照结果的记录超过该时长视为陈旧（结果不会再回调），允许自动清理后重新拍照。 */
+private const val STALE_CAPTURE_THRESHOLD_MS = 10 * 60 * 1000L
+
 /**
  * 图片选择/预览/编辑流程共享状态（进程级单例）。
  *
@@ -137,10 +140,19 @@ class PictureFlowState @Inject constructor(
             val persisted = selectionRepository.loadPendingCapture()
             if (persisted?.uri == inMemoryUri.toString()) {
                 val disposition = inMemoryCaptureDisposition ?: persisted.disposition
-                if (disposition == CaptureDisposition.AWAITING_RESULT) return@withLock null
-                if (!recoverPersistedCapture()) return@withLock null
-                _takePictureUri.value = null
-                inMemoryCaptureDisposition = null
+                if (disposition == CaptureDisposition.AWAITING_RESULT) {
+                    if (!isStaleAwaitingCapture(persisted)) return@withLock null
+                    // 超过阈值仍在等待结果：清掉陈旧记录与预创建 Uri，继续新建
+                    if (deleteCapture(persisted.uri)) {
+                        selectionRepository.savePendingCapture(null)
+                    }
+                    _takePictureUri.value = null
+                    inMemoryCaptureDisposition = null
+                } else {
+                    if (!recoverPersistedCapture()) return@withLock null
+                    _takePictureUri.value = null
+                    inMemoryCaptureDisposition = null
+                }
             } else {
                 // 写入持久状态失败且清理也失败时，保留内存引用并在下一次尝试重试删除。
                 if (!deleteCapture(inMemoryUri.toString())) return@withLock null
@@ -154,7 +166,10 @@ class PictureFlowState @Inject constructor(
         val uriString = mediaRepository.createImageUri()
         if (uriString.isEmpty()) return@withLock null
         val uri = uriString.toUri()
-        if (!selectionRepository.savePendingCapture(PendingCapture(uriString, CaptureDisposition.AWAITING_RESULT))) {
+        if (!selectionRepository.savePendingCapture(
+                PendingCapture(uriString, CaptureDisposition.AWAITING_RESULT, System.currentTimeMillis()),
+            )
+        ) {
             _takePictureUri.value = uri
             inMemoryCaptureDisposition = CaptureDisposition.DELETE
             if (deleteCapture(uriString)) {
@@ -178,7 +193,21 @@ class PictureFlowState @Inject constructor(
             persisted
         }
         val uri = capture.uri.toUri()
-        if (capture.disposition == CaptureDisposition.AWAITING_RESULT) return false
+        if (capture.disposition == CaptureDisposition.AWAITING_RESULT) {
+            // 陈旧的等待结果记录（进程被回收 / 任务被移除 / 结果不再回调）会永久阻塞拍照：
+            // 超过阈值且内存中没有同 URI 的在途拍照时，删除预创建 Uri 与记录并继续新建。
+            if (!isStaleAwaitingCapture(capture)) return false
+            if (!deleteCapture(capture.uri)) return false
+            if (!selectionRepository.savePendingCapture(null)) {
+                Log.e("PictureFlowState", "Unable to clear stale awaiting capture record: $uri")
+                return false
+            }
+            if (_takePictureUri.value?.toString() == capture.uri) {
+                _takePictureUri.value = null
+                inMemoryCaptureDisposition = null
+            }
+            return true
+        }
         val published = capture.disposition == CaptureDisposition.PUBLISH && try {
             mediaRepository.finishImageUri(capture.uri)
         } catch (e: CancellationException) {
@@ -200,6 +229,11 @@ class PictureFlowState @Inject constructor(
         return true
     }
 
+    private fun isStaleAwaitingCapture(capture: PendingCapture): Boolean {
+        // 缺省 createdAt（旧数据）或超过阈值视为陈旧（结果不再回调）
+        return capture.createdAt <= 0L || System.currentTimeMillis() - capture.createdAt > STALE_CAPTURE_THRESHOLD_MS
+    }
+
     /**
      * 拍照成功：先从内存或持久记录恢复 URI，再清除 pending 状态。
      * 发布失败时尝试删除；删除失败则保留持久 URI，以便后续重试清理。
@@ -208,7 +242,11 @@ class PictureFlowState @Inject constructor(
         val uri = pendingCaptureUri() ?: return@withLock false
         inMemoryCaptureDisposition = CaptureDisposition.PUBLISH
         val savedResult = selectionRepository.savePendingCapture(
-            PendingCapture(uri.toString(), CaptureDisposition.PUBLISH),
+            PendingCapture(
+                uri.toString(),
+                CaptureDisposition.PUBLISH,
+                pendingCaptureCreatedAt(uri),
+            ),
         )
         if (!savedResult) {
             // 仍尝试发布；当前进程保留 PUBLISH 意图，供持久状态写入失败后的重试使用。
@@ -229,7 +267,9 @@ class PictureFlowState @Inject constructor(
 
         Log.e("PictureFlowState", "finishTakePictureUri failed, deleting pending record: $uri")
         inMemoryCaptureDisposition = CaptureDisposition.DELETE
-        selectionRepository.savePendingCapture(PendingCapture(uri.toString(), CaptureDisposition.DELETE))
+        selectionRepository.savePendingCapture(
+            PendingCapture(uri.toString(), CaptureDisposition.DELETE, pendingCaptureCreatedAt(uri)),
+        )
         if (deleteCapture(uri.toString())) {
             clearPendingCapture(uri)
         } else {
@@ -238,10 +278,19 @@ class PictureFlowState @Inject constructor(
         false
     }
 
+    private suspend fun pendingCaptureCreatedAt(uri: Uri): Long =
+        selectionRepository.loadPendingCapture()
+            ?.takeIf { it.uri == uri.toString() }
+            ?.createdAt
+            ?.takeIf { it > 0L }
+            ?: System.currentTimeMillis()
+
     suspend fun deleteTakePictureUri(): Boolean = takePictureMutex.withLock {
         val uri = pendingCaptureUri() ?: return@withLock true
         inMemoryCaptureDisposition = CaptureDisposition.DELETE
-        selectionRepository.savePendingCapture(PendingCapture(uri.toString(), CaptureDisposition.DELETE))
+        selectionRepository.savePendingCapture(
+            PendingCapture(uri.toString(), CaptureDisposition.DELETE, pendingCaptureCreatedAt(uri)),
+        )
         val deleted = deleteCapture(uri.toString())
         if (deleted) {
             clearPendingCapture(uri)
@@ -349,7 +398,29 @@ class PictureFlowState @Inject constructor(
         _selectedUriSet.value = emptySet()
         _albumMenuExpanded.value = false
         _hasPermission.value = false
-        _takePictureUri.value = null
+        // 内存里残留的 AWAITING_RESULT 记录不再需要恢复：清记录并按现有删除逻辑清理预创建 Uri
+        if (inMemoryCaptureDisposition == CaptureDisposition.AWAITING_RESULT) {
+            val pendingUri = _takePictureUri.value
+            _takePictureUri.value = null
+            inMemoryCaptureDisposition = null
+            if (pendingUri != null) {
+                flowScope.launch {
+                    selectionRepository.savePendingCapture(
+                        PendingCapture(
+                            pendingUri.toString(),
+                            CaptureDisposition.DELETE,
+                            System.currentTimeMillis(),
+                        ),
+                    )
+                    if (deleteCapture(pendingUri.toString())) {
+                        selectionRepository.savePendingCapture(null)
+                    }
+                }
+            }
+        } else {
+            _takePictureUri.value = null
+            inMemoryCaptureDisposition = null
+        }
         _previewSource.value = emptyList()
         // 持久记录一并归零：否则上一次流程的选中态会在下次进程重建时被恢复出来
         flowScope.launch { selectionRepository.saveSelectedUris(emptyList()) }

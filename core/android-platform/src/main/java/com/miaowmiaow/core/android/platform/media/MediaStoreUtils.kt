@@ -33,6 +33,26 @@ object MediaStoreUtils {
 
     private const val TAG = "MediaStoreUtils"
 
+    /** 保存失败原因：区分「未授权」与其他失败，供调用方给出明确提示。 */
+    enum class MediaSaveFailure {
+        PERMISSION_DENIED,
+        EMPTY_SOURCE,
+        PUBLIC_DIR_UNAVAILABLE,
+        COPY_FAILED,
+        INSERT_FAILED,
+        PUBLISH_FAILED,
+        UNKNOWN,
+    }
+
+    /** 保存结果：成功时 [path]/[uri] 非空；失败时 [failure] 说明原因。 */
+    data class MediaSaveOutcome(
+        val path: String = "",
+        val uri: String = "",
+        val failure: MediaSaveFailure? = null,
+    ) {
+        val isSuccess: Boolean get() = uri.isNotBlank()
+    }
+
     /** 相册摘要：委托给 [MediaImageQuery]。 */
     suspend fun queryImageBuckets(context: Context): List<MediaBucketRow> =
         MediaImageQuery.queryImageBuckets(context)
@@ -45,7 +65,7 @@ object MediaStoreUtils {
         limit: Int,
     ): MediaImagePage = MediaImageQuery.queryImages(context, bucketId, offset, limit)
 
-    suspend fun saveImage(context: Context, file: File): Pair<String, String> =
+    suspend fun saveImage(context: Context, file: File): MediaSaveOutcome =
         save(
             context = context,
             file = file,
@@ -53,7 +73,7 @@ object MediaStoreUtils {
             relativePath = Environment.DIRECTORY_PICTURES,
         )
 
-    suspend fun saveVideo(context: Context, file: File): Pair<String, String> =
+    suspend fun saveVideo(context: Context, file: File): MediaSaveOutcome =
         save(
             context = context,
             file = file,
@@ -91,14 +111,14 @@ object MediaStoreUtils {
         file: File,
         collection: Uri,
         relativePath: String,
-    ): Pair<String, String> = suspendCancellableCoroutine { cont ->
+    ): MediaSaveOutcome = suspendCancellableCoroutine { cont ->
         try {
             // 源文件为空说明下载/写出没成功：此时 insert + copy 只会在相册留下空条目，
             // 直接按失败处理。数据完整性由此把关后，发布阶段就不再依赖 MediaStore 的 SIZE。
             if (file.length() <= 0L) {
                 Log.w(TAG, "save: empty source file ${LogSanitizer.path(file.absolutePath)}")
                 file.delete()
-                if (cont.isActive) cont.resume("" to "")
+                if (cont.isActive) cont.resume(MediaSaveOutcome(failure = MediaSaveFailure.EMPTY_SOURCE))
                 return@suspendCancellableCoroutine
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -108,7 +128,9 @@ object MediaStoreUtils {
             }
         } catch (e: Exception) {
             Log.e(TAG, "save failed: ${LogSanitizer.path(file.absolutePath)}", e)
-            if (cont.isActive) cont.resume("" to "")
+            if (cont.isActive) {
+                cont.resume(MediaSaveOutcome(failure = MediaSaveFailure.UNKNOWN))
+            }
         }
     }
 
@@ -126,7 +148,7 @@ object MediaStoreUtils {
         file: File,
         collection: Uri,
         relativePath: String,
-        cont: CancellableContinuation<Pair<String, String>>,
+        cont: CancellableContinuation<MediaSaveOutcome>,
     ) {
         var out: OutputStream? = null
         var fis: FileInputStream? = null
@@ -149,14 +171,14 @@ object MediaStoreUtils {
                 // insert 静默返回 null 时没有异常栈，必须把入参记下来，否则线上只看到「保存失败」
                 Log.w(TAG, "insert returned null: name=$displayName, mime=$mimeType, path=$relativePath")
                 file.delete()
-                if (cont.isActive) cont.resume("" to "")
+                if (cont.isActive) cont.resume(MediaSaveOutcome(failure = MediaSaveFailure.INSERT_FAILED))
                 return
             }
             insertedUri = uri
             out = context.contentResolver.openOutputStream(uri)
             if (out == null) {
                 file.delete()
-                if (cont.isActive) cont.resume("" to "")
+                if (cont.isActive) cont.resume(MediaSaveOutcome(failure = MediaSaveFailure.INSERT_FAILED))
                 return
             }
             fis = FileInputStream(file)
@@ -177,11 +199,20 @@ object MediaStoreUtils {
                 // 走到这里说明数据已写完但解除 pending 失败；不打日志就只剩「保存失败」四个字
                 Log.w(TAG, "publish failed: uri=$uri, name=$displayName, mime=$mimeType")
                 file.delete()
-                if (cont.isActive) cont.resume("" to "")
+                if (cont.isActive) {
+                    cont.resume(MediaSaveOutcome(failure = MediaSaveFailure.PUBLISH_FAILED))
+                }
                 return
             }
             file.delete()
-            if (cont.isActive) cont.resume(context.getBitmapPathFromUri(uri) to uri.toString())
+            if (cont.isActive) {
+                cont.resume(
+                    MediaSaveOutcome(
+                        path = context.getBitmapPathFromUri(uri),
+                        uri = uri.toString(),
+                    ),
+                )
+            }
         } finally {
             FileUtils.quickClose(fis)
             FileUtils.quickClose(out)
@@ -229,14 +260,23 @@ object MediaStoreUtils {
         context: Context,
         file: File,
         relativePath: String,
-        cont: CancellableContinuation<Pair<String, String>>,
+        cont: CancellableContinuation<MediaSaveOutcome>,
     ) {
         val mimeType = FileUtils.getFileMimeType(file)
+        // API ≤28 复制到公共目录需要写存储权限；未授权时明确返回 PERMISSION_DENIED
+        if (needsLegacyStoragePermission(context)) {
+            Log.w(TAG, "legacy storage permission missing")
+            file.delete()
+            if (cont.isActive) cont.resume(MediaSaveOutcome(failure = MediaSaveFailure.PERMISSION_DENIED))
+            return
+        }
         val targetDir = Environment.getExternalStoragePublicDirectory(relativePath)
         if (!targetDir.isDirectory && !targetDir.mkdirs()) {
             Log.e(TAG, "public dir unavailable: $relativePath")
             file.delete()
-            if (cont.isActive) cont.resume("" to "")
+            if (cont.isActive) {
+                cont.resume(MediaSaveOutcome(failure = MediaSaveFailure.PUBLIC_DIR_UNAVAILABLE))
+            }
             return
         }
         val target = File(targetDir, displayNameWithExtension(file.name, mimeType))
@@ -246,7 +286,7 @@ object MediaStoreUtils {
             Log.e(TAG, "copy to public dir failed: ${LogSanitizer.path(file.name)}", e)
             target.delete()
             file.delete()
-            if (cont.isActive) cont.resume("" to "")
+            if (cont.isActive) cont.resume(MediaSaveOutcome(failure = MediaSaveFailure.COPY_FAILED))
             return
         }
         file.delete()
@@ -255,7 +295,14 @@ object MediaStoreUtils {
             arrayOf(target.absolutePath),
             arrayOf(mimeType),
         ) { path, uri ->
-            if (cont.isActive) cont.resume(path.orEmpty() to uri?.toString().orEmpty())
+            if (cont.isActive) {
+                cont.resume(
+                    MediaSaveOutcome(
+                        path = path.orEmpty(),
+                        uri = uri?.toString().orEmpty(),
+                    ),
+                )
+            }
         }
     }
 
@@ -270,7 +317,7 @@ object MediaStoreUtils {
 
     /** 为拍照预创建 MediaStore 图片 Uri（pending 状态，写入数据前对相册不可见）。失败返回空串。 */
     fun createImageUri(context: Context): String {
-        val pictureName = "${System.currentTimeMillis()}.jpg"
+        val pictureName = "${java.util.UUID.randomUUID()}.jpg"
         return try {
             val values = ContentValues().apply {
                 put(MediaStore.Images.ImageColumns.DISPLAY_NAME, pictureName)
@@ -359,4 +406,11 @@ object MediaStoreUtils {
         Log.e(TAG, "deleteImageUri failed", e)
         false
     }
+
+    /** API ≤28 复制到公共目录需要写存储权限；Android 10 起走 MediaStore 不需要。 */
+    @Suppress("DEPRECATION")
+    private fun needsLegacyStoragePermission(context: Context): Boolean =
+        Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+            context.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
 }

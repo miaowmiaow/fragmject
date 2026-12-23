@@ -32,6 +32,9 @@ object FileUtils {
 
     fun delete(file: File?) = deleteInternal(file)
 
+    /** 只删除目录内容，保留目录自身。 */
+    fun deleteContents(dir: File?) = deleteContentsInternal(dir)
+
     fun getSize(file: File): Long = getSizeInternal(file)
 
     fun formatSize(size: Double): String = formatSizeInternal(size)

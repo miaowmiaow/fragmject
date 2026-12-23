@@ -25,7 +25,7 @@ fun ArticleWebViewContainer(
     control: WebViewControl,
     injectState: Boolean = false,
     onReceivedTitle: (String?) -> Unit = {},
-    onCustomView: (View?) -> Unit = {},
+    onCustomView: (View?, () -> Unit) -> Unit = { _, _ -> },
     shouldOverrideUrl: (String) -> Unit = {},
     interceptUserNavigation: Boolean = true,
     onUrlChanged: (String) -> Unit = {},

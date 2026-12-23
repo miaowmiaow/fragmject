@@ -61,4 +61,14 @@ class MosaicLayer(state: ImageEditorState) : StrokeLayer(state) {
     override fun onDraw(canvas: Canvas) {
         canvas.drawBitmap(mosaicBitmap, 0f, 0f, null)
     }
+
+    /** 回收本图层创建的马赛克位图（parentBitmap 属调用方，不回收）。 */
+    fun release() {
+        if (::mosaicBitmap.isInitialized) {
+            layerCanvas.setBitmap(null)
+            if (!mosaicBitmap.isRecycled) mosaicBitmap.recycle()
+        }
+        parentBitmap = null
+        clear()
+    }
 }

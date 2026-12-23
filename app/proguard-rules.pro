@@ -55,7 +55,8 @@
 # 保留androidx关键包（避免全量 keep 导致包体积膨胀，R8 会自动处理其余类的优化）
 # Compose / Navigation / Room 均已通过各自库的 consumer rules 自动保留所需符号，
 # 此处不再全量 keep，避免阻止 R8 对相关代码做裁剪与优化。
-# 注：androidx.room3.RoomDatabase 为历史错误包名（Room 正确包名是 androidx.room），已移除。
+# 注：Room3 的包名是 androidx.room3，其 consumer rules 已覆盖 RoomDatabase 子类的构造器；
+# 实体和 DAO 由 com.miaowmiaow.core.database.** 规则保留（BLD-1）。
 -dontwarn androidx.**
 -keep public class * extends androidx.activity.ComponentActivity
 -keep,allowobfuscation public class * extends androidx.lifecycle.ViewModel
@@ -257,10 +258,6 @@
 # 2) Room 实体 / DAO / Database：注解处理器生成代码会反射访问字段名
 -keep class com.miaowmiaow.core.database.** { *; }
 -keep interface com.miaowmiaow.core.database.** { *; }
--keep @androidx.room.Entity class * { *; }
--keep @androidx.room.Dao class * { *; }
--keep @androidx.room.Database class * { *; }
--keep class * extends androidx.room.RoomDatabase { *; }
 
 # 3) HttpResponse 框架：基类与所有子类（带泛型 data 字段）
 -keep public class com.miaowmiaow.core.data.contract.model.HttpResponse { *; }

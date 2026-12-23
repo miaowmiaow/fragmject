@@ -114,9 +114,10 @@ class PictureFlowStateSelectionTest {
 
         assertEquals(false, flowState.finishTakePictureUri())
 
+        assertEquals(uri.toString(), selection.pendingCapture?.uri)
         assertEquals(
-            PictureSelectionRepository.PendingCapture(uri.toString(), PictureSelectionRepository.CaptureDisposition.DELETE),
-            selection.pendingCapture,
+            PictureSelectionRepository.CaptureDisposition.DELETE,
+            selection.pendingCapture?.disposition,
         )
         assertEquals(uri, flowState.takePictureUri.value)
     }

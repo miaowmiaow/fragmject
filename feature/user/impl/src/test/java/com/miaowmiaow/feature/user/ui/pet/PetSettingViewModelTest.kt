@@ -3,6 +3,7 @@ package com.miaowmiaow.feature.user.ui.pet
 import com.miaowmiaow.core.domain.pet.PetSettings
 import com.miaowmiaow.core.domain.repository.PetSettingsRepository
 import com.miaowmiaow.core.testing.MainDispatcherRule
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -26,6 +27,7 @@ class PetSettingViewModelTest {
 
     private val epsilon = 0.0001f
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `无订阅时保持默认值，订阅后跟随仓库`() = runTest {
         val repository = FakePetSettingsRepository()
@@ -73,20 +75,24 @@ class PetSettingViewModelTest {
 
         override fun observePetSettings(): Flow<PetSettings> = state
 
-        override suspend fun setEnabled(enabled: Boolean) {
+        override suspend fun setEnabled(enabled: Boolean): Boolean {
             state.value = state.value.copy(enabled = enabled)
+            return true
         }
 
-        override suspend fun setOpacity(opacity: Float) {
+        override suspend fun setOpacity(opacity: Float): Boolean {
             state.value = state.value.copy(opacity = opacity)
+            return true
         }
 
-        override suspend fun setSizeScale(scale: Float) {
+        override suspend fun setSizeScale(scale: Float): Boolean {
             state.value = state.value.copy(sizeScale = scale)
+            return true
         }
 
-        override suspend fun setSpeedScale(scale: Float) {
+        override suspend fun setSpeedScale(scale: Float): Boolean {
             state.value = state.value.copy(speedScale = scale)
+            return true
         }
     }
 }

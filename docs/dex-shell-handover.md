@@ -123,14 +123,14 @@ APK=app/build/outputs/apk/release/app-release-shell.apk
 1. **产物正确**：`ls -l "$APK"` 存在，且只上传它；
 2. **结构正确**：`unzip -l "$APK" | grep -E " classes\\.dex|assets/payload"`；`classes.dex` 约 10 KB 量级，存在 `assets/payload/dex-*.bin` 与 `sum.txt`；
 3. **签名正确**：`"$BT/apksigner" verify --print-certs "$APK" | grep "SHA-256 digest"`，与 H1 期望摘要一致；
-4. **对齐正确**（16KB 页设备要求）：`"$BT/zipalign" -c -p 4 "$APK" && echo align-ok`；
+4. **对齐正确**（16KB 页设备要求）：`"$BT/zipalign" -c -P 16 4 "$APK" && echo align-ok`；
 5. **无业务明文**（抽查）：`unzip -p "$APK" assets/payload/dex-0.bin | strings | grep -c wanandroid` 期望为 `0`；
 6. **装机启动**：
    ```bash
    adb install -r "$APK"
-   adb logcat -c && adb shell am start -n com.example.fragment.project/com.example.fragmject.app.MainActivity
+   adb logcat -c && adb shell am start -n com.miaowmiaow.fragment.project/com.miaowmiaow.app.MainActivity
    adb logcat -d -s DexShell:V FragmjectSecurity:V
-   # 期望：shell dex check ok / payload sum ok (N chunks) / registered 15 methods
+   # 期望：shell dex check ok / payload sum ok (N chunks) / registered 16 methods
    ```
 7. **业务冒烟**：首页列表与分页、登录与自动登录、收藏、搜索历史、WebView 详情、扫码、图片编辑、深链跳转；
 8. **体积与启动预算**：壳包体积增量 < 1 MB、冷启动增量 < 150 ms；
@@ -168,7 +168,7 @@ APK=app/build/outputs/apk/release/app-release-shell.apk
 ```bash
 adb logcat -d -s DexShell:V FragmjectSecurity:V AppSecurity:E
 adb logcat -d -b crash | head -40
-adb shell pidof com.example.fragment.project
+adb shell pidof com.miaowmiaow.fragment.project
 ```
 
 ## 八、崩溃栈还原（壳包与常规包通用）
@@ -188,7 +188,7 @@ adb logcat -d -b crash > app/build/outputs/crash/stack.txt
 ```
 
 - mapping 对应关系：壳包的业务 dex 就是 R8 输出（只是被加密搬运），`outputs/mapping/release/mapping.txt` 直接适用，不需要额外壳 mapping。
-- 壳自身帧：`com.example.shell.StubApplication` 不参与 R8，栈里本身可读。
+- 壳自身帧：`com.miaowmiaow.shell.StubApplication` 不参与 R8，栈里本身可读。
 - 自定义栈文件：`-Pstack=/tmp/other.txt`。
 - 还原为空：说明栈中类名不来自这份 mapping，核对版本后重试。
 
@@ -228,7 +228,7 @@ adb logcat -d -b crash > app/build/outputs/crash/stack.txt
 6. 载荷顺序固定为 **deflate → XOR → STORED**，避免先 XOR 导致高熵不可压缩。
 7. debug 包不安装安全守卫（`FragmjectApplication.attachBaseContext` 在 `BuildConfig.DEBUG` 时直接返回）；release 中被改为 `debuggable=true` 会按改包阻断。
 8. 安全日志 TAG 为 `AppSecurity`；`AppSecurityGuard` 不是当前输出。
-9. 载荷编解码唯一实现为 `shell/src/main/java/com/example/shell/ShellCodec.java`；修改它或 `ShellPayload` 必须运行 `:build-logic:convention:test` 中的 `ShellCodecParityTest`。
+9. 载荷编解码唯一实现为 `shell/src/main/java/com/miaowmiaow/shell/ShellCodec.java`；修改它或 `ShellPayload` 必须运行 `:build-logic:convention:test` 中的 `ShellCodecParityTest`。
 10. `generateShellDex` 只输出 `shell.dex`；壳 dex CRC 清单由 `assets/payload/shell.txt` 承载（`StubApplication.verifyShellDex`）。
 11. 壳包 manifest 由 `ShellManifest` 在打包时删除 `android:appComponentFactory`；修改 `ShellManifest` 或升级 AGP/androidx 后运行 `:build-logic:convention:test --tests "*ShellManifest*"`，并用 `aapt2 dump xmltree --file AndroidManifest.xml app-release-shell.apk | grep appComponentFactory` 确认输出为空。`manifest 未改写` 是告警而非失败，出现时必须排查。
 

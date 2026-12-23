@@ -15,5 +15,6 @@ interface FontScaleRepository {
 
     fun observeBodyFontSp(): Flow<Float>
 
-    suspend fun setBodyFontSp(sp: Float)
+    /** @return 是否持久化成功；false 时 UI 应提示保存失败。 */
+    suspend fun setBodyFontSp(sp: Float): Boolean
 }

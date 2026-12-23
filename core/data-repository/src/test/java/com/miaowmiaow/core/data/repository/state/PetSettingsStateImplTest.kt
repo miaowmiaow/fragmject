@@ -29,10 +29,10 @@ class PetSettingsStateImplTest {
         private val settings: Flow<PetSettings>,
     ) : PetSettingsRepository {
         override fun observePetSettings(): Flow<PetSettings> = settings
-        override suspend fun setEnabled(enabled: Boolean) = error("unused")
-        override suspend fun setOpacity(opacity: Float) = error("unused")
-        override suspend fun setSizeScale(scale: Float) = error("unused")
-        override suspend fun setSpeedScale(scale: Float) = error("unused")
+        override suspend fun setEnabled(enabled: Boolean): Boolean = error("unused")
+        override suspend fun setOpacity(opacity: Float): Boolean = error("unused")
+        override suspend fun setSizeScale(scale: Float): Boolean = error("unused")
+        override suspend fun setSpeedScale(scale: Float): Boolean = error("unused")
     }
 
     private fun <T> withState(

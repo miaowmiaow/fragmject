@@ -13,6 +13,9 @@ on:
     # 每周二 03:00 UTC，与周一的 release 出包错开
     - cron: '0 3 * * 2'
 
+permissions:
+  contents: read
+
 concurrency:
   group: security-matrix-${{ github.ref }}
   cancel-in-progress: true

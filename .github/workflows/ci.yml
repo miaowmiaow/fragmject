@@ -83,6 +83,22 @@ jobs:
       - name: Verify splash AVD
         run: python3 scripts/verify-splash-avd.py
 
+      # 文档命名门禁：docs/ 与 README* 不得残留旧包名 com.example / 旧模块名 feature:authenticator
+      # （project-review 历史记录、ADR、README 的 v1.3.0 插件示例段、coverage-gates 更名 note 豁免）。
+      - name: Check docs for stale package or module names
+        run: |
+          set -euo pipefail
+          hits=$(grep -rnE "com\.example|com/example|feature:authenticator|feature/authenticator" \
+            docs README.md README.EN.md \
+            --exclude="project-review-*.md" --exclude-dir=adr \
+            --exclude-dir=.git || true)
+          hits=$(printf '%s\n' "$hits" | grep -vE "com/example/fragment/library|com\.example\.miaow:plugin" || true)
+          if [ -n "$hits" ]; then
+            echo "::error::docs/README 中存在旧的包名或模块名："
+            echo "$hits"
+            exit 1
+          fi
+
       # 守卫任务与单测拆开两步，只为失败时快速定位（守卫红 = 依赖方向/稳定性配置问题，
       # 不必翻单测日志）。两者都与配置缓存兼容，合并成一次调用也不会再丢弃缓存条目。
       - name: Architecture guards

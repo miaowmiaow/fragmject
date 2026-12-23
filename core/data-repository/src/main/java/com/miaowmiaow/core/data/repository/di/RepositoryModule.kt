@@ -52,12 +52,14 @@ import com.miaowmiaow.core.domain.repository.SystemRepository
 import com.miaowmiaow.core.domain.repository.UserCenterRepository
 import com.miaowmiaow.core.domain.repository.FontScaleRepository
 import com.miaowmiaow.core.domain.repository.UserRepository
+import com.miaowmiaow.core.domain.session.SessionCacheCleaner
 import com.miaowmiaow.core.domain.state.FontScaleState
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import javax.inject.Singleton
 
 /**
@@ -115,6 +117,11 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindCollectState(impl: CollectStateImpl): CollectState
+
+    /** 收藏乐观态参与会话清理（登出 / 换号 / 失效时清空）。 */
+    @Binds
+    @IntoSet
+    abstract fun bindCollectStateCleaner(impl: CollectStateImpl): SessionCacheCleaner
 
     @Binds
     @Singleton

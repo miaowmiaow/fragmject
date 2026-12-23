@@ -31,6 +31,7 @@ import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.runtime.serialization.NavKeySerializer
 import androidx.navigation3.ui.NavDisplay
 import com.miaowmiaow.app.R
+import com.miaowmiaow.app.session.SessionNavEvent
 import com.miaowmiaow.core.designsystem.LocalWindowSizeClass
 import com.miaowmiaow.core.designsystem.NAV_TRANSITION_DURATION_MS
 import com.miaowmiaow.core.domain.state.AuthStatus
@@ -97,21 +98,40 @@ fun AppNavGraph(
         serializer = NavBackStackSerializer(NavKeySerializer()),
     ) { NavBackStack() }
 
-    // ---- 服务端会话失效：清本地会话 → 回首页 + 登录页 ----
-    HandleSessionExpired(
-        navViewModel = navViewModel,
-        backStack = backStack,
-        selectedDetailKeys = selectedDetailKeys,
-    )
-
-    // ---- 未登录请求收到 -1001：直接引导登录页，不提示「登录已过期」 ----
-    val loginRequired by navViewModel.loginRequired.collectAsStateWithLifecycle()
-    LaunchedEffect(loginRequired) {
-        if (!loginRequired) return@LaunchedEffect
-        if (backStack.lastOrNull() != LoginNavKey) {
-            backStack.add(LoginNavKey)
+    // ---- 服务端会话失效 / 未登录 -1001：统一入口，先消费后处理 ----
+    val sessionEvent by navViewModel.pendingSessionEvent.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val clearDetailSelection: () -> Unit = remember(selectedDetailKeys) {
+        { selectedDetailKeys.clear() }
+    }
+    LaunchedEffect(sessionEvent) {
+        val event = sessionEvent ?: return@LaunchedEffect
+        if (!navViewModel.consumeSessionEvent(event)) return@LaunchedEffect
+        // 两条路径都先清详情面板选择，再改 backStack
+        clearDetailSelection()
+        when (event) {
+            SessionNavEvent.Expired -> {
+                val alreadyOnLogin = backStack.lastOrNull() == LoginNavKey
+                navViewModel.clearPendingRedirect()
+                navViewModel.deferredNavigationState.value = null
+                // 受保护页面已无法工作，回栈里保留它们只会让返回键再次触发 -1001。
+                // 收敛到首页 + 登录页，登录成功后仍可从首页重新进入。
+                while (backStack.size > 1) backStack.removeLastOrNull()
+                if (backStack.firstOrNull() != MainNavKey) {
+                    backStack.clear()
+                    backStack.add(MainNavKey)
+                }
+                if (!alreadyOnLogin) {
+                    Toast.makeText(context, R.string.session_expired_relogin, Toast.LENGTH_SHORT).show()
+                }
+                backStack.add(LoginNavKey)
+            }
+            SessionNavEvent.LoginRequired -> {
+                if (backStack.lastOrNull() != LoginNavKey) {
+                    backStack.add(LoginNavKey)
+                }
+            }
         }
-        navViewModel.consumeLoginRequired()
     }
 
     // ---- 导航动作（直接操作 backStack） ----
@@ -144,6 +164,7 @@ fun AppNavGraph(
         navigate = actions.navigate,
         placeKey = actions.placeKey,
         onDeepLinkConsumed = onDeepLinkConsumed,
+        clearDetailSelection = clearDetailSelection,
     )
 
     // ---- 绑定导航能力到语义 Navigator ----
@@ -170,41 +191,6 @@ fun AppNavGraph(
         onBack = actions.navigateUp,
         modifier = modifier,
     )
-}
-
-/**
- * 服务端会话失效：清本地会话 → 回首页 + 登录页。
- *
- * 业务失败仍是 HTTP 200，OkHttp 拦截器识别 -1001 后经 SessionExpiryNotifier 通知到这里。
- * 用 StateFlow 而不是一次性事件：Activity 在后台时发生的失效，回前台仍会消费。
- */
-@Composable
-private fun HandleSessionExpired(
-    navViewModel: AppNavViewModel,
-    backStack: NavBackStack<NavKey>,
-    selectedDetailKeys: NavBackStack<NavKey>,
-) {
-    val sessionExpired by navViewModel.sessionExpired.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    LaunchedEffect(sessionExpired) {
-        if (!sessionExpired) return@LaunchedEffect
-        val alreadyOnLogin = backStack.lastOrNull() == LoginNavKey
-        navViewModel.clearPendingRedirect()
-        navViewModel.deferredNavigationState.value = null
-        selectedDetailKeys.clear()
-        // 受保护页面已无法工作，回栈里保留它们只会让返回键再次触发 -1001。
-        // 收敛到首页 + 登录页，登录成功后仍可从首页重新进入。
-        while (backStack.size > 1) backStack.removeLastOrNull()
-        if (backStack.firstOrNull() != MainNavKey) {
-            backStack.clear()
-            backStack.add(MainNavKey)
-        }
-        if (!alreadyOnLogin) {
-            Toast.makeText(context, R.string.session_expired_relogin, Toast.LENGTH_SHORT).show()
-        }
-        backStack.add(LoginNavKey)
-        navViewModel.consumeSessionExpired()
-    }
 }
 
 /**

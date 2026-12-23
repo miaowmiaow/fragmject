@@ -50,6 +50,7 @@ class FileUtilsEdgeCaseTest {
         FileUtils.delete(File(dir, "a.bin"))
         assertFalse(File(dir, "a.bin").exists())
         FileUtils.delete(dir)
+        assertFalse("目录自身也应被删除", dir.exists())
         assertFalse(File(dir, "nested/b.bin").exists())
         FileUtils.delete(null)
         assertNotNull(FileUtils.isSDCardAlive())

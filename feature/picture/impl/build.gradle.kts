@@ -25,6 +25,7 @@ dependencies {
     // designsystem：UI 一律使用 AppColors 设计令牌，不得出现 Color(0xFF...) 字面量（Konsist 规则 24）
     implementation(project(":core:designsystem"))
     implementation(project(":core:image-editor"))
+    implementation(project(":core:ui"))
     implementation(project(":core:domain"))
     implementation(project(":core:navigation-contract"))
     implementation(project(":core:navigation-runtime"))

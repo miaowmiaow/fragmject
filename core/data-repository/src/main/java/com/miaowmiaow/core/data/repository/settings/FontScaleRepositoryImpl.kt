@@ -25,9 +25,8 @@ class FontScaleRepositoryImpl @Inject constructor(
             raw.toFloatOrNull()?.let(FontScale::clampBodySp) ?: FontScale.DEFAULT_BODY_SP
         }
 
-    override suspend fun setBodyFontSp(sp: Float) {
+    override suspend fun setBodyFontSp(sp: Float): Boolean =
         local.setValue(KEY_BODY_FONT_SP, FontScale.clampBodySp(sp).toString())
-    }
 
     private companion object {
         const val KEY_BODY_FONT_SP = "body_font_sp"

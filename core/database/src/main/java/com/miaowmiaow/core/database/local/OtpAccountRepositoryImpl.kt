@@ -29,11 +29,11 @@ class OtpAccountRepositoryImpl @Inject constructor(
 
     override fun observeAll(): Flow<List<OtpAccount>> =
         otpAccountDao.observeAll()
-            .map { entities -> entities.map { it.toDomain() } }
+            .map { entities -> entities.map { it.toDomainOrUnreadable() } }
             .flowOn(Dispatchers.IO)
 
     override suspend fun getById(id: Long): OtpAccount? = withContext(Dispatchers.IO) {
-        otpAccountDao.getById(id)?.toDomain()
+        otpAccountDao.getById(id)?.toDomainOrUnreadable()
     }
 
     override suspend fun add(account: OtpAccount): Long = withContext(Dispatchers.IO) {
@@ -65,6 +65,20 @@ class OtpAccountRepositoryImpl @Inject constructor(
         otpAccountDao.deleteById(id)
     }
 
+    override suspend fun swapSortOrder(
+        firstId: Long,
+        firstOrder: Int,
+        secondId: Long,
+        secondOrder: Int,
+    ) = withContext(Dispatchers.IO) {
+        otpAccountDao.swapSortOrder(firstId, firstOrder, secondId, secondOrder)
+    }
+
+    override suspend fun advanceHotpCounter(id: Long, expected: Long): Boolean =
+        withContext(Dispatchers.IO) {
+            otpAccountDao.incrementCounter(id, expected) > 0
+        }
+
     /**
      * 领域模型 → Entity（仅新增路径）。
      *
@@ -84,16 +98,38 @@ class OtpAccountRepositoryImpl @Inject constructor(
             createdAt = createdAt,
         )
 
-    private fun OtpAccountEntity.toDomain(): OtpAccount = OtpAccount(
-        id = id,
-        issuer = issuer,
-        accountName = accountName,
-        secret = KeystoreSecretCipher.decrypt(secretCipher),
-        algorithm = OtpAlgorithm.fromOrdinal(algorithm),
-        digits = digits,
-        period = period,
-        type = OtpType.fromOrdinal(type),
-        counter = counter,
-        sortOrder = sortOrder,
-    )
+    /** 逐行解密：单行密文损坏或密钥失效时降级为「不可读」，不拖垮整个列表。 */
+    private fun OtpAccountEntity.toDomainOrUnreadable(): OtpAccount {
+        val secret = try {
+            KeystoreSecretCipher.decrypt(secretCipher)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return OtpAccount(
+                id = id,
+                issuer = issuer,
+                accountName = accountName,
+                secret = "",
+                algorithm = OtpAlgorithm.fromOrdinal(algorithm),
+                digits = digits,
+                period = period,
+                type = OtpType.fromOrdinal(type),
+                counter = counter,
+                sortOrder = sortOrder,
+                unreadable = true,
+            )
+        }
+        return OtpAccount(
+            id = id,
+            issuer = issuer,
+            accountName = accountName,
+            secret = secret,
+            algorithm = OtpAlgorithm.fromOrdinal(algorithm),
+            digits = digits,
+            period = period,
+            type = OtpType.fromOrdinal(type),
+            counter = counter,
+            sortOrder = sortOrder,
+        )
+    }
 }

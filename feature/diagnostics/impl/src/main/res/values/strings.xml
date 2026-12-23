@@ -4,6 +4,7 @@
     <string name="user_diagnostics_capture">保存崩溃日志</string>
     <string name="user_diagnostics_capture_note">默认开启，仅保存在本机，不参与云备份，也不会被“清除缓存”清掉。关闭后会立即删除本机已保存的崩溃日志与系统退出信息，并停止记录新的崩溃；重新开启不会补录关闭期间发生的异常退出。</string>
     <string name="user_diagnostics_empty">暂无本地崩溃日志</string>
+    <string name="user_diagnostics_load_failed">加载本地日志失败，请重试</string>
     <string name="user_diagnostics_summary">本地日志 %1$d 条，共 %2$s</string>
     <string name="user_diagnostics_kind_java">Java 崩溃</string>
     <string name="user_diagnostics_kind_native">Native 崩溃</string>

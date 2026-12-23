@@ -30,6 +30,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.miaowmiaow.core.designsystem.AppTheme
+import com.miaowmiaow.core.domain.state.AuthStatus
 import com.miaowmiaow.core.model.User
 import com.miaowmiaow.core.navigation.contract.LocalNavigators
 import com.miaowmiaow.core.navigation.contract.Navigators
@@ -49,7 +50,7 @@ fun MyScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(Modifier.height(45.dp))
-        MyProfileHeader(user = uiState.user, navigators = navigators)
+        MyProfileHeader(user = uiState.user, authStatus = uiState.authStatus, navigators = navigators)
         Spacer(Modifier.height(45.dp))
         MyMenu(navigators)
     }
@@ -57,13 +58,13 @@ fun MyScreen(
 
 /** 头像 + 昵称；未登录时统一走登录入口。 */
 @Composable
-private fun MyProfileHeader(user: User, navigators: Navigators) {
-    // 有 id 视为已登录：点头像/昵称进个人主页，否则去登录
+private fun MyProfileHeader(user: User, authStatus: AuthStatus, navigators: Navigators) {
+    // 登录态尚未确定时不响应，避免冷启动读库期间误判为未登录进入登录页
     val onProfileClick: () -> Unit = {
-        if (user.id > 0) {
-            navigators.user.openUserProfile(user.id.toString())
-        } else {
-            navigators.auth.openLogin()
+        when {
+            authStatus == AuthStatus.UNKNOWN -> Unit
+            user.id > 0 -> navigators.user.openUserProfile(user.id.toString())
+            else -> navigators.auth.openLogin()
         }
     }
     MyAvatar(user = user, onClick = onProfileClick)

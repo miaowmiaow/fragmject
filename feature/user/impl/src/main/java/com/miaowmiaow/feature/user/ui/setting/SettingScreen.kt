@@ -50,9 +50,8 @@ import com.miaowmiaow.core.navigation.contract.LocalNavigators
 import com.miaowmiaow.core.navigation.runtime.LocalOnNavigateUp
 import com.miaowmiaow.core.ui.R
 import com.miaowmiaow.core.ui.components.ArrowRightItem
-import com.miaowmiaow.core.ui.components.LoadingContent
-import com.miaowmiaow.feature.user.ui.setting.components.NightSwitchButton
 import com.miaowmiaow.core.ui.components.StandardDialog
+import com.miaowmiaow.feature.user.ui.setting.components.NightSwitchButton
 import com.miaowmiaow.core.ui.components.TitleScaffold
 import com.miaowmiaow.core.ui.text.resolve
 import com.miaowmiaow.feature.user.impl.R as UserR
@@ -78,6 +77,7 @@ fun SettingScreen(
     val onNavigateUp = LocalOnNavigateUp.current
     val cacheSize by viewModel.cacheSizeText.collectAsStateWithLifecycle()
     val isClearing by viewModel.isClearing.collectAsStateWithLifecycle()
+    val isLoggingOut by viewModel.isLoggingOut.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     // 组合期解析，避免事件回调里通过 LocalContext 读资源（配置变化时可能拿到旧值）
@@ -94,6 +94,8 @@ fun SettingScreen(
                 SettingUiEffect.LogoutFailed ->
                     snackbarHostState.showSnackbar(logoutFailedText)
                 is SettingUiEffect.CacheClearFailed ->
+                    snackbarHostState.showSnackbar(effect.message.resolve(context))
+                is SettingUiEffect.SettingSaveFailed ->
                     snackbarHostState.showSnackbar(effect.message.resolve(context))
             }
         }
@@ -114,24 +116,23 @@ fun SettingScreen(
         onNavigateUp = onNavigateUp,
         snackbarHost = { SnackbarHost(snackbarHostState) { data -> Snackbar(snackbarData = data) } },
     ) { innerPadding ->
-        LoadingContent(uiState.isLoading) {
-            SettingItems(
-                innerPadding = innerPadding,
-                uiState = uiState,
-                cacheSize = cacheSize,
-                isClearing = isClearing,
-                actions = SettingActions(
-                    onDarkThemeChange = viewModel::updateDarkTheme,
-                    onBodyFontSpChange = viewModel::updateBodyFontSp,
-                    onWebSettingClick = userNavigator::openWebSetting,
-                    onPetSettingClick = userNavigator::openPetSetting,
-                    onDiagnosticsClick = diagnosticsNavigator::openDiagnostics,
-                    onClearCacheClick = { showDialog = true },
-                    onArticleClick = articleNavigator::openArticle,
-                    onLogoutClick = viewModel::logout,
-                ),
-            )
-        }
+        SettingItems(
+            innerPadding = innerPadding,
+            uiState = uiState,
+            cacheSize = cacheSize,
+            isClearing = isClearing,
+            isLoggingOut = isLoggingOut,
+            actions = SettingActions(
+                onDarkThemeChange = viewModel::updateDarkTheme,
+                onBodyFontSpChange = viewModel::updateBodyFontSp,
+                onWebSettingClick = userNavigator::openWebSetting,
+                onPetSettingClick = userNavigator::openPetSetting,
+                onDiagnosticsClick = diagnosticsNavigator::openDiagnostics,
+                onClearCacheClick = { showDialog = true },
+                onArticleClick = articleNavigator::openArticle,
+                onLogoutClick = viewModel::logout,
+            ),
+        )
     }
 }
 
@@ -155,6 +156,7 @@ private fun SettingItems(
     uiState: SettingUiState,
     cacheSize: String,
     isClearing: Boolean,
+    isLoggingOut: Boolean,
     actions: SettingActions,
 ) {
     Column(
@@ -209,7 +211,7 @@ private fun SettingItems(
         }
         Spacer(Modifier.height(20.dp))
         if (uiState.user != null) {
-            SettingLogoutButton(onClick = actions.onLogoutClick)
+            SettingLogoutButton(onClick = actions.onLogoutClick, enabled = !isLoggingOut)
         }
     }
 }
@@ -340,9 +342,10 @@ private fun RowScope.SettingRowLabel(text: String) {
 
 /** 退出登录按钮。 */
 @Composable
-private fun SettingLogoutButton(onClick: () -> Unit) {
+private fun SettingLogoutButton(onClick: () -> Unit, enabled: Boolean) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = Modifier.fillMaxWidth(0.8f),
         shape = RoundedCornerShape(5.dp),
         border = BorderStroke(1.dp, AppColors.theme),

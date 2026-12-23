@@ -10,5 +10,6 @@ import kotlinx.coroutines.flow.Flow
  */
 interface ThemeRepository {
     fun observeDarkTheme(): Flow<Boolean>
-    suspend fun setDarkTheme(dark: Boolean)
+    /** @return 是否持久化成功；false 时 UI 应提示保存失败。 */
+    suspend fun setDarkTheme(dark: Boolean): Boolean
 }

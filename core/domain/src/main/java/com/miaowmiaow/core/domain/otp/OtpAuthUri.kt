@@ -28,7 +28,11 @@ data class OtpAuthUri(
 
         private const val SCHEME = "otpauth://"
 
+        /** 输入长度上限：正常 otpauth URI 远小于该值，超长输入一律拒绝。 */
+        private const val MAX_INPUT_LENGTH = 4096
+
         fun parse(raw: String): OtpAuthUri? {
+            if (raw.length > MAX_INPUT_LENGTH) return null
             if (!raw.startsWith(SCHEME, ignoreCase = true)) return null
             val rest = raw.substring(SCHEME.length)
             val type = OtpType.fromWireValue(rest.substringBefore('/', "")) ?: return null
@@ -56,16 +60,24 @@ data class OtpAuthUri(
             if (digits !in 6..8) return null
 
             val period = params["period"]?.toIntOrNull() ?: 30
-            if (period <= 0) return null
+            if (period !in 1..3600) return null
 
             val counter = params["counter"]?.toLongOrNull() ?: 0
+            if (counter < 0) return null
+
+            // 缺省按 RFC 默认 SHA1；显式给出了不认识的算法则拒绝，避免生成「验证码永远不对」的账户
+            val algorithm = params["algorithm"]?.let { value ->
+                if (value.isBlank()) OtpAlgorithm.SHA1
+                else OtpAlgorithm.entries.firstOrNull { it.wireValue.equals(value, ignoreCase = true) }
+                    ?: return null
+            } ?: OtpAlgorithm.SHA1
 
             return OtpAuthUri(
                 type = type,
                 secret = secret,
                 accountName = accountName,
                 issuer = issuer,
-                algorithm = OtpAlgorithm.fromWireValue(params["algorithm"]),
+                algorithm = algorithm,
                 digits = digits,
                 period = period,
                 counter = counter,
@@ -136,20 +148,15 @@ data class OtpAuthUri(
         private fun percentEncode(value: String): String {
             val safe = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~@"
             val out = StringBuilder(value.length)
-            for (c in value) {
-                if (c in safe) {
+            // 按 UTF-8 字节流编码，而非按 Char：代理对（emoji）必须整体参与往返
+            for (byte in value.toByteArray(Charsets.UTF_8)) {
+                val code = byte.toInt() and 0xFF
+                val c = code.toChar()
+                if (code < 0x80 && c in safe) {
                     out.append(c)
                 } else {
-                    // 非 ASCII 按 UTF-8 逐字节编码
-                    for (byte in c.toString().toByteArray(Charsets.UTF_8)) {
-                        out.append('%')
-                        out.append(
-                            (byte.toInt() and 0xFF)
-                                .toString(radix = 16)
-                                .uppercase()
-                                .padStart(2, '0'),
-                        )
-                    }
+                    out.append('%')
+                    out.append(code.toString(radix = 16).uppercase().padStart(2, '0'))
                 }
             }
             return out.toString()

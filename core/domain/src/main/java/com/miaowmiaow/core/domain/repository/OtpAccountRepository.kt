@@ -30,4 +30,13 @@ interface OtpAccountRepository {
     suspend fun update(account: OtpAccount)
 
     suspend fun delete(id: Long)
+
+    /** 交换两条账户的 sort_order（单事务，只更新排序字段，不触碰 counter）。 */
+    suspend fun swapSortOrder(firstId: Long, firstOrder: Int, secondId: Long, secondOrder: Int)
+
+    /**
+     * 条件推进 HOTP counter：仅当库中 counter 等于 [expected] 时 +1。
+     * 返回 true 表示已推进；false 表示并发推进或该行已不存在。
+     */
+    suspend fun advanceHotpCounter(id: Long, expected: Long): Boolean
 }

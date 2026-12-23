@@ -6,6 +6,7 @@ import com.miaowmiaow.core.domain.result.AuthResult
 import com.miaowmiaow.core.domain.session.CookieStore
 import com.miaowmiaow.core.domain.session.SessionCacheCleaner
 import com.miaowmiaow.core.domain.session.SessionHosts
+import com.miaowmiaow.core.domain.session.runAllCleanupSteps
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -55,7 +56,7 @@ class AuthSessionCoordinator @Inject constructor(
         val result = try {
             exchange()
         } catch (e: CancellationException) {
-            clearChangedSession(previousCookies)?.let { e.addSuppressed(it) }
+            clearChangedSessionAttachingTo(e, previousCookies)
             throw e
         } catch (_: Exception) {
             return@withLock AuthResult.Error(
@@ -86,10 +87,22 @@ class AuthSessionCoordinator @Inject constructor(
 
         // 本地清理不在 finally 里抛异常：异常只在这里统一抛出，
         // 优先级保持 —— 取消信号 > 远端异常 > 成功。
-        val cleanupFailure = clearLocalSession()
-        (remoteFailure as? CancellationException)?.let { cancellation ->
-            cleanupFailure?.let { cancellation.addSuppressed(it) }
-            throw cancellation
+        var cleanupFailure: Exception? = null
+        var localCancellation: CancellationException? = null
+        try {
+            cleanupFailure = clearLocalSession()
+        } catch (e: CancellationException) {
+            localCancellation = e
+        }
+        val remoteCancellation = remoteFailure as? CancellationException
+        if (remoteCancellation != null || localCancellation != null) {
+            // 取消优先：远端与本地清理抛出的取消合并为一个，其余挂 suppressed
+            val primary = remoteCancellation ?: localCancellation!!
+            if (remoteCancellation != null && localCancellation != null && localCancellation !== remoteCancellation) {
+                primary.addSuppressed(localCancellation)
+            }
+            cleanupFailure?.let { primary.addSuppressed(it) }
+            throw primary
         }
         if (cleanupFailure != null && remoteFailure != null) {
             remoteFailure.addSuppressed(cleanupFailure)
@@ -108,7 +121,11 @@ class AuthSessionCoordinator @Inject constructor(
      * 返回 false 表示本地有清理失败项；调用方仍应把用户送回登录页，残留由下次启动兜底。
      */
     suspend fun invalidateSession(): Boolean = mutex.withLock {
-        clearLocalSession() == null
+        try {
+            clearLocalSession() == null
+        } catch (e: CancellationException) {
+            throw e
+        }
     }
 
     /** 认证成功后持久化用户；写库失败与取消都要清掉本地会话，避免半登录状态。 */
@@ -117,12 +134,35 @@ class AuthSessionCoordinator @Inject constructor(
             users.saveUser(exchange.user)
             AuthResult.Success(exchange.message)
         } catch (e: CancellationException) {
-            clearLocalSession()?.let { e.addSuppressed(it) }
+            clearLocalSessionAttachingTo(e)
             throw e
         } catch (_: Exception) {
-            AuthResult.Error(withCleanupFailure("登录状态保存失败，请重试", clearLocalSession()))
+            AuthResult.Error(withCleanupFailure("登录状态保存失败，请重试", clearLocalSessionSafely()))
         }
     }
+
+    /** 清理本地会话；清理链内部的 CE 挂到外层取消的 suppressed 上，不覆盖主取消。 */
+    private suspend fun clearLocalSessionAttachingTo(e: CancellationException) {
+        try {
+            clearLocalSession()?.let { e.addSuppressed(it) }
+        } catch (ce: CancellationException) {
+            if (ce !== e) e.addSuppressed(ce)
+        }
+    }
+
+    private suspend fun clearChangedSessionAttachingTo(
+        e: CancellationException,
+        previousCookies: List<String?>,
+    ) {
+        try {
+            clearChangedSession(previousCookies)?.let { e.addSuppressed(it) }
+        } catch (ce: CancellationException) {
+            if (ce !== e) e.addSuppressed(ce)
+        }
+    }
+
+    /** 非取消路径上的清理：清理链内部若抛出 CE 原样传播（取消本就应优先），其余失败返回给调用方。 */
+    private suspend fun clearLocalSessionSafely(): Exception? = clearLocalSession()
 
     /** 清理失败不改变主因，只在用户可见文案后追加提示。 */
     private fun withCleanupFailure(message: String, failure: Exception?): String =
@@ -138,37 +178,29 @@ class AuthSessionCoordinator @Inject constructor(
         withContext(NonCancellable) {
             val changed = try {
                 readSessionCookies() != previousCookies
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 true
             }
             if (changed) clearLocalSession() else null
         }
 
+    /**
+     * 本地清理：撤 Cookie → 清 user → 各 [SessionCacheCleaner]。
+     *
+     * 全部步骤按顺序执行，遇取消记录后继续、非取消异常按「首个主因 + suppressed」聚合，
+     * 最后由 [runAllCleanupSteps] 统一抛出取消或返回失败的聚合结果。
+     */
     private suspend fun clearLocalSession(): Exception? = withContext(NonCancellable) {
-        var failure: Exception? = null
-        try {
-            cookies.clearSession()
-        } catch (e: Exception) {
-            failure = e
-        }
-        try {
-            users.clearUser()
-        } catch (e: Exception) {
-            failure = failure.record(e)
-        }
-        // 最后清残留缓存：先撤 Cookie 才能保证清理窗口内不再产生新的带身份缓存。
-        // 多个实现（WebView / OkHttp）逐个执行，单个失败不阻断其余清理。
-        sessionCaches.forEach { cleaner ->
-            try {
-                cleaner.clearSessionCaches()
-            } catch (e: Exception) {
-                failure = failure.record(e)
+        val steps = buildList<suspend () -> Unit> {
+            add { cookies.clearSession() }
+            add { users.clearUser() }
+            // 最后清残留缓存：先撤 Cookie 才能保证清理窗口内不再产生新的带身份缓存。
+            sessionCaches.forEach { cleaner ->
+                add { cleaner.clearSessionCaches() }
             }
         }
-        failure
+        runAllCleanupSteps(steps)
     }
-
-    /** 首个失败作为主因保留，后续失败挂 suppressed，避免丢失任一异常。 */
-    private fun Exception?.record(failure: Exception): Exception =
-        this?.apply { addSuppressed(failure) } ?: failure
 }

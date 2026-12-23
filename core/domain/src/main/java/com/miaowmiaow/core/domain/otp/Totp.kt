@@ -27,6 +27,8 @@ object Totp {
     fun remainingMillis(timeMillis: Long, periodSeconds: Int = 30): Long {
         require(periodSeconds > 0) { "period 必须为正数，实际 $periodSeconds" }
         val periodMillis = periodSeconds * 1000L
-        return periodMillis - (timeMillis % periodMillis)
+        // 负时间戳取模结果为负，先用 floorMod 归一到 [0, periodMillis)
+        val elapsed = Math.floorMod(timeMillis, periodMillis)
+        return periodMillis - elapsed
     }
 }

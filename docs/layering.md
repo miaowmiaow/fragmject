@@ -359,7 +359,7 @@ python3 scripts/verify-splash-avd.py     # 退出码 0=通过
 | `:feature:demo:impl` | 13% | 14.9% | 2026-12-22 日历拆出后重校（原 88/90.7）：仅剩演示页与 Photo，逻辑分母大幅缩减 |
 | `:feature:diagnostics:impl` | 91% | 92.9% | 2026-12-22 拆分自 feature:user 后首次校准：DiagnosticsViewModel 单测覆盖，UI 按后缀排除 |
 | `:feature:home:impl` | 82% | — | 2026-12-17 重校后锁定 |
-| `:feature:otp:impl` | 62% | 64.7% | 2026-12-19 扫码并入后重校（原 83/85.4）；2026-12-22 模块由 feature:authenticator 更名为 otp 并重测 |
+| `:feature:otp:impl` | 62% | 64.7% | 2026-12-19 扫码并入后重校（原 83/85.4）；2026-12-22 模块由身份验证器更名为 otp 并重测 |
 | `:feature:picture:impl` | 79% | 81.1% | 2026-12-17 补测重校 |
 | `:feature:search:impl` | 94% | — | 2026-12-17 重校后锁定 |
 | `:feature:user:impl` | 95% | 97.6% | 2026-12-22 诊断页迁出后重测（原 96.6） |

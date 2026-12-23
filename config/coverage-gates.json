@@ -80,7 +80,7 @@
     ":feature:otp:impl": {
       "gate": 62.0,
       "measured": 64.7,
-      "note": "2026-12-19 扫码并入后重校（原 83/85.4）；2026-12-22 模块由 feature:authenticator 更名为 otp 并重测"
+      "note": "2026-12-19 扫码并入后重校（原 83/85.4）；2026-12-22 模块由身份验证器更名为 otp 并重测"
     },
     ":feature:calendar:impl": {
       "gate": 97.0,

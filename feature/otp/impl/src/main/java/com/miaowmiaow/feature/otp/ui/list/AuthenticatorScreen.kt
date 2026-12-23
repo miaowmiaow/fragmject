@@ -111,11 +111,12 @@ private fun AuthenticatorScreenContent(
         SensitiveClipboard.copy(context, text)
         scope.launch { snackbarHostState.showSnackbar(message) }
     }
+    // 在组合期取资源字符串：事件回调里不使用 LocalContext 查询资源，避免配置变化后拿到旧值
+    val hotpAdvanceFailedMessage = stringResource(R.string.authenticator_hotp_advance_failed)
     LaunchedEffect(Unit) {
         viewModel.effects.collect { effect ->
             val message = when (effect) {
-                AuthenticatorEffect.HotpAdvanceFailed ->
-                    context.getString(R.string.authenticator_hotp_advance_failed)
+                AuthenticatorEffect.HotpAdvanceFailed -> hotpAdvanceFailedMessage
             }
             snackbarHostState.showSnackbar(message)
         }

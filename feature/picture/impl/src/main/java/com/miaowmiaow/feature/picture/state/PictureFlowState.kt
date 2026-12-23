@@ -187,27 +187,36 @@ class PictureFlowState @Inject constructor(
 
     private suspend fun recoverPersistedCapture(): Boolean {
         val persisted = selectionRepository.loadPendingCapture() ?: return true
-        val capture = if (_takePictureUri.value?.toString() == persisted.uri) {
+        val capture = resolveCaptureIntent(persisted)
+        return if (capture.disposition == CaptureDisposition.AWAITING_RESULT) {
+            recoverAwaitingCapture(capture)
+        } else {
+            recoverFinishedCapture(capture)
+        }
+    }
+
+    private fun resolveCaptureIntent(persisted: PendingCapture): PendingCapture =
+        if (_takePictureUri.value?.toString() == persisted.uri) {
             inMemoryCaptureDisposition?.let { persisted.copy(disposition = it) } ?: persisted
         } else {
             persisted
         }
-        val uri = capture.uri.toUri()
-        if (capture.disposition == CaptureDisposition.AWAITING_RESULT) {
-            // 陈旧的等待结果记录（进程被回收 / 任务被移除 / 结果不再回调）会永久阻塞拍照：
-            // 超过阈值且内存中没有同 URI 的在途拍照时，删除预创建 Uri 与记录并继续新建。
-            if (!isStaleAwaitingCapture(capture)) return false
-            if (!deleteCapture(capture.uri)) return false
-            if (!selectionRepository.savePendingCapture(null)) {
-                Log.e("PictureFlowState", "Unable to clear stale awaiting capture record: $uri")
-                return false
-            }
-            if (_takePictureUri.value?.toString() == capture.uri) {
-                _takePictureUri.value = null
-                inMemoryCaptureDisposition = null
-            }
-            return true
+
+    /** 陈旧的等待结果记录会永久阻塞拍照：删除预创建 Uri 与记录后允许重新拍照。 */
+    private suspend fun recoverAwaitingCapture(capture: PendingCapture): Boolean {
+        if (!isStaleAwaitingCapture(capture)) return false
+        if (!deleteCapture(capture.uri)) return false
+        if (!selectionRepository.savePendingCapture(null)) {
+            Log.e("PictureFlowState", "Unable to clear stale awaiting capture record: ${capture.uri.toUri()}")
+            return false
         }
+        clearInMemoryCapture(capture.uri)
+        return true
+    }
+
+    /** PUBLISH 记录尝试补发布，失败或 DELETE 记录则删除；全部成功后清记录。 */
+    private suspend fun recoverFinishedCapture(capture: PendingCapture): Boolean {
+        val uri = capture.uri.toUri()
         val published = capture.disposition == CaptureDisposition.PUBLISH && try {
             mediaRepository.finishImageUri(capture.uri)
         } catch (e: CancellationException) {
@@ -222,11 +231,15 @@ class PictureFlowState @Inject constructor(
             Log.e("PictureFlowState", "Unable to clear recovered capture URI: $uri")
             return false
         }
-        if (_takePictureUri.value?.toString() == capture.uri) {
+        clearInMemoryCapture(capture.uri)
+        return true
+    }
+
+    private fun clearInMemoryCapture(uri: String) {
+        if (_takePictureUri.value?.toString() == uri) {
             _takePictureUri.value = null
             inMemoryCaptureDisposition = null
         }
-        return true
     }
 
     private fun isStaleAwaitingCapture(capture: PendingCapture): Boolean {

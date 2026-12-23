@@ -33,14 +33,13 @@ object BitmapCodec {
         val bytes = Base64.decode(pure, Base64.NO_WRAP)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-            throw IllegalArgumentException("decode bitmap failed")
-        }
+        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "decode bitmap failed" }
         val options = BitmapFactory.Options().apply {
             inSampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight)
         }
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-            ?: throw IllegalArgumentException("decode bitmap failed")
+        val bitmap = requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)) {
+            "decode bitmap failed"
+        }
         try {
             val baos = ByteArrayOutputStream()
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, baos)

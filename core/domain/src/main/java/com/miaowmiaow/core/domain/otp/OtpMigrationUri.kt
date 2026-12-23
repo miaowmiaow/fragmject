@@ -281,32 +281,11 @@ object OtpMigrationUri {
         fun toAccount(): OtpAccount? {
             if (secret.isEmpty()) return null
 
-            // name 形如 "issuer:account"；无冒号时整段即账户名
-            val colonIndex = name.indexOf(':')
-            val labelIssuer = if (colonIndex > 0) name.substring(0, colonIndex) else null
-            val accountName = if (colonIndex >= 0) name.substring(colonIndex + 1) else name
-            if (accountName.isBlank()) return null
-
+            val (labelIssuer, accountName) = parseLabel(name) ?: return null
             // 枚举按 Google 迁移 proto 定义严格识别：未知值不猜测，计入 rejectedCount
-            // Algorithm：0=UNSPECIFIED、1=SHA1、2=SHA256、3=SHA512（4=MD5 不支持）
-            val mappedAlgorithm = when (algorithm) {
-                0L, 1L -> OtpAlgorithm.SHA1
-                2L -> OtpAlgorithm.SHA256
-                3L -> OtpAlgorithm.SHA512
-                else -> return null
-            }
-            // DigitCount：0=UNSPECIFIED、1=SIX、2=EIGHT
-            val mappedDigits = when (digits) {
-                0L, 1L -> 6
-                2L -> 8
-                else -> return null
-            }
-            // OtpType：0=UNSPECIFIED、1=HOTP、2=TOTP
-            val mappedType = when (type) {
-                0L, 2L -> OtpType.TOTP
-                1L -> OtpType.HOTP
-                else -> return null
-            }
+            val mappedAlgorithm = mapAlgorithm(algorithm) ?: return null
+            val mappedDigits = mapDigits(digits) ?: return null
+            val mappedType = mapType(type) ?: return null
             if (counter < 0) return null
 
             return OtpAccount(
@@ -318,6 +297,36 @@ object OtpMigrationUri {
                 type = mappedType,
                 counter = counter,
             )
+        }
+
+        /** name 形如 "issuer:account"；无冒号时整段即账户名。 */
+        private fun parseLabel(rawName: String): Pair<String?, String>? {
+            val colonIndex = rawName.indexOf(':')
+            val labelIssuer = if (colonIndex > 0) rawName.substring(0, colonIndex) else null
+            val accountName = if (colonIndex >= 0) rawName.substring(colonIndex + 1) else rawName
+            return if (accountName.isBlank()) null else labelIssuer to accountName
+        }
+
+        /** Algorithm：0=UNSPECIFIED、1=SHA1、2=SHA256、3=SHA512（4=MD5 不支持）。 */
+        private fun mapAlgorithm(value: Long): OtpAlgorithm? = when (value) {
+            0L, 1L -> OtpAlgorithm.SHA1
+            2L -> OtpAlgorithm.SHA256
+            3L -> OtpAlgorithm.SHA512
+            else -> null
+        }
+
+        /** DigitCount：0=UNSPECIFIED、1=SIX、2=EIGHT。 */
+        private fun mapDigits(value: Long): Int? = when (value) {
+            0L, 1L -> 6
+            2L -> 8
+            else -> null
+        }
+
+        /** OtpType：0=UNSPECIFIED、1=HOTP、2=TOTP。 */
+        private fun mapType(value: Long): OtpType? = when (value) {
+            0L, 2L -> OtpType.TOTP
+            1L -> OtpType.HOTP
+            else -> null
         }
     }
 

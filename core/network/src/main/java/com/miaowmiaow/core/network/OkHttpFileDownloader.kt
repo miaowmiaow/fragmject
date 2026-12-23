@@ -15,6 +15,7 @@ import okhttp3.Call
 import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.File
 
 /**
@@ -49,68 +50,17 @@ class OkHttpFileDownloader(
         }
         var partFile: File? = null
         try {
-            // 文件名必须是单段，拒绝路径分隔符与 .. 路径穿越
-            if (!isSafeSingleSegmentName(fileName)) {
-                return@withContext DownloadFileResult(
-                    response = HttpResponse(
-                        errorCode = ApiCode.CLIENT_FAILURE,
-                        errorMsg = "invalid file name",
-                    ),
-                )
-            }
-            val okRequest = Request.Builder()
-                .url(url)
-                .apply { headers.forEach { addHeader(it.key, it.value) } }
-                .build()
-
-            val call = client.newCall(okRequest)
+            if (!isSafeSingleSegmentName(fileName)) return@withContext clientFailure("invalid file name")
+            val call = client.newCall(buildRequest(url, headers))
             callRef.set(call)
             // 注册回调与 set 之间存在取消窗口，补一次状态检查
             if (!currentCoroutineContext().isActive) call.cancel()
 
-            val response = call.execute()
-            response.use { res ->
+            call.execute().use { res ->
                 if (!res.isSuccessful) {
-                    return@withContext DownloadFileResult(
-                        response = HttpResponse(
-                            errorCode = ApiCode.CLIENT_FAILURE,
-                            errorMsg = "http ${res.code} ${res.message.ifBlank { "request failed" }}",
-                        ),
-                    )
+                    return@withContext clientFailure("http ${res.code} ${res.message.ifBlank { "request failed" }}")
                 }
-                val body = res.body
-                val dir = File(savePath)
-                if (!dir.exists() && !dir.mkdirs()) {
-                    return@withContext DownloadFileResult(
-                        response = HttpResponse(
-                            errorCode = ApiCode.CLIENT_FAILURE,
-                            errorMsg = "cannot create directory",
-                        ),
-                    )
-                }
-                val file = File(dir, fileName)
-                // 先写 .part，成功后原子重命名，失败或取消不留半文件
-                val part = File(dir, "$fileName.part").also { partFile = it }
-                body.byteStream().use { inputStream ->
-                    part.outputStream().use { outputStream ->
-                        inputStream.copyTo(outputStream, bufferSize = 64 * 1024)
-                    }
-                }
-                if (file.exists()) file.delete()
-                if (!part.renameTo(file)) {
-                    part.delete()
-                    return@withContext DownloadFileResult(
-                        response = HttpResponse(
-                            errorCode = ApiCode.CLIENT_FAILURE,
-                            errorMsg = "rename part file failed",
-                        ),
-                    )
-                }
-                partFile = null
-                DownloadFileResult(
-                    response = HttpResponse(errorCode = ApiCode.SUCCESS, errorMsg = "success"),
-                    headers = res.headers.cacheRelevantHeaders(),
-                )
+                writeResponseBody(res, savePath, fileName) { partFile = it }
             }
         } catch (e: CancellationException) {
             // 与 NetworkResultMapper / BasePagingSource 一致：取消信号必须原样抛出，
@@ -119,15 +69,49 @@ class OkHttpFileDownloader(
             throw e
         } catch (e: Exception) {
             partFile?.delete()
-            DownloadFileResult(
-                response = HttpResponse(
-                    errorCode = ApiCode.CLIENT_FAILURE,
-                    errorMsg = e.message ?: e.javaClass.simpleName,
-                ),
-            )
+            clientFailure(e.message ?: e.javaClass.simpleName)
         } finally {
             cancellationHandle?.dispose()
         }
+    }
+
+    private fun buildRequest(url: String, headers: Map<String, String>): Request =
+        Request.Builder()
+            .url(url)
+            .apply { headers.forEach { addHeader(it.key, it.value) } }
+            .build()
+
+    private fun clientFailure(message: String): DownloadFileResult = DownloadFileResult(
+        response = HttpResponse(errorCode = ApiCode.CLIENT_FAILURE, errorMsg = message),
+    )
+
+    /** 写入 `.part` 并原子重命名；`onPartChanged` 用于在异常/取消时定位待清理的半文件。 */
+    private fun writeResponseBody(
+        res: Response,
+        savePath: String,
+        fileName: String,
+        onPartChanged: (File?) -> Unit,
+    ): DownloadFileResult {
+        val dir = File(savePath)
+        if (!dir.exists() && !dir.mkdirs()) return clientFailure("cannot create directory")
+        val file = File(dir, fileName)
+        // 先写 .part，成功后原子重命名，失败或取消不留半文件
+        val part = File(dir, "$fileName.part").also(onPartChanged)
+        res.body.byteStream().use { inputStream ->
+            part.outputStream().use { outputStream ->
+                inputStream.copyTo(outputStream, bufferSize = 64 * 1024)
+            }
+        }
+        if (file.exists()) file.delete()
+        if (!part.renameTo(file)) {
+            part.delete()
+            return clientFailure("rename part file failed")
+        }
+        onPartChanged(null)
+        return DownloadFileResult(
+            response = HttpResponse(errorCode = ApiCode.SUCCESS, errorMsg = "success"),
+            headers = res.headers.cacheRelevantHeaders(),
+        )
     }
 
     private fun isSafeSingleSegmentName(name: String): Boolean {

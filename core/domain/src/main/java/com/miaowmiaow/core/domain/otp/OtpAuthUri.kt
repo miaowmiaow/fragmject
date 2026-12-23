@@ -41,36 +41,14 @@ data class OtpAuthUri(
             val label = percentDecode(afterType.substringBefore('?'))
             val params = parseQuery(afterType.substringAfter('?', ""))
 
-            val secret = params["secret"]
-                ?.replace(" ", "")
-                ?.uppercase()
-                ?.takeIf { it.isNotEmpty() && Base32.isValid(it) }
-                ?: return null
-
-            // label 形如 "issuer:account"；无冒号时整段即账户名
-            val colonIndex = label.indexOf(':')
-            val labelIssuer = if (colonIndex > 0) label.substring(0, colonIndex) else null
-            val accountName = if (colonIndex >= 0) label.substring(colonIndex + 1) else label
-            if (accountName.isBlank()) return null
-
+            val secret = parseSecret(params["secret"]) ?: return null
+            val (labelIssuer, accountName) = parseLabel(label) ?: return null
             val issuer = params["issuer"]?.takeIf { it.isNotBlank() }
                 ?: labelIssuer?.takeIf { it.isNotBlank() }
-
-            val digits = params["digits"]?.toIntOrNull() ?: 6
-            if (digits !in 6..8) return null
-
-            val period = params["period"]?.toIntOrNull() ?: 30
-            if (period !in 1..3600) return null
-
-            val counter = params["counter"]?.toLongOrNull() ?: 0
-            if (counter < 0) return null
-
-            // 缺省按 RFC 默认 SHA1；显式给出了不认识的算法则拒绝，避免生成「验证码永远不对」的账户
-            val algorithm = params["algorithm"]?.let { value ->
-                if (value.isBlank()) OtpAlgorithm.SHA1
-                else OtpAlgorithm.entries.firstOrNull { it.wireValue.equals(value, ignoreCase = true) }
-                    ?: return null
-            } ?: OtpAlgorithm.SHA1
+            val digits = parseDigits(params["digits"]) ?: return null
+            val period = parsePeriod(params["period"]) ?: return null
+            val counter = parseCounter(params["counter"]) ?: return null
+            val algorithm = parseAlgorithm(params["algorithm"]) ?: return null
 
             return OtpAuthUri(
                 type = type,
@@ -82,6 +60,42 @@ data class OtpAuthUri(
                 period = period,
                 counter = counter,
             )
+        }
+
+        private fun parseSecret(value: String?): String? =
+            value
+                ?.replace(" ", "")
+                ?.uppercase()
+                ?.takeIf { it.isNotEmpty() && Base32.isValid(it) }
+
+        /** label 形如 "issuer:account"；无冒号时整段即账户名。 */
+        private fun parseLabel(label: String): Pair<String?, String>? {
+            val colonIndex = label.indexOf(':')
+            val issuer = if (colonIndex > 0) label.substring(0, colonIndex) else null
+            val accountName = if (colonIndex >= 0) label.substring(colonIndex + 1) else label
+            return if (accountName.isBlank()) null else issuer to accountName
+        }
+
+        private fun parseDigits(raw: String?): Int? {
+            val digits = raw?.toIntOrNull() ?: 6
+            return digits.takeIf { it in 6..8 }
+        }
+
+        private fun parsePeriod(raw: String?): Int? {
+            val period = raw?.toIntOrNull() ?: 30
+            return period.takeIf { it in 1..3600 }
+        }
+
+        private fun parseCounter(raw: String?): Long? {
+            val counter = raw?.toLongOrNull() ?: 0
+            return counter.takeIf { it >= 0 }
+        }
+
+        /** 缺省按 RFC 默认 SHA1；显式给出了不认识的算法则拒绝，避免生成「验证码永远不对」的账户。 */
+        private fun parseAlgorithm(raw: String?): OtpAlgorithm? = when {
+            raw == null -> OtpAlgorithm.SHA1
+            raw.isBlank() -> OtpAlgorithm.SHA1
+            else -> OtpAlgorithm.entries.firstOrNull { it.wireValue.equals(raw, ignoreCase = true) }
         }
 
         /** 生成 URI；省略等于默认值的参数，与主流验证器输出保持一致。 */

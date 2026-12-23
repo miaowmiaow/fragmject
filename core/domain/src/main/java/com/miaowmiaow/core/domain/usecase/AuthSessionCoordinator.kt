@@ -95,14 +95,17 @@ class AuthSessionCoordinator @Inject constructor(
             localCancellation = e
         }
         val remoteCancellation = remoteFailure as? CancellationException
-        if (remoteCancellation != null || localCancellation != null) {
+        if (remoteCancellation != null) {
             // 取消优先：远端与本地清理抛出的取消合并为一个，其余挂 suppressed
-            val primary = remoteCancellation ?: localCancellation!!
-            if (remoteCancellation != null && localCancellation != null && localCancellation !== remoteCancellation) {
-                primary.addSuppressed(localCancellation)
+            if (localCancellation != null && localCancellation !== remoteCancellation) {
+                remoteCancellation.addSuppressed(localCancellation)
             }
-            cleanupFailure?.let { primary.addSuppressed(it) }
-            throw primary
+            cleanupFailure?.let { remoteCancellation.addSuppressed(it) }
+            throw remoteCancellation
+        }
+        if (localCancellation != null) {
+            cleanupFailure?.let { localCancellation.addSuppressed(it) }
+            throw localCancellation
         }
         if (cleanupFailure != null && remoteFailure != null) {
             remoteFailure.addSuppressed(cleanupFailure)
@@ -121,11 +124,7 @@ class AuthSessionCoordinator @Inject constructor(
      * 返回 false 表示本地有清理失败项；调用方仍应把用户送回登录页，残留由下次启动兜底。
      */
     suspend fun invalidateSession(): Boolean = mutex.withLock {
-        try {
-            clearLocalSession() == null
-        } catch (e: CancellationException) {
-            throw e
-        }
+        clearLocalSession() == null
     }
 
     /** 认证成功后持久化用户；写库失败与取消都要清掉本地会话，避免半登录状态。 */

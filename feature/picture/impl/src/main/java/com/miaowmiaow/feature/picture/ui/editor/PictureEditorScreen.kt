@@ -1,4 +1,5 @@
 package com.miaowmiaow.feature.picture.ui.editor
+import android.content.Context
 
 import android.Manifest
 import android.net.Uri
@@ -26,6 +27,7 @@ import com.miaowmiaow.core.designsystem.AppColors
 import com.miaowmiaow.feature.picture.impl.R
 import com.miaowmiaow.core.image.editor.ImageEditorSession
 import com.miaowmiaow.core.image.editor.components.ImageEditorCanvas
+import com.miaowmiaow.core.image.editor.components.ImageEditorState
 import com.miaowmiaow.core.image.editor.components.layer.OnStickerClickListener
 import com.miaowmiaow.core.image.editor.model.StickerAttrs
 import com.miaowmiaow.core.image.editor.rememberImageEditorSession
@@ -63,8 +65,66 @@ fun PictureEditorScreen(
     val stickerLauncher = rememberStickerPickerLauncher(session, toolbar)
 
     // API ≤28 保存到公共相册需要写存储权限；待执行的保存用 rememberSaveable 跨重建保留
-    var pendingSaveAfterPermission by rememberSaveable { mutableStateOf(false) }
     val permissionDeniedText = stringResource(R.string.picture_save_permission_denied)
+    val onSaveClick = rememberSaveAction(session, isSaving, context, onFinish, permissionDeniedText)
+
+    LaunchedEffect(bitmapPath, bitmapUri) {
+        session.setSource(bitmapPath, bitmapUri)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AppColors.editorBackground)
+    ) {
+        // 编辑画布
+        ImageEditorCanvas(state = session.editorState)
+
+        // 顶部栏
+        EditorTopBar(
+            modifier = Modifier.align(Alignment.TopCenter),
+            isSaving = isSaving,
+            onDismiss = onDismiss,
+            onSave = onSaveClick,
+        )
+
+        // 底部工具栏
+        EditorBottomBarHost(
+            modifier = Modifier.align(Alignment.BottomCenter),
+            toolbar = toolbar,
+            editorState = session.editorState,
+            stickerLauncher = stickerLauncher,
+            onRequestText = {
+                textEditingAttrs = null
+                showTextSheet = true
+            },
+            onRequestClip = session::requestClip,
+        )
+
+        // 文字编辑面板（新增或点击已有文字后重新编辑）
+        EditorTextSheetHost(
+            visible = showTextSheet,
+            textEditingAttrs = textEditingAttrs,
+            session = session,
+            listener = textStickerListener,
+            toolbar = toolbar,
+            onEditingAttrsChange = { textEditingAttrs = it },
+            onVisibleChange = { showTextSheet = it },
+        )
+        EditorOverlays(session = session, isSaving = isSaving)
+    }
+}
+
+/** 保存动作（含 API ≤28 写存储权限申请）；待执行保存跨重建保留。 */
+@Composable
+private fun rememberSaveAction(
+    session: ImageEditorSession,
+    isSaving: Boolean,
+    context: Context,
+    onFinish: (path: String, uri: Uri) -> Unit,
+    permissionDeniedText: String,
+): () -> Unit {
+    var pendingSaveAfterPermission by rememberSaveable { mutableStateOf(false) }
     val saveEditor: () -> Unit = {
         if (!isSaving) {
             session.saveEditor(
@@ -86,88 +146,89 @@ fun PictureEditorScreen(
             Toast.makeText(context, permissionDeniedText, Toast.LENGTH_SHORT).show()
         }
     }
-
-    LaunchedEffect(bitmapPath, bitmapUri) {
-        session.setSource(bitmapPath, bitmapUri)
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AppColors.editorBackground)
-    ) {
-        // 编辑画布
-        ImageEditorCanvas(state = session.editorState)
-
-        // 顶部栏
-        EditorTopBar(
-            modifier = Modifier.align(Alignment.TopCenter),
-            isSaving = isSaving,
-            onDismiss = onDismiss,
-            onSave = {
-                if (!isSaving) {
-                    if (needsLegacyStoragePermission(context)) {
-                        pendingSaveAfterPermission = true
-                        savePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                    } else {
-                        saveEditor()
-                    }
-                }
-            },
-        )
-
-        // 底部工具栏
-        EditorBottomBar(
-            modifier = Modifier.align(Alignment.BottomCenter),
-            controller = toolbar,
-            editorState = session.editorState,
-            onRequestSticker = { stickerLauncher.launch("image/*") },
-            onRequestText = {
-                textEditingAttrs = null
-                showTextSheet = true
-            },
-            onRequestClip = session::requestClip,
-        )
-
-        // 文字编辑面板（新增或点击已有文字后重新编辑）
-        if (showTextSheet) {
-            PictureTextSheet(
-                attrs = textEditingAttrs,
-                onFinish = { attrs ->
-                    // 编辑已有文字时保留原来的位置/缩放/旋转，只替换文字与位图
-                    val previous = textEditingAttrs
-                    val result = if (previous == null) attrs else attrs.withTransformFrom(previous)
-                    session.editorState.setSticker(result, textStickerListener)
-                    textEditingAttrs = null
-                    showTextSheet = false
-                    // 文字贴纸加入后回到无选中（STICKER）：可拖拽刚加的文字，且不会继续落笔
-                    toolbar.reset()
-                },
-                onDismiss = {
-                    // 点击旧文字时引擎已移除它：取消编辑要原样放回，避免「点一下文字就消失」
-                    textEditingAttrs?.let { session.editorState.setSticker(it, textStickerListener) }
-                    textEditingAttrs = null
-                    showTextSheet = false
-                }
-            )
+    return {
+        if (!isSaving) {
+            if (needsLegacyStoragePermission(context)) {
+                pendingSaveAfterPermission = true
+                savePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            } else {
+                saveEditor()
+            }
         }
-
-        // 裁剪子页面
-        PictureClipContent(
-            session = session,
-            onFinish = { path, uri ->
-                session.setSource(path, uri)
-                session.dismissClip()
-            },
-            onDismiss = session::dismissClip,
-        )
-
-        // 保存 / 合成中遮罩：位图合成与编码都在后台线程，遮罩负责挡住期间的所有手势
-        EditorSavingOverlay(
-            visible = isSaving || session.isPreparingClip,
-            text = if (session.isPreparingClip) "正在准备裁剪..." else "正在保存...",
-        )
     }
+}
+
+@Composable
+private fun EditorBottomBarHost(
+    modifier: Modifier,
+    toolbar: EditorToolbarController,
+    editorState: ImageEditorState,
+    stickerLauncher: ManagedActivityResultLauncher<String, Uri?>,
+    onRequestText: () -> Unit,
+    onRequestClip: () -> Unit,
+) {
+    EditorBottomBar(
+        modifier = modifier,
+        controller = toolbar,
+        editorState = editorState,
+        onRequestSticker = { stickerLauncher.launch("image/*") },
+        onRequestText = onRequestText,
+        onRequestClip = onRequestClip,
+    )
+}
+
+@Composable
+private fun EditorTextSheetHost(
+    visible: Boolean,
+    textEditingAttrs: StickerAttrs?,
+    session: ImageEditorSession,
+    listener: OnStickerClickListener,
+    toolbar: EditorToolbarController,
+    onEditingAttrsChange: (StickerAttrs?) -> Unit,
+    onVisibleChange: (Boolean) -> Unit,
+) {
+    if (!visible) return
+    PictureTextSheet(
+        attrs = textEditingAttrs,
+        onFinish = { attrs ->
+            // 编辑已有文字时保留原来的位置/缩放/旋转，只替换文字与位图
+            val previous = textEditingAttrs
+            val result = if (previous == null) attrs else attrs.withTransformFrom(previous)
+            session.editorState.setSticker(result, listener)
+            onEditingAttrsChange(null)
+            onVisibleChange(false)
+            // 文字贴纸加入后回到无选中（STICKER）：可拖拽刚加的文字，且不会继续落笔
+            toolbar.reset()
+        },
+        onDismiss = {
+            // 点击旧文字时引擎已移除它：取消编辑要原样放回，避免「点一下文字就消失」
+            textEditingAttrs?.let { session.editorState.setSticker(it, listener) }
+            onEditingAttrsChange(null)
+            onVisibleChange(false)
+        },
+    )
+}
+
+@Composable
+private fun EditorOverlays(
+    session: ImageEditorSession,
+    isSaving: Boolean,
+) {
+    // 裁剪子页面
+    PictureClipContent(
+        session = session,
+        onFinish = { path, uri ->
+            session.setSource(path, uri)
+            session.dismissClip()
+        },
+        onDismiss = session::dismissClip,
+    )
+
+    // 保存 / 合成中遮罩：位图合成与编码都在后台线程，遮罩负责挡住期间的所有手势
+    EditorSavingOverlay(
+        visible = isSaving || session.isPreparingClip,
+        text = if (session.isPreparingClip) "正在准备裁剪..." else "正在保存...",
+    )
 }
 
 /** 贴纸选择器：解码下沉到编辑会话（引擎 IO 线程），不在 ActivityResult 回调里做主线程解码。 */

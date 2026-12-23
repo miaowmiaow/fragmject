@@ -99,40 +99,14 @@ fun AppNavGraph(
     ) { NavBackStack() }
 
     // ---- 服务端会话失效 / 未登录 -1001：统一入口，先消费后处理 ----
-    val sessionEvent by navViewModel.pendingSessionEvent.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     val clearDetailSelection: () -> Unit = remember(selectedDetailKeys) {
         { selectedDetailKeys.clear() }
     }
-    LaunchedEffect(sessionEvent) {
-        val event = sessionEvent ?: return@LaunchedEffect
-        if (!navViewModel.consumeSessionEvent(event)) return@LaunchedEffect
-        // 两条路径都先清详情面板选择，再改 backStack
-        clearDetailSelection()
-        when (event) {
-            SessionNavEvent.Expired -> {
-                val alreadyOnLogin = backStack.lastOrNull() == LoginNavKey
-                navViewModel.clearPendingRedirect()
-                navViewModel.deferredNavigationState.value = null
-                // 受保护页面已无法工作，回栈里保留它们只会让返回键再次触发 -1001。
-                // 收敛到首页 + 登录页，登录成功后仍可从首页重新进入。
-                while (backStack.size > 1) backStack.removeLastOrNull()
-                if (backStack.firstOrNull() != MainNavKey) {
-                    backStack.clear()
-                    backStack.add(MainNavKey)
-                }
-                if (!alreadyOnLogin) {
-                    Toast.makeText(context, R.string.session_expired_relogin, Toast.LENGTH_SHORT).show()
-                }
-                backStack.add(LoginNavKey)
-            }
-            SessionNavEvent.LoginRequired -> {
-                if (backStack.lastOrNull() != LoginNavKey) {
-                    backStack.add(LoginNavKey)
-                }
-            }
-        }
-    }
+    HandleSessionEvents(
+        navViewModel = navViewModel,
+        backStack = backStack,
+        clearDetailSelection = clearDetailSelection,
+    )
 
     // ---- 导航动作（直接操作 backStack） ----
     val actions = rememberNavActions(
@@ -199,6 +173,45 @@ fun AppNavGraph(
  * 前者交深链守卫经 navigate 判定，后者需等首帧确定 isExpanded 后再经 placeKey 分流
  * （否则大屏会被当成全屏页渲染）。
  */
+@Composable
+private fun HandleSessionEvents(
+    navViewModel: AppNavViewModel,
+    backStack: NavBackStack<NavKey>,
+    clearDetailSelection: () -> Unit,
+) {
+    val sessionEvent by navViewModel.pendingSessionEvent.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LaunchedEffect(sessionEvent) {
+        val event = sessionEvent ?: return@LaunchedEffect
+        if (!navViewModel.consumeSessionEvent(event)) return@LaunchedEffect
+        // 两条路径都先清详情面板选择，再改 backStack
+        clearDetailSelection()
+        when (event) {
+            SessionNavEvent.Expired -> {
+                val alreadyOnLogin = backStack.lastOrNull() == LoginNavKey
+                navViewModel.clearPendingRedirect()
+                navViewModel.deferredNavigationState.value = null
+                // 受保护页面已无法工作，回栈里保留它们只会让返回键再次触发 -1001。
+                // 收敛到首页 + 登录页，登录成功后仍可从首页重新进入。
+                while (backStack.size > 1) backStack.removeLastOrNull()
+                if (backStack.firstOrNull() != MainNavKey) {
+                    backStack.clear()
+                    backStack.add(MainNavKey)
+                }
+                if (!alreadyOnLogin) {
+                    Toast.makeText(context, R.string.session_expired_relogin, Toast.LENGTH_SHORT).show()
+                }
+                backStack.add(LoginNavKey)
+            }
+            SessionNavEvent.LoginRequired -> {
+                if (backStack.lastOrNull() != LoginNavKey) {
+                    backStack.add(LoginNavKey)
+                }
+            }
+        }
+    }
+}
+
 @Suppress("SpreadOperator") // rememberNavBackStack 只接受 vararg，无 List 重载
 @Composable
 private fun ObserveRouteChanges(

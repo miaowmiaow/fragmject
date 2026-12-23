@@ -112,15 +112,7 @@ private fun AuthenticatorScreenContent(
         scope.launch { snackbarHostState.showSnackbar(message) }
     }
     // 在组合期取资源字符串：事件回调里不使用 LocalContext 查询资源，避免配置变化后拿到旧值
-    val hotpAdvanceFailedMessage = stringResource(R.string.authenticator_hotp_advance_failed)
-    LaunchedEffect(Unit) {
-        viewModel.effects.collect { effect ->
-            val message = when (effect) {
-                AuthenticatorEffect.HotpAdvanceFailed -> hotpAdvanceFailedMessage
-            }
-            snackbarHostState.showSnackbar(message)
-        }
-    }
+    HotpAdvanceErrorEffect(viewModel = viewModel, snackbarHostState = snackbarHostState)
     AuthenticatorDialogs(
         pendingDeleteId = pendingDeleteId,
         detailItem = detailItem,
@@ -166,11 +158,13 @@ private fun AuthenticatorScreenContent(
                 uiState = uiState,
                 items = items,
                 nowMillis = viewModel.displayNowMillis,
-                onCopyCode = { code -> copyToClipboard(code, "已复制验证码") },
-                onLongClick = { detailItem = it },
-                onDeleteRequest = { pendingDeleteId = it },
-                onRetry = viewModel::retry,
-                onNextHotp = viewModel::onNextHotpCode,
+                callbacks = AuthenticatorListCallbacks(
+                    onCopyCode = { code -> copyToClipboard(code, "已复制验证码") },
+                    onLongClick = { detailItem = it },
+                    onDeleteRequest = { pendingDeleteId = it },
+                    onRetry = viewModel::retry,
+                    onNextHotp = viewModel::onNextHotpCode,
+                ),
                 modifier = Modifier.weight(1f),
             )
         }
@@ -187,11 +181,7 @@ private fun AuthenticatorListSection(
     uiState: AuthenticatorUiState,
     items: List<OtpCodeItem>,
     nowMillis: StateFlow<Long>,
-    onCopyCode: (String) -> Unit,
-    onLongClick: (OtpCodeItem) -> Unit,
-    onDeleteRequest: (Long) -> Unit,
-    onRetry: () -> Unit,
-    onNextHotp: (Long) -> Unit,
+    callbacks: AuthenticatorListCallbacks,
     modifier: Modifier = Modifier,
 ) {
     when {
@@ -209,7 +199,7 @@ private fun AuthenticatorListSection(
         ) {
             Text(stringResource(R.string.authenticator_load_failed), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onRetry) { Text(stringResource(R.string.authenticator_retry)) }
+            TextButton(onClick = callbacks.onRetry) { Text(stringResource(R.string.authenticator_retry)) }
         }
         items.isEmpty() -> EmptyContent(
             title = stringResource(R.string.authenticator_empty_title),
@@ -230,10 +220,10 @@ private fun AuthenticatorListSection(
             modifier = modifier,
             items = items,
             nowMillis = nowMillis,
-            onCopy = { item -> onCopyCode(item.code) },
-            onLongClick = onLongClick,
-            onDeleteRequest = onDeleteRequest,
-            onNextHotp = onNextHotp,
+            onCopy = { item -> callbacks.onCopyCode(item.code) },
+            onLongClick = callbacks.onLongClick,
+            onDeleteRequest = callbacks.onDeleteRequest,
+            onNextHotp = callbacks.onNextHotp,
         )
     }
 }

@@ -15,45 +15,43 @@ import androidx.core.net.toUri
  *
  * 所有解析失败路径都返回空串，不抛异常（PLAT-3）。
  */
-fun Context.getBitmapPathFromUri(uri: Uri): String {
-    var imagePath = ""
-    if (DocumentsContract.isDocumentUri(this, uri)) {
-        val docId = DocumentsContract.getDocumentId(uri)
-        when (uri.authority) {
-            "com.android.providers.media.documents" -> {
-                val id = docId.substringAfter(':', missingDelimiterValue = "")
-                if (id.isNotEmpty() && id.toLongOrNull() != null) {
-                    // docId 经 selectionArgs 传入，避免拼进 selection 造成注入或语法错误
-                    imagePath = contentResolverQueryPath(
-                        uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                        selection = "${MediaStore.Images.Media._ID}=?",
-                        selectionArgs = arrayOf(id),
-                    )
-                }
-            }
-            "com.android.providers.downloads.documents" -> {
-                when {
-                    docId.startsWith("raw:") -> imagePath = docId.removePrefix("raw:")
-                    docId.startsWith("msf:") -> Unit
-                    else -> {
-                        val id = docId.toLongOrNull()
-                        if (id != null) {
-                            val contentUri = ContentUris.withAppendedId(
-                                "content://downloads/public_downloads".toUri(),
-                                id,
-                            )
-                            imagePath = contentResolverQueryPath(contentUri)
-                        }
-                    }
-                }
-            }
-        }
-    } else if ("content".equals(uri.scheme, ignoreCase = true)) {
-        imagePath = contentResolverQueryPath(uri)
-    } else if ("file".equals(uri.scheme, ignoreCase = true)) {
-        imagePath = uri.path.toString()
+fun Context.getBitmapPathFromUri(uri: Uri): String = when {
+    DocumentsContract.isDocumentUri(this, uri) -> documentPath(uri)
+    "content".equals(uri.scheme, ignoreCase = true) -> contentResolverQueryPath(uri)
+    "file".equals(uri.scheme, ignoreCase = true) -> uri.path.toString()
+    else -> ""
+}
+
+private fun Context.documentPath(uri: Uri): String {
+    val docId = DocumentsContract.getDocumentId(uri)
+    return when (uri.authority) {
+        "com.android.providers.media.documents" -> mediaDocumentPath(docId)
+        "com.android.providers.downloads.documents" -> downloadsDocumentPath(docId)
+        else -> ""
     }
-    return imagePath
+}
+
+private fun Context.mediaDocumentPath(docId: String): String {
+    val id = docId.substringAfter(':', missingDelimiterValue = "")
+    if (id.isEmpty() || id.toLongOrNull() == null) return ""
+    // docId 经 selectionArgs 传入，避免拼进 selection 造成注入或语法错误
+    return contentResolverQueryPath(
+        uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+        selection = "${MediaStore.Images.Media._ID}=?",
+        selectionArgs = arrayOf(id),
+    )
+}
+
+private fun Context.downloadsDocumentPath(docId: String): String = when {
+    docId.startsWith("raw:") -> docId.removePrefix("raw:")
+    docId.startsWith("msf:") -> ""
+    else -> docId.toLongOrNull()?.let { id ->
+        val contentUri = ContentUris.withAppendedId(
+            "content://downloads/public_downloads".toUri(),
+            id,
+        )
+        contentResolverQueryPath(contentUri)
+    }.orEmpty()
 }
 
 fun Context.contentResolverQueryPath(

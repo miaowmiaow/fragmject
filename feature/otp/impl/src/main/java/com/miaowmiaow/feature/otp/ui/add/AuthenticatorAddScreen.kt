@@ -85,7 +85,6 @@ private fun AuthenticatorAddScreenContent(
     val onNavigateUp = LocalOnNavigateUp.current
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     // 相机权限与「识别一次后如何重扫」都由引擎的会话状态负责，页面只消费状态
     val scannerState = rememberQrScannerSession()
     // 默认进扫码：绝大多数场景来自二维码，手输是兜底
@@ -140,33 +139,17 @@ private fun AuthenticatorAddScreenContent(
                 modifier = Modifier.fillMaxSize(),
             ) { current ->
                 when (current) {
-                    AddMode.SCAN -> ScannerSection(
-                        onResult = { raw ->
-                            when (val outcome = viewModel.applyScan(raw)) {
-                                ScanOutcome.Filled -> {
-                                    scanState = ScanState.Success
-                                    // 先给「识别成功」的反馈，再切到表单让用户确认
-                                    switchToManualAfterFeedback = true
-                                }
-                                is ScanOutcome.Imported -> scanState = ScanState.Success
-                                is ScanOutcome.Rejected -> {
-                                    scanState = ScanState.Error("存在无法识别的账户")
-                                    rejectedCount = outcome.count
-                                }
-                                ScanOutcome.Unrecognized -> {
-                                    scanState = ScanState.Error("无法识别的二维码")
-                                    scope.launch { snackbarHostState.showSnackbar("无法识别的二维码，请改用手动输入") }
-                                }
-                            }
-                        },
-                        scanState = scanState,
+                    AddMode.SCAN -> AddScannerContent(
+                        viewModel = viewModel,
                         scannerState = scannerState,
+                        scanState = scanState,
                         snackbarHostState = snackbarHostState,
-                        onErrorShown = {
-                            scannerState.restart()
-                            scanState = ScanState.Scanning
-                        },
-                        onBackToManual = { mode = AddMode.MANUAL },
+                        actions = AddScanActions(
+                            onScanStateChange = { scanState = it },
+                            onModeChange = { mode = it },
+                            onRejected = { rejectedCount = it },
+                            onFeedbackThenManual = { switchToManualAfterFeedback = true },
+                        ),
                     )
                     AddMode.MANUAL -> ManualForm(uiState = uiState, viewModel = viewModel)
                 }
@@ -181,6 +164,58 @@ private fun AuthenticatorAddScreenContent(
             mode = AddMode.MANUAL
         }
     }
+}
+
+/** 扫码识别结果的回调集合，避免扫码区块参数超过 detekt 阈值。 */
+private class AddScanActions(
+    val onScanStateChange: (ScanState) -> Unit,
+    val onModeChange: (AddMode) -> Unit,
+    val onRejected: (Int) -> Unit,
+    val onFeedbackThenManual: () -> Unit,
+)
+
+/**
+ * 扫码模式：处理识别结果并驱动页内状态。
+ *
+ * 抽出来是为了让 [AuthenticatorAddScreenContent] 保持在 detekt 的 80 行阈值内。
+ */
+@Composable
+private fun AddScannerContent(
+    viewModel: AuthenticatorAddViewModel,
+    scannerState: QrScannerSession,
+    scanState: ScanState,
+    snackbarHostState: SnackbarHostState,
+    actions: AddScanActions,
+) {
+    val scope = rememberCoroutineScope()
+    ScannerSection(
+        onResult = { raw ->
+            when (val outcome = viewModel.applyScan(raw)) {
+                ScanOutcome.Filled -> {
+                    actions.onScanStateChange(ScanState.Success)
+                    // 先给「识别成功」的反馈，再切到表单让用户确认
+                    actions.onFeedbackThenManual()
+                }
+                is ScanOutcome.Imported -> actions.onScanStateChange(ScanState.Success)
+                is ScanOutcome.Rejected -> {
+                    actions.onScanStateChange(ScanState.Error("存在无法识别的账户"))
+                    actions.onRejected(outcome.count)
+                }
+                ScanOutcome.Unrecognized -> {
+                    actions.onScanStateChange(ScanState.Error("无法识别的二维码"))
+                    scope.launch { snackbarHostState.showSnackbar("无法识别的二维码，请改用手动输入") }
+                }
+            }
+        },
+        scanState = scanState,
+        scannerState = scannerState,
+        snackbarHostState = snackbarHostState,
+        onErrorShown = {
+            scannerState.restart()
+            actions.onScanStateChange(ScanState.Scanning)
+        },
+        onBackToManual = { actions.onModeChange(AddMode.MANUAL) },
+    )
 }
 
 /**
@@ -283,37 +318,46 @@ private fun ManualForm(
             digits = uiState.digits,
             onSelect = viewModel::updateDigits,
         )
-        if (uiState.type == OtpType.TOTP) {
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = uiState.periodText,
-                onValueChange = viewModel::updatePeriod,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.authenticator_period_label)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-            )
-        } else {
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.authenticator_hotp_hint),
-                fontSize = 12.sp,
-            )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = uiState.counterText,
-                onValueChange = viewModel::updateCounter,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.authenticator_counter_label)) },
-                isError = uiState.counterError != null,
-                supportingText = { uiState.counterError?.let { Text(it.asString()) } },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-            )
-        }
+        FormTypeFields(uiState = uiState, viewModel = viewModel)
         Spacer(Modifier.height(24.dp))
         ManualFormSubmitButton(saving = uiState.saving, onSave = viewModel::save)
         Spacer(Modifier.height(20.dp))
+    }
+}
+
+/** TOTP 周期 / HOTP 计数器字段：按账户类型二选一。 */
+@Composable
+private fun FormTypeFields(
+    uiState: AuthenticatorAddUiState,
+    viewModel: AuthenticatorAddViewModel,
+) {
+    if (uiState.type == OtpType.TOTP) {
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = uiState.periodText,
+            onValueChange = viewModel::updatePeriod,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.authenticator_period_label)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+        )
+    } else {
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.authenticator_hotp_hint),
+            fontSize = 12.sp,
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = uiState.counterText,
+            onValueChange = viewModel::updateCounter,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.authenticator_counter_label)) },
+            isError = uiState.counterError != null,
+            supportingText = { uiState.counterError?.let { Text(it.asString()) } },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+        )
     }
 }
 

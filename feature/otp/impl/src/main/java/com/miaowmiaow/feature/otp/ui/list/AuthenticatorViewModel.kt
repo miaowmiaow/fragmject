@@ -1,5 +1,6 @@
 package com.miaowmiaow.feature.otp.ui.list
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.miaowmiaow.core.domain.otp.Base32
@@ -215,6 +216,7 @@ class AuthenticatorViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                Log.w("AuthenticatorViewModel", "advance HOTP counter failed", e)
                 _effects.send(AuthenticatorEffect.HotpAdvanceFailed)
             } finally {
                 hotpAdvanceInFlight.remove(id)
@@ -265,6 +267,7 @@ class AuthenticatorViewModel @Inject constructor(
             throw e
         } catch (e: Exception) {
             // 单账户的密钥/参数问题只降级该账户，不能拖垮整页 combine
+            Log.w("AuthenticatorViewModel", "generate OTP code failed for account $id", e)
             INVALID_SECRET_CODE
         }
     }

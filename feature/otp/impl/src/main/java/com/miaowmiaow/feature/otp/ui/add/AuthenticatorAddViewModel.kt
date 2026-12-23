@@ -202,62 +202,74 @@ class AuthenticatorAddViewModel @Inject constructor(
         val accountName = state.accountName.trim()
         val secret = normalizeSecret(state.secret)
         val period = state.periodText.toIntOrNull()?.takeIf { it > 0 } ?: 30
-        val nameError = if (accountName.isBlank()) {
-            UiText.Res(R.string.authenticator_name_required)
-        } else {
-            null
-        }
-        val secretError = when {
-            secret.isEmpty() -> UiText.Res(R.string.authenticator_secret_required)
-            !Base32.isValid(secret) -> UiText.Res(R.string.authenticator_secret_invalid)
-            else -> null
-        }
-        val counter = if (state.type == OtpType.HOTP) state.counterText.toLongOrNull() else 0L
-        val counterError = if (state.type == OtpType.HOTP && (counter == null || counter < 0)) {
-            UiText.Res(R.string.authenticator_counter_invalid)
-        } else {
-            null
-        }
+        val nameError = validateName(accountName)
+        val secretError = validateSecret(secret)
+        val (counter, counterError) = parseCounter(state)
         if (nameError != null || secretError != null || counterError != null) {
             _uiState.update {
-                it.copy(
-                    nameError = nameError,
-                    secretError = secretError,
-                    counterError = counterError,
-                )
+                it.copy(nameError = nameError, secretError = secretError, counterError = counterError)
             }
             return
         }
 
         _uiState.update { it.copy(saving = true) }
         viewModelScope.launch {
-            try {
-                repository.add(
-                    OtpAccount(
-                        issuer = state.issuer.trim(),
-                        accountName = accountName,
-                        secret = secret,
-                        algorithm = state.algorithm,
-                        digits = state.digits,
-                        period = period,
-                        type = state.type,
-                        counter = counter ?: 0L,
-                    ),
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // 落盘失败必须复位 saving 并明确告知：否则按钮永久禁用、数据看起来已保存
-                Log.e(TAG, "save failed", e)
-                _uiState.update { it.copy(saving = false) }
-                _effects.send(
-                    AuthenticatorAddUiEffect.Failed(UiText.Res(R.string.authenticator_save_failed)),
-                )
-                return@launch
-            }
-            _uiState.update { it.copy(saving = false) }
-            _effects.send(AuthenticatorAddUiEffect.Saved)
+            persistAccount(state, accountName, secret, period, counter ?: 0L)
         }
+    }
+
+    private fun validateName(accountName: String): UiText? =
+        if (accountName.isBlank()) UiText.Res(R.string.authenticator_name_required) else null
+
+    private fun validateSecret(secret: String): UiText? = when {
+        secret.isEmpty() -> UiText.Res(R.string.authenticator_secret_required)
+        !Base32.isValid(secret) -> UiText.Res(R.string.authenticator_secret_invalid)
+        else -> null
+    }
+
+    private fun parseCounter(state: AuthenticatorAddUiState): Pair<Long?, UiText?> {
+        if (state.type != OtpType.HOTP) return 0L to null
+        val counter = state.counterText.toLongOrNull()
+        return if (counter == null || counter < 0) {
+            null to UiText.Res(R.string.authenticator_counter_invalid)
+        } else {
+            counter to null
+        }
+    }
+
+    private suspend fun persistAccount(
+        state: AuthenticatorAddUiState,
+        accountName: String,
+        secret: String,
+        period: Int,
+        counter: Long,
+    ) {
+        try {
+            repository.add(
+                OtpAccount(
+                    issuer = state.issuer.trim(),
+                    accountName = accountName,
+                    secret = secret,
+                    algorithm = state.algorithm,
+                    digits = state.digits,
+                    period = period,
+                    type = state.type,
+                    counter = counter,
+                ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // 落盘失败必须复位 saving 并明确告知：否则按钮永久禁用、数据看起来已保存
+            Log.e(TAG, "save failed", e)
+            _uiState.update { it.copy(saving = false) }
+            _effects.send(
+                AuthenticatorAddUiEffect.Failed(UiText.Res(R.string.authenticator_save_failed)),
+            )
+            return
+        }
+        _uiState.update { it.copy(saving = false) }
+        _effects.send(AuthenticatorAddUiEffect.Saved)
     }
 
     /**

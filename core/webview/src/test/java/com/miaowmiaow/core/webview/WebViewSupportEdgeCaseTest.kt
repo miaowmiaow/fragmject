@@ -1,24 +1,18 @@
 package com.miaowmiaow.core.webview
 
-import android.Manifest
 import android.content.Context
 import android.net.Uri
 import android.webkit.PermissionRequest
 import com.miaowmiaow.core.webview.cache.WebHtmlCacheMeta
 import com.miaowmiaow.core.webview.settings.SharedPreferencesWebCacheSettings
-import com.miaowmiaow.core.webview.ui.WEB_PERMISSIONS
-import com.miaowmiaow.core.webview.ui.WEB_PERMISSION_LABELS
-import com.miaowmiaow.core.webview.ui.WebPermissionHost
+import com.miaowmiaow.core.webview.ui.PooledWebChromeClient
+import com.miaowmiaow.core.webview.ui.WebViewCallbacks
 import com.miaowmiaow.core.webview.ui.answerDeny
-import com.miaowmiaow.core.webview.ui.answerGrant
 import com.miaowmiaow.core.webview.ui.handleDownload
-import com.miaowmiaow.core.webview.ui.hasTrustedOrigin
-import com.miaowmiaow.core.webview.ui.supportedWebResources
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -86,39 +80,22 @@ class WebViewSupportEdgeCaseTest {
     }
 
     @Test
-    fun `permission helpers filter resources and enforce trusted origins`() {
+    fun `web media permission requests are always denied`() {
+        val client = PooledWebChromeClient(WebViewCallbacks(url = "https://example.com"))
         val video = FakePermissionRequest(
-            Uri.parse("https://example.com"),
-            arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE, "unknown"),
+            arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE, PermissionRequest.RESOURCE_AUDIO_CAPTURE),
         )
-        val audio = FakePermissionRequest(
-            Uri.parse("https://example.com"),
-            arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE),
-        )
-        val http = FakePermissionRequest(Uri.parse("http://example.com"), arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
-        val noHost = FakePermissionRequest(Uri.parse("https://"), arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
-        val noOrigin = FakePermissionRequest(null, arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+        client.onPermissionRequest(video)
+        assertTrue(video.denied)
 
-        assertEquals(listOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE), video.supportedWebResources())
-        assertTrue(video.hasTrustedOrigin())
-        assertFalse(http.hasTrustedOrigin())
-        assertFalse(noHost.hasTrustedOrigin())
-        assertFalse(noOrigin.hasTrustedOrigin())
-        assertEquals(2, WEB_PERMISSIONS.size)
-        assertEquals(2, WEB_PERMISSION_LABELS.size)
-
-        video.answerGrant(video.supportedWebResources())
-        assertEquals(listOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE), video.granted?.toList())
-        audio.answerDeny()
-        assertTrue(audio.denied)
-
+        // 失效请求应答抛异常时不能影响页面加载
         val failing = FakePermissionRequest(
-            Uri.parse("https://example.com"),
-            arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE),
+            arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE),
             failOnAnswer = true,
         )
-        failing.answerGrant(failing.supportedWebResources())
+        client.onPermissionRequest(failing)
         failing.answerDeny()
+        assertFalse(failing.denied)
     }
 
     @Test
@@ -138,84 +115,18 @@ class WebViewSupportEdgeCaseTest {
         assertTrue((started.flags and android.content.Intent.FLAG_ACTIVITY_NEW_TASK) != 0)
     }
 
-    @Test
-    fun `permission host tracks single pending request and answers`() {
-        val host = WebPermissionHost()
-        val request = videoRequest()
-
-        host.accept(request)
-        assertSame(request, host.pending)
-        assertFalse(request.denied)
-
-        val second = videoRequest()
-        host.accept(second)
-        assertTrue(second.denied)
-        assertSame(request, host.pending)
-
-        host.markConfirmed()
-        assertTrue(host.confirmed)
-        host.cancel(
-            videoRequest(),
-        )
-        assertSame(request, host.pending)
-
-        host.onSystemPermissionResult(mapOf(Manifest.permission.CAMERA to false))
-        assertTrue(request.denied)
-        assertNull(host.pending)
-        assertFalse(host.confirmed)
-
-        val granted = videoRequest()
-        host.accept(granted)
-        host.onSystemPermissionResult(mapOf(Manifest.permission.CAMERA to true))
-        assertEquals(listOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE), granted.granted?.toList())
-        assertNull(host.pending)
-
-        val denied = videoRequest()
-        host.accept(denied)
-        host.deny()
-        assertTrue(denied.denied)
-        assertNull(host.pending)
-
-        val cancelled = videoRequest()
-        host.accept(cancelled)
-        host.cancel(cancelled)
-        assertNull(host.pending)
-
-        val untrusted = FakePermissionRequest(Uri.parse("http://example.com"), arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
-        host.accept(untrusted)
-        assertTrue(untrusted.denied)
-
-        val unsupported = FakePermissionRequest(Uri.parse("https://example.com"), arrayOf("unknown"))
-        host.accept(unsupported)
-        assertTrue(unsupported.denied)
-
-        host.onSystemPermissionResult(emptyMap())
-    }
-
-    private fun videoRequest(
-        origin: String? = "https://example.com",
-        failOnAnswer: Boolean = false,
-    ): FakePermissionRequest = FakePermissionRequest(
-        origin?.let(Uri::parse),
-        arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE),
-        failOnAnswer,
-    )
-
     private class FakePermissionRequest(
-        private val originUri: Uri?,
         private val resourceList: Array<String>,
         private val failOnAnswer: Boolean = false,
     ) : PermissionRequest() {
-        var granted: Array<String>? = null
         var denied = false
 
-        override fun getOrigin(): Uri? = originUri
+        override fun getOrigin(): Uri? = null
 
         override fun getResources(): Array<String> = resourceList
 
         override fun grant(resources: Array<String>) {
             if (failOnAnswer) throw IllegalStateException("grant failed")
-            granted = resources
         }
 
         override fun deny() {

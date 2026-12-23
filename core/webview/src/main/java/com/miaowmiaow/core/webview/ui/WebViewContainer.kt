@@ -76,11 +76,9 @@ fun WebViewContainer(
     }
     val webViewPool = remember(entryPoint) { entryPoint.webViewPool() }
     val webResourceCache = remember(entryPoint) { entryPoint.webResourceCache() }
-    val permissionHost = rememberWebPermissionHost()
     val callbacks = rememberWebViewCallbacks(
         url = url,
         control = control,
-        permissionHost = permissionHost,
         ui = remember(
             onTitle,
             onCustomView,
@@ -127,7 +125,6 @@ fun WebViewContainer(
         modifier = modifier,
         onCreated = { webView = it },
     )
-    WebPermissionRequestDialog(permissionHost)
     WebViewErrorOverlay(
         error = webViewError,
         onRetry = {
@@ -148,7 +145,6 @@ fun WebViewContainer(
 private fun rememberWebViewCallbacks(
     url: String,
     control: WebViewControl,
-    permissionHost: WebPermissionHost,
     ui: WebViewUiCallbacks,
     onError: (String?) -> Unit,
 ): WebViewCallbacks {
@@ -160,11 +156,6 @@ private fun rememberWebViewCallbacks(
     }
     callbacks.onTitle = ui.onTitle
     callbacks.onCustomView = ui.onCustomView
-    callbacks.onPermissionRequest = { req ->
-        if (req != null && !permissionHost.requests.tryEmit(req)) req.answerDeny()
-    }
-    // 页面在用户作答前取消了请求：丢弃待处理状态，不再应答（已失效的请求不能 grant/deny）
-    callbacks.onPermissionRequestCanceled = permissionHost::cancel
     callbacks.shouldOverrideUrl = ui.shouldOverrideUrl
     callbacks.interceptUserNavigation = ui.interceptUserNavigation
     callbacks.onUrlChanged = ui.onUrlChanged

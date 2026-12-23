@@ -1,6 +1,5 @@
 package com.miaowmiaow.core.webview.ui
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.util.Log
@@ -8,33 +7,11 @@ import android.webkit.PermissionRequest
 import androidx.core.net.toUri
 import com.miaowmiaow.core.android.platform.log.LogSanitizer
 
-internal val WEB_PERMISSIONS = mapOf(
-    PermissionRequest.RESOURCE_VIDEO_CAPTURE to Manifest.permission.CAMERA,
-    PermissionRequest.RESOURCE_AUDIO_CAPTURE to Manifest.permission.RECORD_AUDIO,
-)
-
-internal val WEB_PERMISSION_LABELS = mapOf(
-    PermissionRequest.RESOURCE_VIDEO_CAPTURE to "摄像头",
-    PermissionRequest.RESOURCE_AUDIO_CAPTURE to "麦克风",
-)
-
-internal fun PermissionRequest.supportedWebResources(): List<String> =
-    resources.filter { it in WEB_PERMISSIONS }
-
-/** 仅 https 且带主机名的来源可申请敏感权限；http、file 及无来源一律拒绝。 */
-internal fun PermissionRequest.hasTrustedOrigin(): Boolean {
-    val origin = origin ?: return false
-    return origin.scheme.equals("https", ignoreCase = true) && !origin.host.isNullOrBlank()
-}
-
-internal fun PermissionRequest.answerGrant(resources: List<String>) {
-    try {
-        grant(resources.toTypedArray())
-    } catch (e: Exception) {
-        Log.w("WebView", "grant permission failed", e)
-    }
-}
-
+/**
+ * 网页媒体采集权限（摄像头 / 麦克风）一律拒绝：
+ * 本应用只展示图文网页，不存在需要网页调用摄像头或麦克风的功能，也不声明 RECORD_AUDIO。
+ * 拒绝时捕获异常：失效请求可能已被系统回收，不能因应答失败影响页面加载。
+ */
 internal fun PermissionRequest.answerDeny() {
     try {
         deny()

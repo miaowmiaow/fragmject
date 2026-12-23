@@ -3,7 +3,6 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- 网络 -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- 相机 -->
@@ -20,16 +19,24 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
-    <!-- 只读图片：相册查询与图片选择器仅访问 Images；视频只写不读，音频不涉及 -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- 只读图片：相册查询与图片选择器仅访问 Images；视频只写不读，音频不涉及。
+         自定义相册选择器直接查询 MediaStore（分页、多选、编辑），属于持续访问相册的核心用例，
+         不适用一次性 Photo Picker，故抑制 Play 政策提示 PhotoAndVideoPolicy。 -->
+    <uses-permission
+        android:name="android.permission.READ_MEDIA_IMAGES"
+        tools:ignore="PhotoAndVideoPolicy" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
 
     <!-- Android 11+ 包可见性：查询 Hook 框架管理器应用需要显式声明（见 SecurityEnvironmentChecks） -->
     <queries>
+        <!--suppress SpellCheckingInspection -->
         <package android:name="de.robv.android.xposed.installer" />
         <package android:name="org.lsposed.manager" />
     </queries>
 
+    <!-- 占位符由 Gradle manifestPlaceholders 在构建期替换（见 app/build.gradle.kts 的壳开关）；
+         IDE 不展开占位符，AndroidDomInspection 报的 Unresolved class 属于预期误报。 -->
+    <!--suppress AndroidDomInspection -->
     <application
         android:name="${applicationName}"
         android:allowBackup="false"

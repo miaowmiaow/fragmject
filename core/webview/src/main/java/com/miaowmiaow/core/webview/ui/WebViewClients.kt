@@ -16,7 +16,7 @@ import com.miaowmiaow.core.webview.assets.WebViewAssetInterceptor
 import com.miaowmiaow.core.webview.cache.WebResourceCache
 
 /**
- * WebView 池化用的 Client 实现：ChromeClient 负责权限注入，WebViewClient 负责资源拦截与下载。
+ * WebView 池化用的 Client 实现：ChromeClient 负责脚本注入与拒绝网页媒体权限，WebViewClient 负责资源拦截与下载。
  */
 internal class WebViewCallbacks(
     var url: String,
@@ -24,8 +24,6 @@ internal class WebViewCallbacks(
     var onTitle: (String?) -> Unit = {},
     /** 全屏视图回调：view 非空时展示全屏层；exit 用于请求退出全屏（调用 onCustomViewHidden）。 */
     var onCustomView: (view: View?, exit: () -> Unit) -> Unit = { _, _ -> },
-    var onPermissionRequest: (PermissionRequest?) -> Unit = {},
-    var onPermissionRequestCanceled: (PermissionRequest?) -> Unit = {},
     var shouldOverrideUrl: (String) -> Unit = {},
     var scriptsProvider: () -> List<String> = { emptyList() },
     var onLongPressImage: ((String?) -> Unit)? = null,
@@ -90,16 +88,11 @@ internal class PooledWebChromeClient(
         callbacks.onCustomView(null) {}
     }
 
+    /** 网页申请摄像头/麦克风等采集能力一律拒绝（本应用无网页媒体采集场景）。 */
     override fun onPermissionRequest(request: PermissionRequest?) {
-        callbacks.onPermissionRequest(request)
-    }
-
-    override fun onPermissionRequestCanceled(request: PermissionRequest?) {
-        callbacks.onPermissionRequestCanceled(request)
+        request?.answerDeny()
     }
 }
-
-/** 网页可申请的资源与对应系统权限；不在表内的资源（如 DRM、MIDI）一律不授予。 */
 
 internal class PooledWebViewClient(
     private val callbacks: WebViewCallbacks,

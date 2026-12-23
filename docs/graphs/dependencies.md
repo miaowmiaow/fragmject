@@ -180,6 +180,7 @@ graph TB
   n_feature_picture_impl --> n_core_image_editor
   n_feature_picture_impl --> n_core_navigation_contract
   n_feature_picture_impl --> n_core_navigation_runtime
+  n_feature_picture_impl --> n_core_ui
   n_feature_picture_impl --> n_feature_picture_api
   n_feature_search_api --> n_core_navigation_contract
   n_feature_search_impl --> n_core_designsystem

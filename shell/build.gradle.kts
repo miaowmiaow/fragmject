@@ -1,5 +1,5 @@
-import com.example.fragmject.convention.FRAGMJECT_JAVA_VERSION
-import com.example.fragmject.convention.loadConfigProperties
+import com.miaowmiaow.convention.FRAGMJECT_JAVA_VERSION
+import com.miaowmiaow.convention.loadConfigProperties
 
 plugins {
     id("com.android.library")
@@ -18,7 +18,7 @@ val configProperties = loadConfigProperties()
  * 3. `compileSdk` / `minSdk` 一律取自 `config.properties`，不在此写死（避免宿主调整后壳模块静默漂移）。
  */
 android {
-    namespace = "com.example.shell"
+    namespace = "com.miaowmiaow.shell"
     compileSdk = configProperties.getProperty("compileSdkVersion").toInt()
 
     defaultConfig {

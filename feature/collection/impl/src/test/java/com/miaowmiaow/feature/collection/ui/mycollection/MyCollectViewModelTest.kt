@@ -1,0 +1,41 @@
+package com.miaowmiaow.feature.collection.ui.mycollection
+
+import com.miaowmiaow.core.testing.FakeCollectState
+import androidx.paging.PagingData
+import com.miaowmiaow.core.domain.repository.MyCollectRepository
+import com.miaowmiaow.core.model.Article
+import com.miaowmiaow.core.testing.MainDispatcherRule
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Rule
+import org.junit.Test
+
+/** 我的收藏：分页流来自仓库，收藏态由外部注入并原样透出。 */
+class MyCollectViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @Test
+    fun `exposes repository paging flow and collect state`() = runTest {
+        val repo = FakeMyCollectRepository()
+        val collectState = FakeCollectState()
+
+        val viewModel = MyCollectViewModel(repo, collectState)
+
+        assertSame(collectState, viewModel.collectState)
+        assertEquals(1, repo.calls)
+    }
+}
+
+private class FakeMyCollectRepository : MyCollectRepository {
+    var calls = 0
+
+    override fun getMyCollectPagingData(): Flow<PagingData<Article>> {
+        calls++
+        return flowOf(PagingData.empty())
+    }
+}

@@ -14,7 +14,7 @@
 
     <application>
         <provider
-            android:name="com.example.security.SecurityInitProvider"
+            android:name="com.miaowmiaow.security.SecurityInitProvider"
             android:authorities="${applicationId}.security-init"
             android:exported="false"
             android:initOrder="100" />

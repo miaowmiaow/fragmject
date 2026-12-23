@@ -10,10 +10,15 @@
 
     <application>
         <provider
-            android:name="com.example.fragmject.app.devtools.ShellProbeProvider"
-            android:authorities="com.example.fragment.project.shellprobe"
+            android:name="com.miaowmiaow.app.devtools.ShellProbeProvider"
+            android:authorities="com.miaowmiaow.fragment.project.shellprobe"
             android:exported="false"
             android:enabled="true" />
+        <!-- 崩溃诊断探针：仅 debug 变体、仅 adb/手动验证使用，不进入 release。 -->
+        <activity
+            android:name="com.miaowmiaow.app.devtools.CrashProbeActivity"
+            android:exported="true"
+            android:label="Crash Probe" />
     </application>
 
 </manifest>

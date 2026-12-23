@@ -40,6 +40,7 @@
 | | `core:database` | KV + Room；**登记例外**：直接实现 4 个 domain 端口 |
 | | `core:network` | OkHttp + Retrofit；`CookieStore` 只注入不实现 |
 | **平台能力** | `core:android-platform` | Android 原语（零依赖叶子，**仅 core 内部消费**） |
+| **可观测性** | `core:diagnostics` | 进程级崩溃诊断（崩溃捕获 / 系统退出补盲 / 脱敏落盘；无 Hilt、无网络、无 Room；详见 [`crash-observability.md`](./crash-observability.md)） |
 | **引擎模块** | `core:webview` / `image-editor` | 平台 UI 能力（详见 §四；扫码已于 2026-12 并入 `feature:authenticator:impl`） |
 | **导航** | `core:navigation-contract` | NavKey 标记、语义 Navigator 接口（纯契约） |
 | | `core:navigation-runtime` | 注册机制、DetailPane 渲染、ViewModelStore |
@@ -58,9 +59,9 @@
 | 分组 | 模块 |
 |---|---|
 | core 聚合（`appAggregates`） | `:core:data-repository`、`:core:database`、`:core:designsystem`、`:core:domain`、`:core:navigation-contract`、`:core:navigation-runtime`、`:core:network` |
-| core 能力型（§6.6 登记） | `:core:webview` |
-| feature impl | `:feature:article:impl`、`:feature:auth:impl`、`:feature:authenticator:impl`、`:feature:collection:impl`、`:feature:demo:impl`、`:feature:home:impl`、`:feature:picture:impl`、`:feature:search:impl`、`:feature:user:impl` |
-| feature api | `:feature:article:api`、`:feature:auth:api`、`:feature:authenticator:api`、`:feature:collection:api`、`:feature:demo:api`、`:feature:home:api`、`:feature:picture:api`、`:feature:search:api`、`:feature:user:api` |
+| core 能力型（§6.6 登记） | `:core:diagnostics`、`:core:webview` |
+| feature impl | `:feature:article:impl`、`:feature:auth:impl`、`:feature:calendar:impl`、`:feature:collection:impl`、`:feature:demo:impl`、`:feature:diagnostics:impl`、`:feature:home:impl`、`:feature:otp:impl`、`:feature:picture:impl`、`:feature:search:impl`、`:feature:user:impl` |
+| feature api | `:feature:article:api`、`:feature:auth:api`、`:feature:calendar:api`、`:feature:collection:api`、`:feature:demo:api`、`:feature:diagnostics:api`、`:feature:home:api`、`:feature:otp:api`、`:feature:picture:api`、`:feature:search:api`、`:feature:user:api` |
 | 其他 | `:security` |
 
 **`feature:*:impl` → `core:*` 白名单（`featureAllowedCore`）**
@@ -77,9 +78,10 @@
 |---|---|---|
 | `:core:android-platform` | — | — |
 | `:core:data-contract` | `:core:model` | — |
-| `:core:data-repository` | `:core:android-platform`、`:core:data-contract`、`:core:domain`、`:core:model` | — |
+| `:core:data-repository` | `:core:android-platform`、`:core:data-contract`、`:core:diagnostics`、`:core:domain`、`:core:model` | — |
 | `:core:database` | `:core:android-platform`、`:core:data-contract`、`:core:domain`（登记例外）、`:core:model` | 含 1 条登记例外，见 §6.6 |
 | `:core:designsystem` | — | — |
+| `:core:diagnostics` | — | — |
 | `:core:domain` | `:core:model` | — |
 | `:core:image-editor` | `:core:android-platform`、`:core:domain` | — |
 | `:core:model` | — | — |
@@ -341,8 +343,9 @@ python3 scripts/verify-splash-avd.py     # 退出码 0=通过
 | `:app` | 25% | 27.1% | 2026-12-19 宠物并入后重校：JVM 逻辑（深链/语义导航/宠物物理与行为）可测；其余为 Activity / Compose 导航骨架 |
 | `:core:android-platform` | 25% | 27.5% | 2026-12-21 死代码清理后重校（原 32/34.1）：删除高覆盖的文件 IO 冗余函数及对应单测后占比下降；文件 IO / 缓存 / 摘要 / Uri 转换可测，MediaStore 主体仍依赖设备 |
 | `:core:data-contract` | 60% | 62.5% | 2026-12-21 死代码清理后重校（原 64/66.7）：SslConfig 的 equals/hashCode 样板压缩后占比下降；其余为 Retrofit / DataSource 接口，无实现逻辑 |
-| `:core:data-repository` | 79% | 81.5% | 2026-12-17 补测后实测 |
+| `:core:data-repository` | 79% | 83.1% | 2026-12-22 新增诊断仓储实现与单测后重测（原 81.5） |
 | `:core:database` | 58% | 60.1% | 映射 / LocalDataSource / KV 可测；Keystore 与迁移属设备 / 长链 |
+| `:core:diagnostics` | 86% | 88.4% | 2026-12-22 首次登记并校准：脱敏/编解码/存储配额/处理链/退出信息/轨迹清洗有 JVM+Robolectric 单测；AndroidExitInfoSource 设备读取与初始化接线未计入单测 |
 | `:core:domain` | 94% | 96.5% | 2026-12-17 补测后实测 |
 | `:core:image-editor` | 24% | 25.7% | 只统计 JVM 可测部分（保存管线、权限 / 会话状态、内容解析） |
 | `:core:navigation-runtime` | 10% | 12.2% | NavContentRegistry 的 inline register 只能在调用方计覆盖 |
@@ -351,15 +354,17 @@ python3 scripts/verify-splash-avd.py     # 退出码 0=通过
 | `:core:webview` | 19% | 21.7% | 权限 / 缓存设置 / 旁注 / 会话状态可测；WebView 容器与池主体仍依赖设备 |
 | `:feature:article:impl` | 63% | 65.4% | 2026-12-17 补测重校 |
 | `:feature:auth:impl` | 98% | — | 2026-12-17 重校后锁定 |
-| `:feature:authenticator:impl` | 62% | 64.2% | 2026-12-19 扫码并入后重校（原 83/85.4）：扫码容器/绘制/ML Kit 属设备侧代码，JVM 可测部分占比下降 |
+| `:feature:calendar:impl` | 97% | 99.0% | 2026-12-22 拆分自 feature:demo 后首次校准：日历模型/农历/ViewModel 单测覆盖高，仅视觉基线不参与分母 |
 | `:feature:collection:impl` | 98% | — | 2026-12-17 重校后锁定 |
-| `:feature:demo:impl` | 88% | 90.7% | 2026-12-17 补测重校 |
+| `:feature:demo:impl` | 13% | 14.9% | 2026-12-22 日历拆出后重校（原 88/90.7）：仅剩演示页与 Photo，逻辑分母大幅缩减 |
+| `:feature:diagnostics:impl` | 91% | 92.9% | 2026-12-22 拆分自 feature:user 后首次校准：DiagnosticsViewModel 单测覆盖，UI 按后缀排除 |
 | `:feature:home:impl` | 82% | — | 2026-12-17 重校后锁定 |
+| `:feature:otp:impl` | 62% | 64.7% | 2026-12-19 扫码并入后重校（原 83/85.4）；2026-12-22 模块由 feature:authenticator 更名为 otp 并重测 |
 | `:feature:picture:impl` | 79% | 81.1% | 2026-12-17 补测重校 |
 | `:feature:search:impl` | 94% | — | 2026-12-17 重校后锁定 |
-| `:feature:user:impl` | 95% | 97.6% | 2026-12-17 补测重校 |
+| `:feature:user:impl` | 95% | 97.6% | 2026-12-22 诊断页迁出后重测（原 96.6） |
 | `:security` | 37% | 39.7% | StringFog 插桩后的产物；检测链 / 策略层可测 |
-| feature 逻辑层（汇总）（`:feature:*:impl`） | 79% | 81.2% | 2026-12-19 扫码并入 authenticator 后 feature 汇总重校 81.2% |
+| feature 逻辑层（汇总）（`:feature:*:impl`） | 79% | 81.7% | 2026-12-22 日历/诊断拆分与 otp 更名后汇总重校 81.7% |
 <!-- END:GENERATED coverage-gates -->
 
 ### Konsist 守卫（`app/src/test/.../architecture/`）
@@ -367,6 +372,7 @@ python3 scripts/verify-splash-avd.py     # 退出码 0=通过
 - 规则 1–11：分层方向 + Android framework 白名单/黑名单
   （含「domain 仅用 paging-common 不用 paging-runtime」、「契约层不得依赖 Android framework」；
   规则 11 对 UI 层（`core:ui` + `app/pet`）禁 `android.provider.*` / `ContentResolver` / `android.media.*` / `android.database.*`）
+- 规则 1b：`core:domain` 的分页依赖仅限纯 JVM 的 paging-common（`PagingData` 载体），不得引入 paging-runtime
 - 规则 12：feature 不得依赖数据平台与数据实现
 - 规则 13：`android.webkit.*` 仅限 `core:webview`
 - 规则 14：feature 内必须用 `hiltViewModel()`
@@ -380,6 +386,7 @@ python3 scripts/verify-splash-avd.py     # 退出码 0=通过
 - 规则 23：UI 层（`core:ui` + `app/pet`）不得下探 data / network / database（选择器共用 `isUiLayerFile()`，新增 UI 层模块只需改一处）
 - 规则 24：`feature:*:impl` 不得硬编码 `Color(0x...)`（颜色一律进 `AppColors`，或集中到 `*Colors.kt`）
 - 规则 28：单个生产文件不超过 500 行
+- 规则 28b：原生源码（`security/src/main/cpp`）同样不得超过 500 行
 - 规则 29：禁止新增 `*Dto` / `*DTO` 类（ADR-0001：`core:model` 为共享协议模型唯一落点）
 - 规则 30：`core:model` 之外不得声明同名模型类（拦「原样复制」，与规则 29 拦「加后缀」互补）
 - 规则 31：`coreExceptions`（`config/architecture-policy.json`）与 `dependencies-policy.md` §6.6 双向一致（新增 core 例外未登记即失败；已删除的例外残留在文档里也失败）
@@ -387,6 +394,7 @@ python3 scripts/verify-splash-avd.py     # 退出码 0=通过
 - 规则 32：认证屏幕（`feature:auth:impl` 的 `*Screen.kt`）不得使用 `rememberSaveable` / `rememberTextFieldState`（密码会经 `onSaveInstanceState` 进入 saved-state）
 - 规则 33：密码输入不得使用已废弃的 `PasswordVisualTransformation`（统一走 `core:ui` 的 `WhiteSecureTextField`）
 - 规则 34：CameraX / ML Kit 只允许出现在 `feature:authenticator:impl` 的 `scanner` 子包（其它 feature 与认证器其余代码不得直接引入）
+- 规则 35：分层守卫同样覆盖「不写 import、直接用全限定名」的跨文件引用
 - 另：`boundary selectors match real files` 防止选择器写错导致规则空转
 
 ## 六、常见误判（本项目踩过的坑）

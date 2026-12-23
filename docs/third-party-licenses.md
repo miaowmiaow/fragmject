@@ -1,7 +1,7 @@
 # 第三方组件与许可清单
 
 随 APK 分发与仅构建期使用的第三方组件、版本与许可证。事实来源是 `gradle/libs.versions.toml`
-（本表于 2026-12-10 与 toml 核对）；两者不一致时以 toml 为准，并在同一次改动里同步本表。
+（本表于 2026-12-22 与 toml 核对）；两者不一致时以 toml 为准，并在同一次改动里同步本表。
 
 维护规则见 [`dependencies-policy.md` §7](./dependencies-policy.md)。
 
@@ -37,10 +37,12 @@
 | 组件 | 版本 | 许可证（SPDX） |
 |---|---|---|
 | Android Gradle Plugin（application / library / test） | 9.5.3 | Apache-2.0 |
-| Kotlin Gradle Plugin / Compose Compiler Plugin | 2.5.0 | Apache-2.0 |
+| Kotlin Gradle Plugin / Compose Compiler Plugin / Parcelize / Serialization Plugin | 2.5.0 | Apache-2.0 |
+| kotlin-metadata-jvm（build-logic 对齐 Hilt 注解处理器类路径） | 2.5.0 | Apache-2.0 |
 | KSP | 2.3.11 | Apache-2.0 |
 | Hilt Gradle Plugin | 2.61 | Apache-2.0 |
 | Room3 Gradle Plugin | 3.0.3 | Apache-2.0 |
+| androidx.room3:room3-compiler / room3-testing（KSP 处理器 / androidTest 迁移测试） | 3.0.3 | Apache-2.0 |
 | androidx.baselineprofile Gradle Plugin | 1.5.0 | Apache-2.0 |
 | Detekt | 1.23.8 | Apache-2.0 |
 | ASM / asm-tree（字符串加密插桩） | 9.11.1 | BSD-3-Clause |
@@ -49,6 +51,8 @@
 | JUnit 4 | 4.13.2 | EPL-1.0 |
 | Robolectric | 4.18.1 | MIT |
 | Roborazzi（roborazzi / -compose / -junit-rule） | 1.81.0 | Apache-2.0 |
+| kotlinx.coroutines-test（测试调度） | 1.11.0 | Apache-2.0 |
+| kotlinx.serialization-json（build-logic 解析 `config/*.json`、app 架构测试） | 1.13.0 | Apache-2.0 |
 | AndroidX Test（core / runner / ext-junit / uiautomator） | 1.7.0 / 1.7.0 / 1.3.0 / 2.4.1 | Apache-2.0 |
 | Compose ui-test（junit4 / manifest）与 ui-tooling | 随 Compose BOM | Apache-2.0 |
 | androidx.benchmark:benchmark-macro-junit4（仅基准测试 APK） | 1.5.0 | Apache-2.0 |

@@ -14,8 +14,8 @@ set -euo pipefail
 
 APK="${1:-app/build/outputs/apk/release/app-release-shell.apk}"
 SERIAL="${2:-${ANDROID_SERIAL:-}}"
-PKG="com.example.fragment.project"
-ACTIVITY="$PKG/com.example.fragmject.app.MainActivity"
+PKG="com.miaowmiaow.fragment.project"
+ACTIVITY="$PKG/com.miaowmiaow.app.MainActivity"
 LOGDIR="${LOGDIR:-build/verify-logs}"
 
 if [ -n "$SERIAL" ]; then

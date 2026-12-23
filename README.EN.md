@@ -140,9 +140,9 @@ graph LR
 ```
 
 ### Key Files
-- [LocalWindowSizeClass.kt](core/designsystem/src/main/java/com/example/fragmject/core/designsystem/LocalWindowSizeClass.kt) — `CompositionLocal` injection + helper extensions
-- [AppNavGraph.kt](app/src/main/java/com/example/fragmject/app/navigation/AppNavGraph.kt) — intercepts `NavKey` in Expanded mode, forwards to `DetailPane`
-- [MainScreen.kt](feature/home/impl/src/main/java/com/example/fragmject/feature/home/ui/main/MainScreen.kt) — three-layout dispatch + `DetailPane` routing
+- [LocalWindowSizeClass.kt](core/designsystem/src/main/java/com/miaowmiaow/core/designsystem/LocalWindowSizeClass.kt) — `CompositionLocal` injection + helper extensions
+- [AppNavGraph.kt](app/src/main/java/com/miaowmiaow/app/navigation/AppNavGraph.kt) — intercepts `NavKey` in Expanded mode, forwards to `DetailPane`
+- [MainScreen.kt](feature/home/impl/src/main/java/com/miaowmiaow/feature/home/ui/shell/MainScreen.kt) — three-layout dispatch + `DetailPane` routing
 
 ### Usage
 ```kotlin
@@ -210,7 +210,7 @@ SharedFlowBus.onSticky(objectKey: Class<T>).observe(owner){ it ->
 - Other features enter the picture flow through `PictureNavigator` in `core:navigation-contract`, and do not depend on `feature:picture:impl` directly.
 
 ```
-core/image-editor/src/main/java/com/example/fragmject/core/image/editor
+core/image-editor/src/main/java/com/miaowmiaow/core/image/editor
 ├── ImageSaveCoordinator.kt   save rules (validation / encoding / persisting)
 ├── ImageEditorSaveRunner.kt  save orchestration (serialization / state / error mapping)
 ├── components                Compose canvases (editing / crop) and layers

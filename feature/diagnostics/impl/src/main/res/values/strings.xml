@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="user_diagnostics_title">诊断与崩溃日志</string>
+    <string name="user_diagnostics_capture">保存崩溃日志</string>
+    <string name="user_diagnostics_capture_note">默认开启，仅保存在本机，不参与云备份，也不会被“清除缓存”清掉。关闭后会立即删除本机已保存的崩溃日志与系统退出信息，并停止记录新的崩溃；重新开启不会补录关闭期间发生的异常退出。</string>
+    <string name="user_diagnostics_empty">暂无本地崩溃日志</string>
+    <string name="user_diagnostics_summary">本地日志 %1$d 条，共 %2$s</string>
+    <string name="user_diagnostics_kind_java">Java 崩溃</string>
+    <string name="user_diagnostics_kind_native">Native 崩溃</string>
+    <string name="user_diagnostics_kind_anr">ANR</string>
+    <string name="user_diagnostics_kind_unknown">未知</string>
+    <string name="user_diagnostics_source_exit">系统退出信息</string>
+    <string name="user_diagnostics_clear">清除全部本地日志</string>
+    <string name="user_diagnostics_clear_confirm_title">清除本地日志？</string>
+    <string name="user_diagnostics_clear_confirm_text">将删除本机保存的全部崩溃日志与系统退出信息，不影响“保存崩溃日志”开关和缓存。</string>
+    <string name="user_diagnostics_disable_confirm_title">关闭保存崩溃日志？</string>
+    <string name="user_diagnostics_disable_confirm_text">关闭后会立即删除本机已保存的崩溃日志与系统退出信息，并停止记录新的崩溃。可随时重新开启。</string>
+    <string name="user_diagnostics_share_note">分享到 GitHub issue 前会先显示完整内容与公开提示；应用不会自动创建 issue，也不会向网络发送日志。保存的 JSON 可交给维护者配合构建标识离线还原堆栈。</string>
+    <string name="user_diagnostics_preview_title">崩溃日志预览</string>
+    <string name="user_diagnostics_public_warning">GitHub issue 是公开页面：提交前请确认内容不含你不希望公开的信息，可直接删改后再发。打开 GitHub 需要设备可访问 github.com；若页面打不开，诊断内容仍已复制，可稍后手动粘贴。</string>
+    <string name="user_diagnostics_copy_open_github">复制并打开 GitHub Issues</string>
+    <string name="user_diagnostics_save_file">保存诊断文件（JSON）</string>
+    <string name="user_diagnostics_share_text">系统分享文本</string>
+    <string name="user_diagnostics_close">关闭</string>
+    <string name="user_diagnostics_toggle_failed">保存崩溃日志开关切换失败，请重试</string>
+    <string name="user_diagnostics_clear_success">已清除本地崩溃日志</string>
+    <string name="user_diagnostics_clear_failed">清除本地崩溃日志失败，请重试</string>
+    <string name="user_diagnostics_read_failed">读取崩溃日志失败</string>
+    <string name="user_diagnostics_save_success">诊断文件已保存</string>
+    <string name="user_diagnostics_save_failed">保存诊断文件失败</string>
+    <string name="user_diagnostics_share_unavailable">没有可用的分享应用</string>
+    <string name="user_diagnostics_copied_open_github">已复制诊断内容，请在打开的 GitHub issue 页面粘贴并确认后提交</string>
+    <string name="user_diagnostics_copied_manual_github">已复制诊断内容；未找到可用浏览器，请手动访问 GitHub Issues 并粘贴提交</string>
+    <string name="user_diagnostics_chooser_title">分享崩溃诊断文本</string>
+    <string name="user_diagnostics_clip_label">崩溃诊断</string>
+</resources>

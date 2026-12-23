@@ -1,0 +1,364 @@
+package com.miaowmiaow.feature.home.ui.shell
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.PermanentNavigationDrawer
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavKey
+import com.miaowmiaow.core.designsystem.AppTheme
+import com.miaowmiaow.core.designsystem.LocalWindowSizeClass
+import com.miaowmiaow.core.designsystem.NAV_TRANSITION_DURATION_MS
+import com.miaowmiaow.core.model.HotKey
+import com.miaowmiaow.core.ui.components.BottomNavItem
+import com.miaowmiaow.feature.home.impl.R
+import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+
+// =====================================================================
+// 公共：渲染 Tab 内容
+// =====================================================================
+
+@Composable
+private fun MainContent(
+    navIndex: Int,
+    navItems: List<BottomNavItem>,
+    homeListState: LazyListState,
+    modifier: Modifier = Modifier,
+) {
+    val saveableStateHolder = rememberSaveableStateHolder()
+    Box(modifier = modifier.background(MaterialTheme.colorScheme.background)) {
+        saveableStateHolder.SaveableStateProvider(navItems[navIndex].label) {
+            TabContent(navIndex, homeListState)
+        }
+    }
+}
+
+// =====================================================================
+// 公共：抽屉 / 导航栏的导航项
+// =====================================================================
+
+@Composable
+private fun NavigationDrawerContent(
+    navItems: List<BottomNavItem>,
+    navIndex: Int,
+    onNavClick: (Int) -> Unit,
+) {
+    Column(modifier = Modifier.width(IntrinsicSize.Min)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .statusBarsPadding()
+                .height(45.dp),
+        )
+        navItems.forEachIndexed { index, item ->
+            NavigationDrawerItem(
+                selected = navIndex == index,
+                onClick = { onNavClick(index) },
+                icon = { NavIcon(item) },
+                label = {
+                    Text(
+                        text = item.label,
+                        modifier = Modifier.width(IntrinsicSize.Max),
+                        fontSize = 13.sp,
+                        lineHeight = 1.4.em
+                    )
+                },
+            )
+        }
+    }
+}
+
+// =====================================================================
+// 公共：SearchBar + Tab 内容
+// =====================================================================
+
+@Composable
+private fun ContentPane(
+    navItems: List<BottomNavItem>,
+    navIndex: Int,
+    hotKeyResult: List<HotKey>,
+    homeListState: LazyListState,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        SearchBar(
+            data = hotKeyResult,
+            autoScrollEnabled = !homeListState.isScrollInProgress,
+        )
+        MainContent(
+            navIndex = navIndex,
+            navItems = navItems,
+            homeListState = homeListState,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+// =====================================================================
+// 主入口 — 按 WindowSizeClass 分发
+// =====================================================================
+
+@Composable
+fun MainScreen(
+    viewModel: MainViewModel = hiltViewModel(),
+    selectedDetailKey: NavKey? = null,
+    onClearDetail: () -> Unit = {},
+    detailContent: @Composable (NavKey) -> Unit = { _ -> },
+) {
+    val scope = rememberCoroutineScope()
+    val hotKeys by viewModel.hotKeys.collectAsStateWithLifecycle()
+    val homeListState = rememberLazyListState()
+
+    var navIndex by rememberSaveable { mutableIntStateOf(0) }
+    // 只有 4 项，直接在组合作用域构造；不要包 remember（其 lambda 内不能调用 stringResource）
+    val navItems = listOf(
+        BottomNavItem(stringResource(R.string.home_tab_home), R.mipmap.ic_bottom_bar_home),
+        BottomNavItem(stringResource(R.string.home_tab_navigation), R.mipmap.ic_bottom_bar_navigation),
+        BottomNavItem(stringResource(R.string.home_tab_project), R.mipmap.ic_bottom_bar_project),
+        BottomNavItem(stringResource(R.string.home_tab_me), R.mipmap.ic_bottom_bar_user),
+    )
+
+    val onNavClick: (Int) -> Unit = { index ->
+        if ((index == 0) && (navIndex == 0) && homeListState.canScrollBackward) {
+            scope.launch { homeListState.animateScrollToItem(0) }
+        }
+        navIndex = index
+    }
+
+    val windowSizeClass = LocalWindowSizeClass.current
+
+    val paneSpec = MainPaneSpec(navItems, navIndex, hotKeys, homeListState)
+    when (windowSizeClass.widthSizeClass) {
+        WindowWidthSizeClass.Expanded -> ExpandedMainScreen(
+            spec = paneSpec,
+            onNavClick = onNavClick,
+            selectedDetailKey = selectedDetailKey,
+            onClearDetail = onClearDetail,
+            detailContent = detailContent,
+        )
+
+        WindowWidthSizeClass.Medium -> MediumMainScreen(paneSpec, onNavClick)
+
+        else -> CompactMainScreen(paneSpec, onNavClick)
+    }
+}
+
+// =====================================================================
+// Compact — NavigationBar（手机竖屏）
+// =====================================================================
+
+@Composable
+private fun CompactMainScreen(
+    spec: MainPaneSpec,
+    onNavClick: (Int) -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            SearchBar(
+                data = spec.hotKeyResult,
+                autoScrollEnabled = !spec.homeListState.isScrollInProgress,
+            )
+        },
+        bottomBar = {
+            NavigationBar(modifier = Modifier.shadow(5.dp)) {
+                spec.navItems.forEachIndexed { index, item ->
+                    NavigationBarItem(
+                        selected = spec.navIndex == index,
+                        onClick = { onNavClick(index) },
+                        icon = { NavIcon(item) },
+                        label = { Text(item.label, fontSize = 13.sp, lineHeight = 1.4.em) },
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        MainContent(
+            spec.navIndex,
+            spec.navItems,
+            spec.homeListState,
+            Modifier.padding(innerPadding)
+        )
+    }
+}
+
+// =====================================================================
+// Medium — NavigationRail（平板竖屏 / 折叠屏展开态）
+// =====================================================================
+
+@Composable
+private fun MediumMainScreen(
+    spec: MainPaneSpec,
+    onNavClick: (Int) -> Unit,
+) {
+    Row(modifier = Modifier.fillMaxSize()) {
+        Surface(
+            modifier = Modifier
+                .fillMaxHeight()
+                .shadow(5.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 1.dp,
+        ) {
+            NavigationDrawerContent(spec.navItems, spec.navIndex, onNavClick)
+        }
+        ContentPane(
+            navItems = spec.navItems,
+            navIndex = spec.navIndex,
+            hotKeyResult = spec.hotKeyResult,
+            homeListState = spec.homeListState,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+// =====================================================================
+// Expanded — PermanentNavigationDrawer（平板横屏 / 桌面大屏）
+// =====================================================================
+
+@Composable
+private fun ExpandedMainScreen(
+    spec: MainPaneSpec,
+    onNavClick: (Int) -> Unit,
+    selectedDetailKey: NavKey?,
+    onClearDetail: () -> Unit,
+    detailContent: @Composable (NavKey) -> Unit,
+) {
+    PermanentNavigationDrawer(
+        drawerContent = {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 1.dp,
+            ) {
+                NavigationDrawerContent(spec.navItems, spec.navIndex, onNavClick)
+            }
+        }
+    ) {
+        val detailOpen = selectedDetailKey != null
+        // 收起过程中详情面板仍需渲染上一次的 key，否则退出动画期间内容会被清空
+        var shownDetailKey by remember { mutableStateOf(selectedDetailKey) }
+        if (selectedDetailKey != null) shownDetailKey = selectedDetailKey
+        // 列表占比 1 → 0.5 与详情面板宽度 0 → 0.5 由同一个动画值驱动，保证两侧始终和为整宽
+        val listFraction by animateFloatAsState(
+            targetValue = if (detailOpen) 0.5f else 1f,
+            animationSpec = tween(NAV_TRANSITION_DURATION_MS),
+            label = "expandedListFraction",
+        )
+        BackHandler(enabled = detailOpen) { onClearDetail() }
+        Row(modifier = Modifier.fillMaxSize().clipToBounds()) {
+            ContentPane(
+                navItems = spec.navItems,
+                navIndex = spec.navIndex,
+                hotKeyResult = spec.hotKeyResult,
+                homeListState = spec.homeListState,
+                modifier = Modifier.fillMaxWidth(listFraction).fillMaxHeight(),
+            )
+            AnimatedVisibility(
+                visible = detailOpen,
+                modifier = Modifier.fillMaxWidth(1f - listFraction).fillMaxHeight(),
+                enter = slideInHorizontally(tween(NAV_TRANSITION_DURATION_MS)) { it } +
+                        fadeIn(tween(NAV_TRANSITION_DURATION_MS)),
+                exit = slideOutHorizontally(tween(NAV_TRANSITION_DURATION_MS)) { it } +
+                        fadeOut(tween(NAV_TRANSITION_DURATION_MS)),
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    shownDetailKey?.let { detailContent(it) }
+                }
+            }
+        }
+    }
+}
+
+// =====================================================================
+// 公共：导航图标
+// =====================================================================
+
+@Composable
+private fun NavIcon(item: BottomNavItem) {
+    // 原「我的」永久红点 1 是演示残留，没有真实未读数来源；直接移除，避免误导用户
+    Icon(
+        painter = painterResource(id = item.resId),
+        contentDescription = null,
+        modifier = Modifier.size(25.dp),
+    )
+}
+
+// =====================================================================
+// Previews
+// =====================================================================
+
+@Preview(showBackground = true, backgroundColor = 0xFFF0F0F0)
+@Composable
+fun MainScreenPreview() {
+    AppTheme { MainScreen() }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFF0F0F0)
+@Composable
+fun BottomNavigationPreview() {
+    val navItems = listOf(
+        BottomNavItem(stringResource(R.string.home_tab_home), R.mipmap.ic_bottom_bar_home),
+        BottomNavItem(stringResource(R.string.home_tab_navigation), R.mipmap.ic_bottom_bar_navigation),
+        BottomNavItem(stringResource(R.string.home_tab_project), R.mipmap.ic_bottom_bar_project),
+        BottomNavItem(stringResource(R.string.home_tab_me), R.mipmap.ic_bottom_bar_user),
+    )
+    AppTheme {
+        NavigationBar(modifier = Modifier.shadow(5.dp)) {
+            navItems.forEachIndexed { index, item ->
+                NavigationBarItem(
+                    selected = index == 0,
+                    onClick = { },
+                    icon = { NavIcon(item) },
+                    label = { Text(item.label, fontSize = 13.sp, lineHeight = 1.4.em) },
+                )
+            }
+        }
+    }
+}

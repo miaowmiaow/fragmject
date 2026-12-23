@@ -1,5 +1,5 @@
-import com.example.fragmject.convention.FRAGMJECT_JAVA_VERSION
-import com.example.fragmject.convention.loadConfigProperties
+import com.miaowmiaow.convention.FRAGMJECT_JAVA_VERSION
+import com.miaowmiaow.convention.loadConfigProperties
 
 plugins {
     // com.android.test：只产出仪器测试 APK，不参与生产打包，也不进入 app 的运行时依赖图
@@ -11,7 +11,7 @@ plugins {
 val configProperties = loadConfigProperties()
 
 android {
-    namespace = "com.example.fragmject.benchmark"
+    namespace = "com.miaowmiaow.benchmark"
 
     // 与本工程其它模块保持一致（config.properties 是唯一来源，勿在此硬编码）
     compileSdk = configProperties.getProperty("compileSdkVersion").toInt()

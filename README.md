@@ -6,7 +6,6 @@
 - [导航分层与新增导航指南](docs/navigation.md) —— NavKey、Navigator 契约、注册与跨域跳转
 - [依赖策略与例外管理](docs/dependencies-policy.md) —— 新增模块门槛、core→core 矩阵、例外登记
 - [架构决策记录（ADR）](docs/adr/0001-shared-protocol-model.md) —— 已定案且**不再重复论证**的议题：模型分层（`core:model` 为共享协议模型唯一落点）
-- [技术改进待推进清单](docs/improvement-backlog.md) —— 依赖图自动化已落地（`graphDump` / `graphUpdate`）；测试模块命名约定（`X-test` / `-testing`）待触发条件满足；Compose 稳定性配置反向校验待开工
 - [模块依赖图](docs/graphs/dependencies.md) —— 由 `./gradlew graphUpdate` 生成、CI 校验新鲜度的模块依赖全景
 
 ## 前言
@@ -157,9 +156,9 @@ graph LR
 ```
 
 ### 涉及文件
-- [LocalWindowSizeClass.kt](core/designsystem/src/main/java/com/example/fragmject/core/designsystem/LocalWindowSizeClass.kt) — `CompositionLocal` 注入 + 便捷扩展
-- [AppNavGraph.kt](app/src/main/java/com/example/fragmject/app/navigation/AppNavGraph.kt) — Expanded 模式拦截 `NavKey`，传递给 `DetailPane`
-- [MainScreen.kt](feature/home/impl/src/main/java/com/example/fragmject/feature/home/ui/main/MainScreen.kt) — 三态布局分发 + `DetailPane` 路由
+- [LocalWindowSizeClass.kt](core/designsystem/src/main/java/com/miaowmiaow/core/designsystem/LocalWindowSizeClass.kt) — `CompositionLocal` 注入 + 便捷扩展
+- [AppNavGraph.kt](app/src/main/java/com/miaowmiaow/app/navigation/AppNavGraph.kt) — Expanded 模式拦截 `NavKey`，传递给 `DetailPane`
+- [MainScreen.kt](feature/home/impl/src/main/java/com/miaowmiaow/feature/home/ui/main/MainScreen.kt) — 三态布局分发 + `DetailPane` 路由
 
 ### 使用方式
 ```kotlin
@@ -325,7 +324,7 @@ plugins {
 - 其他 feature 通过 `core:navigation-contract` 的 `PictureNavigator` 进入图片流程，不直接依赖 `feature:picture:impl`。
 
 ```
-core/image-editor/src/main/java/com/example/fragmject/core/image/editor
+core/image-editor/src/main/java/com/miaowmiaow/core/image/editor
 ├── ImageSaveCoordinator.kt   保存规则（校验 / 编码 / 落盘）
 ├── ImageEditorSaveRunner.kt  保存编排（串行化 / 状态 / 异常收敛）
 ├── components                Compose 画布（编辑 / 裁剪）与各图层

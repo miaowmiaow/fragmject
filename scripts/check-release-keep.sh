@@ -46,7 +46,7 @@ NATIVE_METHODS=(
     findFridaThreads findFridaFiles findRootFiles verifyLibcTextCrc verifySelfSoTextCrc
     verifySelfSoDataCrc killSelf hardenProcess countPltHooks verifyApkSignature
 )
-check_members "com.example.security.SecurityNative" "${NATIVE_METHODS[@]}" || fail=1
+check_members "com.miaowmiaow.security.SecurityNative" "${NATIVE_METHODS[@]}" || fail=1
 
 if [[ $fail -eq 0 ]]; then
     echo "PASS: 关键注册类与 native 方法名在 mapping 中保持不变"

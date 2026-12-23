@@ -128,8 +128,11 @@ jobs:
         run: ./gradlew assembleDebug --stacktrace
 
       # PR 只验证 debug，会让 R8 / proguard / release-only 编译问题留到周更发布才暴露。
-      - name: Assemble release APK (R8 / proguard / NDK)
-        run: ./gradlew :app:assembleRelease --stacktrace
+      # 这里用 -PdisableHardening=true 跑「全部加固增强项关闭」的基线 release 构建
+      # （包括 :security 默认开启的 StringFog）：升级 AGP / Kotlin / ASM 时先确认基线链路
+      # 本身能通过，再与增强项问题分开定位；加固产物由 security-matrix.yml 验证。
+      - name: Assemble baseline release APK (hardening disabled)
+        run: ./gradlew :app:assembleRelease -PdisableHardening=true --stacktrace
 
       # R8 mapping 完整性：ML Kit 注册类与 SecurityNative 方法名不得被重命名。
       - name: Verify release keep rules

@@ -1,49 +1,49 @@
 Compiled from "SecurityHit.kt"
-public final class com.example.security.Action extends java.lang.Enum<com.example.security.Action> {
-  public static final com.example.security.Action IGNORE;
-  public static final com.example.security.Action WARN;
-  public static final com.example.security.Action BLOCK;
-  public static com.example.security.Action[] values();
-  public static com.example.security.Action valueOf(java.lang.String);
-  public static kotlin.enums.EnumEntries<com.example.security.Action> getEntries();
+public final class com.miaowmiaow.security.Action extends java.lang.Enum<com.miaowmiaow.security.Action> {
+  public static final com.miaowmiaow.security.Action IGNORE;
+  public static final com.miaowmiaow.security.Action WARN;
+  public static final com.miaowmiaow.security.Action BLOCK;
+  public static com.miaowmiaow.security.Action[] values();
+  public static com.miaowmiaow.security.Action valueOf(java.lang.String);
+  public static kotlin.enums.EnumEntries<com.miaowmiaow.security.Action> getEntries();
 }
 
 Compiled from "SecurityEventSink.kt"
-public final class com.example.security.FilteredEventSink implements com.example.security.SecurityEventSink {
-  public com.example.security.FilteredEventSink(com.example.security.SecurityEventSink, java.util.Set<java.lang.String>);
-  public void emit(com.example.security.SecurityEvent);
+public final class com.miaowmiaow.security.FilteredEventSink implements com.miaowmiaow.security.SecurityEventSink {
+  public com.miaowmiaow.security.FilteredEventSink(com.miaowmiaow.security.SecurityEventSink, java.util.Set<java.lang.String>);
+  public void emit(com.miaowmiaow.security.SecurityEvent);
 }
 
 Compiled from "SecurityCheck.kt"
-public final class com.example.security.SecurityCheck extends java.lang.Enum<com.example.security.SecurityCheck> {
-  public static final com.example.security.SecurityCheck$Companion Companion;
-  public static final java.util.Set<com.example.security.SecurityCheck> ALL;
-  public static final java.util.Set<com.example.security.SecurityCheck> DEFAULT;
-  public static final com.example.security.SecurityCheck DEBUGGER;
-  public static final com.example.security.SecurityCheck INJECTION;
-  public static final com.example.security.SecurityCheck LIB_CRC;
-  public static final com.example.security.SecurityCheck PORT_SCAN;
-  public static final com.example.security.SecurityCheck ROOT;
-  public static final com.example.security.SecurityCheck EMULATOR;
-  public static final com.example.security.SecurityCheck JAVA_HOOK;
-  public static final com.example.security.SecurityCheck PLT_HOOK;
-  public static com.example.security.SecurityCheck[] values();
-  public static com.example.security.SecurityCheck valueOf(java.lang.String);
-  public static kotlin.enums.EnumEntries<com.example.security.SecurityCheck> getEntries();
+public final class com.miaowmiaow.security.SecurityCheck extends java.lang.Enum<com.miaowmiaow.security.SecurityCheck> {
+  public static final com.miaowmiaow.security.SecurityCheck$Companion Companion;
+  public static final java.util.Set<com.miaowmiaow.security.SecurityCheck> ALL;
+  public static final java.util.Set<com.miaowmiaow.security.SecurityCheck> DEFAULT;
+  public static final com.miaowmiaow.security.SecurityCheck DEBUGGER;
+  public static final com.miaowmiaow.security.SecurityCheck INJECTION;
+  public static final com.miaowmiaow.security.SecurityCheck LIB_CRC;
+  public static final com.miaowmiaow.security.SecurityCheck PORT_SCAN;
+  public static final com.miaowmiaow.security.SecurityCheck ROOT;
+  public static final com.miaowmiaow.security.SecurityCheck EMULATOR;
+  public static final com.miaowmiaow.security.SecurityCheck JAVA_HOOK;
+  public static final com.miaowmiaow.security.SecurityCheck PLT_HOOK;
+  public static com.miaowmiaow.security.SecurityCheck[] values();
+  public static com.miaowmiaow.security.SecurityCheck valueOf(java.lang.String);
+  public static kotlin.enums.EnumEntries<com.miaowmiaow.security.SecurityCheck> getEntries();
 }
 
 Compiled from "SecurityConfig.kt"
-public final class com.example.security.SecurityConfig {
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.example.security.Action, com.example.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1<? super com.example.security.SecurityEvent, kotlin.Unit>, com.example.security.SecurityEventSink, int, kotlin.jvm.functions.Function1<? super com.example.security.SecurityHit, kotlin.Unit>, boolean, boolean, com.example.security.Action);
-  public com.example.security.SecurityConfig(java.util.Set, boolean, java.util.Set, java.util.Map, boolean, int, com.example.security.Action, com.example.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1, com.example.security.SecurityEventSink, int, kotlin.jvm.functions.Function1, boolean, boolean, com.example.security.Action, int, kotlin.jvm.internal.DefaultConstructorMarker);
-  public final java.util.Set<com.example.security.SecurityCheck> getChecks();
+public final class com.miaowmiaow.security.SecurityConfig {
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1<? super com.miaowmiaow.security.SecurityEvent, kotlin.Unit>, com.miaowmiaow.security.SecurityEventSink, int, kotlin.jvm.functions.Function1<? super com.miaowmiaow.security.SecurityHit, kotlin.Unit>, boolean, boolean, com.miaowmiaow.security.Action);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set, boolean, java.util.Set, java.util.Map, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1, com.miaowmiaow.security.SecurityEventSink, int, kotlin.jvm.functions.Function1, boolean, boolean, com.miaowmiaow.security.Action, int, kotlin.jvm.internal.DefaultConstructorMarker);
+  public final java.util.Set<com.miaowmiaow.security.SecurityCheck> getChecks();
   public final boolean getEnabled();
   public final java.util.Set<java.lang.String> getExpectedSignatureSha256();
   public final java.util.Map<java.lang.String, java.lang.String> getExpectedResourceSha256();
   public final boolean getAntiDump();
   public final int getAnonExecThreshold();
-  public final com.example.security.Action getRootAction();
-  public final com.example.security.Action getEmulatorAction();
+  public final com.miaowmiaow.security.Action getRootAction();
+  public final com.miaowmiaow.security.Action getEmulatorAction();
   public final long getInitialIntervalMs();
   public final long getMaxIntervalMs();
   public final int getCleanRoundsToBackoff();
@@ -51,21 +51,21 @@ public final class com.example.security.SecurityConfig {
   public final long getPortScanIntervalMs();
   public final long getCrcCheckIntervalMs();
   public final long getBlockGraceMs();
-  public final kotlin.jvm.functions.Function1<com.example.security.SecurityEvent, kotlin.Unit> getOnEvent();
-  public final com.example.security.SecurityEventSink getSink();
+  public final kotlin.jvm.functions.Function1<com.miaowmiaow.security.SecurityEvent, kotlin.Unit> getOnEvent();
+  public final com.miaowmiaow.security.SecurityEventSink getSink();
   public final int getMaxConsecutiveFailures();
-  public final kotlin.jvm.functions.Function1<com.example.security.SecurityHit, kotlin.Unit> getOnHit();
+  public final kotlin.jvm.functions.Function1<com.miaowmiaow.security.SecurityHit, kotlin.Unit> getOnHit();
   public final boolean getDiagnosticMode();
   public final boolean getRequireNative();
-  public final com.example.security.Action getHookFrameworkAction();
-  public final java.util.Set<com.example.security.SecurityCheck> component1();
+  public final com.miaowmiaow.security.Action getHookFrameworkAction();
+  public final java.util.Set<com.miaowmiaow.security.SecurityCheck> component1();
   public final boolean component2();
   public final java.util.Set<java.lang.String> component3();
   public final java.util.Map<java.lang.String, java.lang.String> component4();
   public final boolean component5();
   public final int component6();
-  public final com.example.security.Action component7();
-  public final com.example.security.Action component8();
+  public final com.miaowmiaow.security.Action component7();
+  public final com.miaowmiaow.security.Action component8();
   public final long component9();
   public final long component10();
   public final int component11();
@@ -73,79 +73,79 @@ public final class com.example.security.SecurityConfig {
   public final long component13();
   public final long component14();
   public final long component15();
-  public final kotlin.jvm.functions.Function1<com.example.security.SecurityEvent, kotlin.Unit> component16();
-  public final com.example.security.SecurityEventSink component17();
+  public final kotlin.jvm.functions.Function1<com.miaowmiaow.security.SecurityEvent, kotlin.Unit> component16();
+  public final com.miaowmiaow.security.SecurityEventSink component17();
   public final int component18();
-  public final kotlin.jvm.functions.Function1<com.example.security.SecurityHit, kotlin.Unit> component19();
+  public final kotlin.jvm.functions.Function1<com.miaowmiaow.security.SecurityHit, kotlin.Unit> component19();
   public final boolean component20();
   public final boolean component21();
-  public final com.example.security.Action component22();
-  public final com.example.security.SecurityConfig copy(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.example.security.Action, com.example.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1<? super com.example.security.SecurityEvent, kotlin.Unit>, com.example.security.SecurityEventSink, int, kotlin.jvm.functions.Function1<? super com.example.security.SecurityHit, kotlin.Unit>, boolean, boolean, com.example.security.Action);
-  public static com.example.security.SecurityConfig copy$default(com.example.security.SecurityConfig, java.util.Set, boolean, java.util.Set, java.util.Map, boolean, int, com.example.security.Action, com.example.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1, com.example.security.SecurityEventSink, int, kotlin.jvm.functions.Function1, boolean, boolean, com.example.security.Action, int, java.lang.Object);
+  public final com.miaowmiaow.security.Action component22();
+  public final com.miaowmiaow.security.SecurityConfig copy(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1<? super com.miaowmiaow.security.SecurityEvent, kotlin.Unit>, com.miaowmiaow.security.SecurityEventSink, int, kotlin.jvm.functions.Function1<? super com.miaowmiaow.security.SecurityHit, kotlin.Unit>, boolean, boolean, com.miaowmiaow.security.Action);
+  public static com.miaowmiaow.security.SecurityConfig copy$default(com.miaowmiaow.security.SecurityConfig, java.util.Set, boolean, java.util.Set, java.util.Map, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1, com.miaowmiaow.security.SecurityEventSink, int, kotlin.jvm.functions.Function1, boolean, boolean, com.miaowmiaow.security.Action, int, java.lang.Object);
   public java.lang.String toString();
   public int hashCode();
   public boolean equals(java.lang.Object);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.example.security.Action, com.example.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1<? super com.example.security.SecurityEvent, kotlin.Unit>, com.example.security.SecurityEventSink, int, kotlin.jvm.functions.Function1<? super com.example.security.SecurityHit, kotlin.Unit>, boolean, boolean);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.example.security.Action, com.example.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1<? super com.example.security.SecurityEvent, kotlin.Unit>, com.example.security.SecurityEventSink, int, kotlin.jvm.functions.Function1<? super com.example.security.SecurityHit, kotlin.Unit>, boolean);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.example.security.Action, com.example.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1<? super com.example.security.SecurityEvent, kotlin.Unit>, com.example.security.SecurityEventSink, int, kotlin.jvm.functions.Function1<? super com.example.security.SecurityHit, kotlin.Unit>);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.example.security.Action, com.example.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1<? super com.example.security.SecurityEvent, kotlin.Unit>, com.example.security.SecurityEventSink, int);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.example.security.Action, com.example.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1<? super com.example.security.SecurityEvent, kotlin.Unit>, com.example.security.SecurityEventSink);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.example.security.Action, com.example.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1<? super com.example.security.SecurityEvent, kotlin.Unit>);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.example.security.Action, com.example.security.Action, long, long, int, long, long, long, long);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.example.security.Action, com.example.security.Action, long, long, int, long, long, long);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.example.security.Action, com.example.security.Action, long, long, int, long, long);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.example.security.Action, com.example.security.Action, long, long, int, long);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.example.security.Action, com.example.security.Action, long, long, int);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.example.security.Action, com.example.security.Action, long, long);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.example.security.Action, com.example.security.Action, long);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.example.security.Action, com.example.security.Action);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.example.security.Action);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>, boolean);
-  public com.example.security.SecurityConfig(java.util.Set<? extends com.example.security.SecurityCheck>);
-  public com.example.security.SecurityConfig();
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1<? super com.miaowmiaow.security.SecurityEvent, kotlin.Unit>, com.miaowmiaow.security.SecurityEventSink, int, kotlin.jvm.functions.Function1<? super com.miaowmiaow.security.SecurityHit, kotlin.Unit>, boolean, boolean);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1<? super com.miaowmiaow.security.SecurityEvent, kotlin.Unit>, com.miaowmiaow.security.SecurityEventSink, int, kotlin.jvm.functions.Function1<? super com.miaowmiaow.security.SecurityHit, kotlin.Unit>, boolean);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1<? super com.miaowmiaow.security.SecurityEvent, kotlin.Unit>, com.miaowmiaow.security.SecurityEventSink, int, kotlin.jvm.functions.Function1<? super com.miaowmiaow.security.SecurityHit, kotlin.Unit>);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1<? super com.miaowmiaow.security.SecurityEvent, kotlin.Unit>, com.miaowmiaow.security.SecurityEventSink, int);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1<? super com.miaowmiaow.security.SecurityEvent, kotlin.Unit>, com.miaowmiaow.security.SecurityEventSink);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action, long, long, int, long, long, long, long, kotlin.jvm.functions.Function1<? super com.miaowmiaow.security.SecurityEvent, kotlin.Unit>);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action, long, long, int, long, long, long, long);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action, long, long, int, long, long, long);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action, long, long, int, long, long);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action, long, long, int, long);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action, long, long, int);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action, long, long);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action, long);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.miaowmiaow.security.Action, com.miaowmiaow.security.Action);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int, com.miaowmiaow.security.Action);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean, int);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, boolean);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean, java.util.Set<java.lang.String>);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>, boolean);
+  public com.miaowmiaow.security.SecurityConfig(java.util.Set<? extends com.miaowmiaow.security.SecurityCheck>);
+  public com.miaowmiaow.security.SecurityConfig();
 }
 
 Compiled from "SecurityEvent.kt"
-public final class com.example.security.SecurityEvent {
-  public com.example.security.SecurityEvent(java.lang.String, java.lang.String, com.example.security.Severity, long, java.util.Map<java.lang.String, java.lang.String>);
-  public com.example.security.SecurityEvent(java.lang.String, java.lang.String, com.example.security.Severity, long, java.util.Map, int, kotlin.jvm.internal.DefaultConstructorMarker);
+public final class com.miaowmiaow.security.SecurityEvent {
+  public com.miaowmiaow.security.SecurityEvent(java.lang.String, java.lang.String, com.miaowmiaow.security.Severity, long, java.util.Map<java.lang.String, java.lang.String>);
+  public com.miaowmiaow.security.SecurityEvent(java.lang.String, java.lang.String, com.miaowmiaow.security.Severity, long, java.util.Map, int, kotlin.jvm.internal.DefaultConstructorMarker);
   public final java.lang.String getCode();
   public final java.lang.String getReason();
-  public final com.example.security.Severity getSeverity();
+  public final com.miaowmiaow.security.Severity getSeverity();
   public final long getTimestampMillis();
   public final java.util.Map<java.lang.String, java.lang.String> getDetail();
   public final java.lang.String toJson();
   public final java.lang.String component1();
   public final java.lang.String component2();
-  public final com.example.security.Severity component3();
+  public final com.miaowmiaow.security.Severity component3();
   public final long component4();
   public final java.util.Map<java.lang.String, java.lang.String> component5();
-  public final com.example.security.SecurityEvent copy(java.lang.String, java.lang.String, com.example.security.Severity, long, java.util.Map<java.lang.String, java.lang.String>);
-  public static com.example.security.SecurityEvent copy$default(com.example.security.SecurityEvent, java.lang.String, java.lang.String, com.example.security.Severity, long, java.util.Map, int, java.lang.Object);
+  public final com.miaowmiaow.security.SecurityEvent copy(java.lang.String, java.lang.String, com.miaowmiaow.security.Severity, long, java.util.Map<java.lang.String, java.lang.String>);
+  public static com.miaowmiaow.security.SecurityEvent copy$default(com.miaowmiaow.security.SecurityEvent, java.lang.String, java.lang.String, com.miaowmiaow.security.Severity, long, java.util.Map, int, java.lang.Object);
   public java.lang.String toString();
   public int hashCode();
   public boolean equals(java.lang.Object);
 }
 
 Compiled from "SecurityEventSink.kt"
-public interface com.example.security.SecurityEventSink {
-  public abstract void emit(com.example.security.SecurityEvent);
+public interface com.miaowmiaow.security.SecurityEventSink {
+  public abstract void emit(com.miaowmiaow.security.SecurityEvent);
 }
 
 Compiled from "SecurityGuard.kt"
-public final class com.example.security.SecurityGuard {
-  public static final com.example.security.SecurityGuard INSTANCE;
+public final class com.miaowmiaow.security.SecurityGuard {
+  public static final com.miaowmiaow.security.SecurityGuard INSTANCE;
   public static final java.lang.String TAG;
-  public static final void install(android.content.Context, com.example.security.SecurityConfig);
-  public static void install$default(android.content.Context, com.example.security.SecurityConfig, int, java.lang.Object);
+  public static final void install(android.content.Context, com.miaowmiaow.security.SecurityConfig);
+  public static void install$default(android.content.Context, com.miaowmiaow.security.SecurityConfig, int, java.lang.Object);
   public static final boolean isBlocked();
   public static final java.lang.String blockingMessage();
   public static final java.util.List<java.lang.String> securityEvents();
-  public static final java.util.List<com.example.security.SecurityEvent> events();
+  public static final java.util.List<com.miaowmiaow.security.SecurityEvent> events();
   public static final boolean isDegraded();
   public static final void onForeground();
   public static final void onBackground();
@@ -153,35 +153,35 @@ public final class com.example.security.SecurityGuard {
 }
 
 Compiled from "SecurityHit.kt"
-public final class com.example.security.SecurityHit {
-  public com.example.security.SecurityHit(java.lang.String, com.example.security.Severity, java.lang.String);
-  public com.example.security.SecurityHit(java.lang.String, com.example.security.Severity, java.lang.String, int, kotlin.jvm.internal.DefaultConstructorMarker);
+public final class com.miaowmiaow.security.SecurityHit {
+  public com.miaowmiaow.security.SecurityHit(java.lang.String, com.miaowmiaow.security.Severity, java.lang.String);
+  public com.miaowmiaow.security.SecurityHit(java.lang.String, com.miaowmiaow.security.Severity, java.lang.String, int, kotlin.jvm.internal.DefaultConstructorMarker);
   public final java.lang.String getReason();
-  public final com.example.security.Severity getSeverity();
+  public final com.miaowmiaow.security.Severity getSeverity();
   public final java.lang.String getCode();
   public final java.lang.String getDedupeKey();
   public final java.lang.String component1();
-  public final com.example.security.Severity component2();
+  public final com.miaowmiaow.security.Severity component2();
   public final java.lang.String component3();
-  public final com.example.security.SecurityHit copy(java.lang.String, com.example.security.Severity, java.lang.String);
-  public static com.example.security.SecurityHit copy$default(com.example.security.SecurityHit, java.lang.String, com.example.security.Severity, java.lang.String, int, java.lang.Object);
+  public final com.miaowmiaow.security.SecurityHit copy(java.lang.String, com.miaowmiaow.security.Severity, java.lang.String);
+  public static com.miaowmiaow.security.SecurityHit copy$default(com.miaowmiaow.security.SecurityHit, java.lang.String, com.miaowmiaow.security.Severity, java.lang.String, int, java.lang.Object);
   public java.lang.String toString();
   public int hashCode();
   public boolean equals(java.lang.Object);
 }
 
 Compiled from "SecurityHit.kt"
-public final class com.example.security.Severity extends java.lang.Enum<com.example.security.Severity> {
-  public static final com.example.security.Severity WARN;
-  public static final com.example.security.Severity CRITICAL;
-  public static com.example.security.Severity[] values();
-  public static com.example.security.Severity valueOf(java.lang.String);
-  public static kotlin.enums.EnumEntries<com.example.security.Severity> getEntries();
+public final class com.miaowmiaow.security.Severity extends java.lang.Enum<com.miaowmiaow.security.Severity> {
+  public static final com.miaowmiaow.security.Severity WARN;
+  public static final com.miaowmiaow.security.Severity CRITICAL;
+  public static com.miaowmiaow.security.Severity[] values();
+  public static com.miaowmiaow.security.Severity valueOf(java.lang.String);
+  public static kotlin.enums.EnumEntries<com.miaowmiaow.security.Severity> getEntries();
 }
 
 Compiled from "SecurityEventSink.kt"
-public final class com.example.security.ThrottledEventSink implements com.example.security.SecurityEventSink {
-  public com.example.security.ThrottledEventSink(com.example.security.SecurityEventSink, int, long);
-  public com.example.security.ThrottledEventSink(com.example.security.SecurityEventSink, int, long, int, kotlin.jvm.internal.DefaultConstructorMarker);
-  public void emit(com.example.security.SecurityEvent);
+public final class com.miaowmiaow.security.ThrottledEventSink implements com.miaowmiaow.security.SecurityEventSink {
+  public com.miaowmiaow.security.ThrottledEventSink(com.miaowmiaow.security.SecurityEventSink, int, long);
+  public com.miaowmiaow.security.ThrottledEventSink(com.miaowmiaow.security.SecurityEventSink, int, long, int, kotlin.jvm.internal.DefaultConstructorMarker);
+  public void emit(com.miaowmiaow.security.SecurityEvent);
 }

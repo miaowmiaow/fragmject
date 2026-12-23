@@ -4,7 +4,7 @@ plugins {
     `kotlin-dsl`
 }
 
-group = "com.example.fragmject.buildlogic"
+group = "com.miaowmiaow.buildlogic"
 
 java {
     sourceCompatibility = JavaVersion.VERSION_21
@@ -40,7 +40,7 @@ tasks.withType<Test>().configureEach {
     systemProperty(
         "fragmject.shellCodecSource",
         layout.projectDirectory
-            .file("../../shell/src/main/java/com/example/shell/ShellCodec.java")
+            .file("../../shell/src/main/java/com/miaowmiaow/shell/ShellCodec.java")
             .asFile.absolutePath,
     )
     // 单一数据源与仓库根路径：单测直接读取真实配置与 settings.gradle.kts 做一致性校验
@@ -59,64 +59,64 @@ gradlePlugin {
     plugins {
         register("androidApplication") {
             id = libs.plugins.fragmject.android.application.get().pluginId
-            implementationClass = "com.example.fragmject.convention.FragmjectAndroidApplicationPlugin"
+            implementationClass = "com.miaowmiaow.convention.plugin.FragmjectAndroidApplicationPlugin"
         }
         register("androidCompose") {
             id = libs.plugins.fragmject.android.compose.get().pluginId
-            implementationClass = "com.example.fragmject.convention.FragmjectAndroidComposePlugin"
+            implementationClass = "com.miaowmiaow.convention.plugin.FragmjectAndroidComposePlugin"
         }
         register("androidComposeRuntime") {
             // 直接硬编码 id：避免与 fragmject-android-compose 产生版本目录访问器前缀冲突
             // （fragmject.android.compose-runtime 是 compose 的前缀扩展，无法共存于 catalog 访问器）
             id = "fragmject.android.compose-runtime"
-            implementationClass = "com.example.fragmject.convention.FragmjectAndroidComposeRuntimePlugin"
+            implementationClass = "com.miaowmiaow.convention.plugin.FragmjectAndroidComposeRuntimePlugin"
         }
         register("kotlinParcelize") {
             id = libs.plugins.fragmject.kotlin.parcelize.get().pluginId
-            implementationClass = "com.example.fragmject.convention.FragmjectKotlinParcelizePlugin"
+            implementationClass = "com.miaowmiaow.convention.plugin.FragmjectKotlinParcelizePlugin"
         }
         register("kotlinSerialization") {
             id = libs.plugins.fragmject.kotlin.serialization.get().pluginId
-            implementationClass = "com.example.fragmject.convention.FragmjectKotlinSerializationPlugin"
+            implementationClass = "com.miaowmiaow.convention.plugin.FragmjectKotlinSerializationPlugin"
         }
         register("securityStringFog") {
             // 安全库自身的字符串插桩（默认开启），见 FragmjectSecurityStringFogPlugin
             id = "fragmject.security.stringfog"
-            implementationClass = "com.example.fragmject.convention.FragmjectSecurityStringFogPlugin"
+            implementationClass = "com.miaowmiaow.convention.security.FragmjectSecurityStringFogPlugin"
         }
         register("securityConfig") {
             // 宿主侧注入签名摘要的插件；id 硬编码，避免与其它 fragmject.* 访问器前缀冲突
             id = "fragmject.security.config"
-            implementationClass = "com.example.fragmject.convention.FragmjectSecurityConfigPlugin"
+            implementationClass = "com.miaowmiaow.convention.security.FragmjectSecurityConfigPlugin"
         }
         register("androidHilt") {
             id = libs.plugins.fragmject.android.hilt.get().pluginId
-            implementationClass = "com.example.fragmject.convention.FragmjectAndroidHiltPlugin"
+            implementationClass = "com.miaowmiaow.convention.plugin.FragmjectAndroidHiltPlugin"
         }
         register("androidLibrary") {
             id = libs.plugins.fragmject.android.library.get().pluginId
-            implementationClass = "com.example.fragmject.convention.FragmjectAndroidLibraryPlugin"
+            implementationClass = "com.miaowmiaow.convention.plugin.FragmjectAndroidLibraryPlugin"
         }
         register("androidRoom") {
             id = libs.plugins.fragmject.android.room.get().pluginId
-            implementationClass = "com.example.fragmject.convention.FragmjectAndroidRoomPlugin"
+            implementationClass = "com.miaowmiaow.convention.plugin.FragmjectAndroidRoomPlugin"
         }
         register("stabilityCheck") {
             id = libs.plugins.fragmject.android.stability.check.get().pluginId
-            implementationClass = "com.example.fragmject.convention.FragmjectAndroidStabilityCheckPlugin"
+            implementationClass = "com.miaowmiaow.convention.plugin.FragmjectAndroidStabilityCheckPlugin"
         }
         register("dependencyGuard") {
             id = libs.plugins.fragmject.android.dependency.guard.get().pluginId
-            implementationClass = "com.example.fragmject.convention.FragmjectAndroidDependencyGuardPlugin"
+            implementationClass = "com.miaowmiaow.convention.plugin.FragmjectAndroidDependencyGuardPlugin"
         }
         register("coverageGate") {
             id = libs.plugins.fragmject.android.coverage.gate.get().pluginId
-            implementationClass = "com.example.fragmject.convention.FragmjectAndroidCoverageGatePlugin"
+            implementationClass = "com.miaowmiaow.convention.task.FragmjectAndroidCoverageGatePlugin"
         }
         register("roborazzi") {
             // 截图基线对比：默认 verify，-ProborazziRecord=true 时更新基线
             id = "fragmject.test.roborazzi"
-            implementationClass = "com.example.fragmject.convention.FragmjectRoborazziPlugin"
+            implementationClass = "com.miaowmiaow.convention.plugin.FragmjectRoborazziPlugin"
         }
     }
 }

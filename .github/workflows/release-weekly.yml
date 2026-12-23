@@ -56,9 +56,15 @@ jobs:
       - name: Assemble release APK (hardened)
         run: |
           ./gradlew :app:assembleRelease \
+            -PbuildId=${GITHUB_SHA} \
             -PenableStringFog=true \
             -PenableResObf=true \
             -PenableDexShell=true \
+            --stacktrace
+      - name: Archive R8 mapping with buildId
+        run: |
+          ./gradlew :app:archiveReleaseMapping \
+            -PbuildId=${GITHUB_SHA} \
             --stacktrace
 
       # 开壳后**只有 app-release-shell.apk 可发布**：
@@ -98,12 +104,12 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
-      # R8 mapping 必须与 APK 同版本归档：线上崩溃栈只有配合它才能还原。
+      # R8 mapping 必须与 APK 同版本、同 buildId 归档：线上崩溃栈只有配合它才能还原。
       - name: Upload R8 mapping
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: r8-mapping-${{ steps.version.outputs.name }}
-          path: app/build/outputs/mapping/release/mapping.txt
+          name: r8-mapping-${{ steps.version.outputs.name }}-${{ github.sha }}
+          path: app/build/outputs/mapping/archive/
           retention-days: 90
           if-no-files-found: error
 

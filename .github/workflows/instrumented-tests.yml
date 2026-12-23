@@ -1,10 +1,12 @@
 name: Instrumented Tests
 
-# 为什么单独一个 workflow：
-# 1. instrumentation 测试要跑模拟器，单轮 15~25 分钟，放进 PR 流水线会拖慢每次提交；
-# 2. 模拟器上的稳定性受宿主机与镜像影响，先以「每周 + 手动」跑，观察一段时间稳定后再
-#    决定是否提到 pull_request 上。
+# 设备侧回归分两类运行：
+# 1. pull_request：只跑 `:core:database`（Room 迁移 / DAO 限额）与 `:core:android-platform`
+#    （Keystore 加解密）——这两块只能真机/模拟器验证，且最容易在重构中悄悄回归；
+# 2. 每周定时 + 手动：在 PR 集合之上追加 `:feature:home:impl`（模拟器单轮 15~25 分钟，
+#    且受镜像影响，仍保留在周任务里）。
 on:
+  pull_request:
   workflow_dispatch:
   schedule:
     # 每周一 02:00（UTC+8）跑一次：DB 迁移与 Keystore 这类测试长期不跑会静默腐烂
@@ -14,15 +16,13 @@ permissions:
   contents: read
 
 # 队列策略：
-# - 不用 ${github.ref} 区分：schedule 与 workflow_dispatch 都落在 master，过去用 ref 分组
-#   会让手动触发把正在跑的定时任务直接取消（2026-10-25 那轮就是这样在启动 78 秒后被 cancel，
-#   日志里只剩 "sh exit code 1"，看不出任何测试信息）。
-# - cancel-in-progress: false：新触发排队而不是取消在跑的，宁可多等也不丢结果。
+# - PR 与定时/手动分开分组：PR 按 ref 各自排队且允许「新提交取消旧任务」，
+#   定时/手动仍落在同一个 scheduled 组里排队不取消。
 # - 定时任务可能排队长达数小时甚至被取消，判断结果请以 run 的 conclusion 为准；
 #   需要立刻要结果时用 workflow_dispatch 手动触发。
 concurrency:
-  group: instrumented-tests
-  cancel-in-progress: false
+  group: instrumented-tests-${{ github.event_name == 'pull_request' && github.ref || 'scheduled' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   emulator:
@@ -62,10 +62,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # 显式列出要跑的三个模块，**不要**用根级 `connectedDebugAndroidTest`：
+      # 显式列出要跑的模块，**不要**用根级 `connectedDebugAndroidTest`：
       # 根级会把 :benchmark 一并展开（com.android.test + experimentalProperties.self-instrumenting
       # + targetProjectPath=:app），宏基准与 Baseline Profile 在 CI 模拟器上既慢又不可归因，
       # 失败信息只有 "The process '/usr/bin/sh' failed with exit code 1"，看不出是哪个测试挂的。
+      #
+      # PR 只跑两个核心模块（:core:database 迁移/DAO、:core:android-platform Keystore），
+      # 定时与手动追加 :feature:home:impl。
       #
       # --continue：单模块失败后继续跑其余模块，一次 CI 拿全部失败项，避免「修一个冒一个」。
       # logcat：报告只写断言结果，崩溃 / ANR / 权限 / 时序问题必须看 logcat；模拟器销毁前抓一份。
@@ -88,7 +91,7 @@ jobs:
           # 连带 logcat.txt 也没生成）。
           # 用 if/else 而不是 `cmd; rc=$?`：若 shell 带 set -e，失败后会在取 $? 之前就退出。
           script: >-
-            if ./gradlew :core:database:connectedDebugAndroidTest :core:android-platform:connectedDebugAndroidTest :feature:home:impl:connectedDebugAndroidTest --stacktrace --continue; then rc=0; else rc=1; fi; adb logcat -d -v threadtime > logcat.txt 2>/dev/null || true; exit $rc
+            if [ "${{ github.event_name }}" = "pull_request" ]; then MODULES=":core:database:connectedDebugAndroidTest :core:android-platform:connectedDebugAndroidTest"; else MODULES=":core:database:connectedDebugAndroidTest :core:android-platform:connectedDebugAndroidTest :feature:home:impl:connectedDebugAndroidTest"; fi; if ./gradlew $MODULES --stacktrace --continue; then rc=0; else rc=1; fi; adb logcat -d -v threadtime > logcat.txt 2>/dev/null || true; exit $rc
 
       - name: Upload instrumented reports
         if: always()

@@ -2,8 +2,9 @@
 
 - **状态**：已接受（Accepted）
 - **归档日期**：2026-10-26
+- **修订**：v2（2026-12-22）事实勘误，决策不变；原文 §1–§8 保留不改写，与 §9 冲突处一律以 §9 为准
 - **适用范围**：`core:model` 及其所有消费方（domain / data-contract / data-repository / network / ui / feature）
-- **决策落点**：`docs/layering.md` §一、`dependencies-policy.md` §5、`ArchitectureTest` 规则 29
+- **决策落点**：`docs/layering.md` §一、`dependencies-policy.md` §5、`ArchitectureTest` 规则 29（另有规则 30，见 §9.5）
 
 ## 1. 决策
 
@@ -101,5 +102,64 @@
 |---|---|---|
 | 协议膨胀通道 | `core:model` 里可有 13 个零引用字段（`apkLink` 等），服务端加字段会直接进领域模型 | 字段瘦身是独立小 PR（本 ADR 不覆盖）；§5 条件 4 为膨胀设了 50% 死字段红线 |
 | 协议变更波及 UI | 服务端字段改名会直接影响 `ArticleFeedMapper` | 该文件是唯一翻译点，改动集中；补 json fixture 契约测试优于加 DTO 层 |
-| 稳定性配置需人工同步 | 新增 model 类若未登记进 `compose_stability_config.conf`，稳定性/强跳过策略会静默退化 | 现有插件只做「配置→源码」幽灵类检查，反向检查缺失——已登记为待办（见 [`improvement-backlog.md` §3](../improvement-backlog.md)），不在本 ADR 范围 |
+| 稳定性配置需人工同步 | 新增 model 类若未登记进 `compose_stability_config.conf`，稳定性/强跳过策略会静默退化 | `verifyComposeStabilityConfig` 做双向校验：配置中的类必须存在，`core/model` 中满足条件的稳定数据类必须登记；有意不登记的类见 `ComposeStabilityConfigValidator.defaultExcludedTypes`。语义误标（如把可变类登记为稳定）仍靠人工 review |
 | 语义双职 | 同一类同时承担 wire 形状与领域语义 | `Article` / `ArticleData` 的 KDoc 标注 wire 来源；出现语义冲突即命中 §5 条件 2 |
+
+## 9. 修订记录
+
+### 9.0 v2（2026-12-22）：事实勘误，决策结论不变
+
+核对依据：2026-12-22 仓库代码（HEAD `008f504b`）与配置。本节只更正与现状不符的引用、数字和措辞，不改变 §1 的决策与 §3 的方案否决结论。原文中下列陈述已被取代：§2 出处符号与白名单项数、§4 量化基线、§4 死字段数、§5 定标说明中的“13/36 ≈ 36%，未触发”、§6 引用的“163 处引用 / 63 文件”、§1.3 的“唯一允许的第二层模型”、§7 只列规则 29 的守卫描述。
+
+#### 9.1 依赖约束的出处与白名单（取代 §2 表格出处列与“9 项”）
+
+- `FragmjectAndroidDependencyGuardPlugin.CORE_ALLOWED_DEPENDENCIES` / `FEATURE_ALLOWED_CORE_DEPENDENCIES` 两个常量已不存在：2026-12-17 架构守卫单源化重构（`cdb164a6`）后，依赖白名单统一落在 `config/architecture-policy.json`（`coreBase`、`coreExceptions`、`featureAllowedCore`），由 `build-logic/.../ArchitecturePolicy.kt`（`ArchitecturePolicyLoader.RELATIVE_PATH = "config/architecture-policy.json"`）解析、`GuardRules.kt:77-97` 校验。
+- `feature:*:impl` → `core:*` 白名单当前为 **8 项**：`:core:designsystem`、`:core:domain`、`:core:image-editor`、`:core:model`、`:core:navigation-contract`、`:core:navigation-runtime`、`:core:ui`、`:core:webview`。
+- 约束结论仍然成立：`:core:domain`、`:core:data-contract` 的 `coreBase` 仍只有 `:core:model`；`featureAllowedCore` 仍不含 `:core:data-contract` / `:core:network`；`ArchitectureLayeringTest.kt:30` 规则 1 仍在。
+
+#### 9.2 引用量基线（取代 §4 数值、分布与 §6 引用话术中的旧数字）
+
+统计口径：`*.kt` 整词匹配 `\bArticle\b` / `\bArticleData\b`，排除 `build/`，含测试代码。
+
+| 指标 | 2026-10-26（原文） | 2026-12-22（现状） |
+|---|---|---|
+| `Article` | 163 行 / 63 文件 | **177 行 / 68 文件** |
+| `Article` 分布（行） | domain 10、data-repository 19、feature 24、ui 5、contract 1、network 1、model 3 | core 96（data-repository 42、domain 24、ui 14、database 6、model 6、data-contract 2、network 2）、feature 76、app 5 |
+| `ArticleData` | 36 行 / 6 文件 | **41 行 / 10 文件**（domain / feature 仍零引用） |
+| `Article` 字段总数 | 36 | 36（定义自 2026-10-27 后未改） |
+
+新增消费方：`core:database`（`HomeNavMapping.kt` 用 Gson 持久化 `List<Article>`）与 `:app`。量级结论（100+ 引用、60+ 文件）不变。
+
+#### 9.3 零引用字段统计纠偏（取代 §4“13 个死字段”与 §5 定标说明）
+
+原文的 13 个来自字段名全文匹配，会把其他类的同名字段（如 `Tree.visible`、`WebView host`、`OtpType.type`、`ProjectTreeEntity.courseId`、`AppDatabase` 建表 SQL 中的 `zan` 列）误计为引用，口径有缺陷。
+
+按生产代码对 `Article` 实例的实际成员读取重新统计：
+
+- **被读取的字段 15 个**：`author`、`shareUser`、`userId`、`id`、`title`、`desc`、`niceDate`、`link`、`chapterId`、`superChapterName`、`chapterName`、`envelopePic`、`fresh`、`top`、`collect`（集中在 `core/ui/.../ArticleFeedMapper.kt` 与 `Article.id` 的 key/缓存用法）。
+- **零引用字段 21 个**：原 13 个（`apkLink`、`audit`、`canEdit`、`descMd`、`niceShareDate`、`projectLink`、`publishTime`、`realSuperChapterId`、`selfVisible`、`shareDate`、`superChapterId`、`tags`、`viewType`）**加上** `banners`、`courseId`、`host`、`origin`、`prefix`、`type`、`visible`、`zan`。
+- 占比：**21/36 ≈ 58.3%**（原文记为 13/36 ≈ 36%，已过时）。
+
+**待拍板冲突**：58.3% 已越过 §5 条件 4 的 50% 比例线；但条件 4 还有第二子句“且已尝试字段瘦身 / UI 投影仍无法缓解”——字段瘦身尚未执行（`Article` 仍为 36 字段），UI 投影（`ArticleFeedMapper`）已存在但未移除死字段。因此本 ADR 不在此单方宣布“已触发”或“未触发”；需拍板：按 §5 条件 4 重开模型议题，还是先执行 §8 已定义为独立小 PR 的字段瘦身后再评估。
+
+#### 9.4 模型层次措辞（限定 §1.3 与 §2 推论）
+
+§1.3“唯一允许的第二层模型是 UI 模型”应限定为**协议模型范围内**。现状另外存在两类非协议模型，均不构成对 §1 决策的违反：
+
+- `core:database` 的持久化模型层（`UserEntity`、`ProjectTreeEntity` 等 + `toDomain` / `toEntity`，规则 30 KDoc 明确豁免 `*Entity`，与协议形状映射无关）；
+- `core:domain` 的本层值对象/状态（`OtpAccount`、`PetSettings`、`AlbumImage`、`DiagnosticsLog` 等，非服务端响应体复制）。
+
+#### 9.5 守卫与执行方式（补充 §7）
+
+- 除规则 29（`ArchitectureModelTest.kt:48`）外，已有规则 30（`ArchitectureModelTest.kt:71`，禁止在 `core:model` 之外声明同名模型类，用于拦截 §3 B2 的“原样复制”）。
+- Konsist 架构测试已拆分到 `ArchitectureModelTest` / `ArchitectureLayeringTest` 等文件，规则编号保持不变。
+- §7 其余锚点核对仍有效：`core/model/.../Article.kt:4` KDoc 链接、`.github/pull_request_template.md:11` 引 §5、`compose_stability_config.conf` 登记 `Article` / `ArticleData` / `ArticleTag`、`verifyComposeStabilityConfig` 双向校验（含 `ComposeStabilityConfigValidator.defaultExcludedTypes`）。
+
+#### 9.6 §5 触发条件现状一览（2026-12-22）
+
+| 条件 | 状态 |
+|---|---|
+| 1. 第二个协议源 | 未触发：单一 `BuildConfig.BASE_URL` + Retrofit，无 GraphQL / 多后端 |
+| 2. 字段语义冲突 | 未触发：`Article` 定义未变 |
+| 3. 物理隔离需求 | 未触发：`core:model` 无 publishing / maven-publish 配置 |
+| 4. 零引用字段占比 ≥ 50% | **比例线已越过（21/36 ≈ 58.3%），第二子句待拍板**；见 §9.3 |

@@ -10,8 +10,8 @@ if [[ "${CONFIRM_CLEAR_DATA:-}" != "yes" ]]; then
     exit 2
 fi
 
-PKG="com.example.fragment.project"
-ACT="com.example.fragmject.app.MainActivity"
+PKG="com.miaowmiaow.fragment.project"
+ACT="com.miaowmiaow.app.MainActivity"
 APK="${1:-app/build/outputs/apk/release/app-release.apk}"
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 BT="$(ls -d "$SDK"/build-tools/*/ | sort -V | tail -1)"

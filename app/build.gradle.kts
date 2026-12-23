@@ -1,8 +1,8 @@
 @file:Suppress("UnstableApiUsage")
 
-import com.example.fragmject.convention.FragmjectSecurityConfigExtension
-import com.example.fragmject.convention.loadConfigProperties
-import com.example.fragmject.convention.loadKeystoreProperties
+import com.miaowmiaow.convention.security.FragmjectSecurityConfigExtension
+import com.miaowmiaow.convention.loadConfigProperties
+import com.miaowmiaow.convention.loadKeystoreProperties
 
 
 plugins {
@@ -17,6 +17,15 @@ plugins {
 }
 
 val configProperties = loadConfigProperties()
+
+/**
+ * 崩溃信封与 mapping 归档共用的构建标识。
+ *
+ * CI / 正式手工发布必须显式传 `-PbuildId=<唯一标识>`（如完整 commit SHA）；
+ * 本地开发缺省为 `local`，归档任务会拒绝把 `local` 当作可还原的正式归档。
+ */
+val buildId: String = providers.gradleProperty("buildId").getOrElse("local").takeIf { it.isNotBlank() } ?: "local"
+val escapedBuildId: String = buildId.replace("\\", "\\\\").replace("\"", "\\\"")
 
 /**
  * 矩阵测试用的 ABI 覆盖（`-PmatrixAbi=x86_64`）。
@@ -46,7 +55,7 @@ configure<FragmjectSecurityConfigExtension> {
 
 
 android {
-    namespace = "com.example.fragmject.app"
+    namespace = "com.miaowmiaow.app"
 
     // 安全防护的 native（libappsecurity.so）随 :security 模块编译，app 只负责打包与 ABI 过滤，
     // 因此这里不再有 ndkVersion / externalNativeBuild（NDK 版本统一声明在根目录 config.properties，
@@ -68,9 +77,9 @@ android {
         manifestPlaceholders["app_name_value"] = "玩Android"
         // Application 入口：默认是真实实现；开壳时替换为壳类（壳类由 shell dex 提供）
         manifestPlaceholders["applicationName"] = if (dexShellEnabled) {
-            "com.example.shell.StubApplication"
+            "com.miaowmiaow.shell.StubApplication"
         } else {
-            "com.example.fragmject.app.FragmjectApplication"
+            "com.miaowmiaow.app.FragmjectApplication"
         }
         // 矩阵测试专用：打开 PLT/GOT 检测（默认关，见 SecurityCheck.PLT_HOOK 的说明）。
         // 只在 -PenablePltCheck=true 时为 true，正式产物恒为 false。
@@ -79,6 +88,7 @@ android {
             "ENABLE_PLT_CHECK",
             providers.gradleProperty("enablePltCheck").map(String::toBoolean).getOrElse(false).toString(),
         )
+        buildConfigField("String", "BUILD_ID", "\"$escapedBuildId\"")
         // 签名来源由 `fragmject.security.config` 校验（生产变体缺失时构建失败）；
         // 期望摘要由 :security 编译进 native，不再注入 BuildConfig。
     }
@@ -143,6 +153,7 @@ dependencies {
     // 运行期安全防护库（H7 阶段二：已从 app/security 搬到顶层 :security）
     implementation(project(":security"))
     implementation(project(":core:data-repository"))
+    implementation(project(":core:diagnostics"))
     implementation(project(":core:database"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:domain"))
@@ -154,10 +165,12 @@ dependencies {
     // 其他 core/feature 模块不得依赖 :app，因此 feature 无法引用它。
     // feature:*:impl —— 组合根聚合 NavContent / Hilt 入口
     implementation(project(":feature:article:impl"))
-    implementation(project(":feature:authenticator:impl"))
+    implementation(project(":feature:otp:impl"))
     implementation(project(":feature:auth:impl"))
+    implementation(project(":feature:calendar:impl"))
     implementation(project(":feature:collection:impl"))
     implementation(project(":feature:demo:impl"))
+    implementation(project(":feature:diagnostics:impl"))
     implementation(project(":feature:home:impl"))
     implementation(project(":feature:search:impl"))
     implementation(project(":feature:user:impl"))
@@ -165,10 +178,12 @@ dependencies {
     // feature:*:api —— 组合根要用各 feature 的 NavKey 装配导航图（AppNavGraph / DeepLinkMatchers /
     // AppNavigators），必须显式声明：impl 侧已降为 implementation，不再传递，删掉任一条即编译失败
     implementation(project(":feature:article:api"))
-    implementation(project(":feature:authenticator:api"))
+    implementation(project(":feature:otp:api"))
     implementation(project(":feature:auth:api"))
+    implementation(project(":feature:calendar:api"))
     implementation(project(":feature:collection:api"))
     implementation(project(":feature:demo:api"))
+    implementation(project(":feature:diagnostics:api"))
     implementation(project(":feature:home:api"))
     implementation(project(":feature:search:api"))
     implementation(project(":feature:user:api"))
@@ -208,8 +223,4 @@ dependencies {
     testImplementation(libs.kotlinx.serialization.json)
     testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
-
-    // AppNavGraph.stableEntryContentKey 使用 KClass.objectInstance（kotlin-reflect），
-    // 不是未使用依赖：删除后编译warning、运行时 object NavKey 会缺反射实现
-    implementation(kotlin("reflect"))
 }

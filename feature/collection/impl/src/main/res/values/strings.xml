@@ -17,6 +17,5 @@
     <string name="collection_share_rule_5">5. 由于本站为个人开发与维护，会尽力保证24小时内审核，当然有可能哪天太累，会延期，请保持佛系...</string>
     <string name="collection_share_title_required">文章标题不能为空</string>
     <string name="collection_share_link_required">文章链接不能为空</string>
-    <string name="collection_share_success">分享成功</string>
     <string name="collection_share_failed_default">分享失败，请重试</string>
 </resources>

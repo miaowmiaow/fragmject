@@ -135,11 +135,13 @@ collectionNavigator.openMyCollect()
 `rememberSaveable flowReset` 区分「新流程 / 流程内返回」，键不稳定 → 重建后回到选择器被当成新流程
 → `reset()` 把刚恢复的选中态又清空。
 
-对策在组合根 `AppNavGraph`：注册 entry 时传入 `clazzContentKey = ::stableEntryContentKey`——
-单例 key 用类名（本身即唯一、跨进程稳定），带参数的 key 保持库默认的结构化字符串
-（**不能**退化成类名，否则同类的多个路由会共用同一份保存状态）。
+对策在组合根 `AppNavGraph`：注册 entry 时传入 `clazzContentKey = ::stableEntryContentKey`
+（实现见 `app/src/main/java/com/example/fragmject/app/navigation/StableEntryContentKey.kt`）——
+实现 `SingletonNavKey` 标记接口的单例 key 用类名（本身即唯一、跨进程稳定），带参数的 key
+保持「结构化 `toString()` + 类名」（**不能**退化成类名，否则同类的多个路由会共用同一份保存状态）。
 
-> 新增 `object` NavKey 时不需要额外操作（组合根统一处理）；但**不要**在 feature 里自行调用
+> 新增 `object` NavKey 时必须同时实现 `SingletonNavKey`（定义在 `core:navigation-contract`），
+> 否则会退化成不稳定的 `Any.toString()` 键；但**不要**在 feature 里自行调用
 > `addEntryProvider` / `entry(...)` 绕过 `NavContentRegistry`，那样会拿不到这个稳定的 contentKey。
 
 ### 4.2 恢复后 UI 依赖的状态，必须能自己重建

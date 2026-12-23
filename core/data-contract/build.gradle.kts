@@ -3,7 +3,7 @@ plugins {
 }
 
 // 模块名含连字符，defaultNamespace 已将其归一化为 `core.data.contract`，
-// 与代码包名 `com.example.fragmject.core.data.contract` 保持一致，无需显式声明。
+// 与代码包名 `com.miaowmiaow.core.data.contract` 保持一致，无需显式声明。
 
 dependencies {
     api(project(":core:model"))

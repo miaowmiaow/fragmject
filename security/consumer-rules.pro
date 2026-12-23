@@ -7,10 +7,10 @@
 #    否则会被 R8 删掉，导致 RegisterNatives 失败（实测踩过）。
 
 # 1) JNI 桥：类名 + 构造器 + load() + 全部 native 方法
--keepclasseswithmembernames class com.example.security.SecurityNative {
+-keepclasseswithmembernames class com.miaowmiaow.security.SecurityNative {
     native <methods>;
 }
--keepclassmembers class com.example.security.SecurityNative {
+-keepclassmembers class com.miaowmiaow.security.SecurityNative {
     <init>(java.lang.String, java.lang.String);
     public boolean load();
     native <methods>;

@@ -1,0 +1,83 @@
+package com.miaowmiaow.core.database.di
+
+import com.miaowmiaow.core.data.contract.home.HomeNavLocalDataSource
+import com.miaowmiaow.core.data.contract.home.HotKeyLocalDataSource
+import com.miaowmiaow.core.data.contract.settings.KeyValueLocalDataSource
+import com.miaowmiaow.core.data.contract.home.ProjectTreeLocalDataSource
+import com.miaowmiaow.core.data.contract.home.SystemTreeLocalDataSource
+import com.miaowmiaow.core.data.contract.user.UserLocalDataSource
+import com.miaowmiaow.core.domain.repository.HistoryRepository
+import com.miaowmiaow.core.domain.repository.OtpAccountRepository
+import com.miaowmiaow.core.domain.repository.ScheduleRepository
+import com.miaowmiaow.core.domain.repository.ThemeRepository
+import com.miaowmiaow.core.database.local.CacheLocalDataSourceImpl
+import com.miaowmiaow.core.database.local.HistoryLocalDataSourceImpl
+import com.miaowmiaow.core.database.local.KeyValueLocalDataSourceImpl
+import com.miaowmiaow.core.database.local.OtpAccountRepositoryImpl
+import com.miaowmiaow.core.database.local.ScheduleLocalDataSourceImpl
+import com.miaowmiaow.core.database.local.ThemeLocalDataSourceImpl
+import com.miaowmiaow.core.database.local.UserLocalDataSourceImpl
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+/**
+ * 本地数据源的 Hilt 绑定。
+ *
+ * 其余 5 个（HomeNav/HotKey/ProjectTree/SystemTree/User）绑定到 data-contract 本地端口，
+ * 再由 data-repository 实现 domain 端口。
+ *
+ * 白名单例外 4 个（History/Schedule/Theme/OtpAccount）是零逻辑链，database 直接实现
+ * domain 端口、不写中间透传层，故这里同时出现两类绑定。白名单由架构测试规则 18
+ * （`core database only implements whitelisted domain ports`）锁定，新增需评审。
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class LocalDataSourceModule {
+
+    @Binds
+    @Singleton
+    abstract fun bindHistoryRepository(impl: HistoryLocalDataSourceImpl): HistoryRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindHomeNavLocalDataSource(impl: CacheLocalDataSourceImpl): HomeNavLocalDataSource
+
+    @Binds
+    @Singleton
+    abstract fun bindSystemTreeLocalDataSource(impl: CacheLocalDataSourceImpl): SystemTreeLocalDataSource
+
+    @Binds
+    @Singleton
+    abstract fun bindThemeRepository(impl: ThemeLocalDataSourceImpl): ThemeRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindScheduleRepository(impl: ScheduleLocalDataSourceImpl): ScheduleRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindHotKeyLocalDataSource(impl: CacheLocalDataSourceImpl): HotKeyLocalDataSource
+
+    @Binds
+    @Singleton
+    abstract fun bindProjectTreeLocalDataSource(impl: CacheLocalDataSourceImpl): ProjectTreeLocalDataSource
+
+    @Binds
+    @Singleton
+    abstract fun bindUserLocalDataSource(impl: UserLocalDataSourceImpl): UserLocalDataSource
+
+    @Binds
+    @Singleton
+    abstract fun bindOtpAccountRepository(
+        impl: OtpAccountRepositoryImpl,
+    ): OtpAccountRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindKeyValueLocalDataSource(
+        impl: KeyValueLocalDataSourceImpl,
+    ): KeyValueLocalDataSource
+}

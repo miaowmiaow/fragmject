@@ -1,4 +1,4 @@
-import com.example.fragmject.convention.loadConfigProperties
+import com.miaowmiaow.convention.loadConfigProperties
 
 plugins {
     id("fragmject.android.library")

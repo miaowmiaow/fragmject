@@ -25,8 +25,8 @@
     },
     ":core:data-repository": {
       "gate": 79.0,
-      "measured": 81.5,
-      "note": "2026-12-17 补测后实测"
+      "measured": 83.1,
+      "note": "2026-12-22 新增诊断仓储实现与单测后重测（原 81.5）"
     },
     ":core:domain": {
       "gate": 94.0,
@@ -42,6 +42,11 @@
       "gate": 58.0,
       "measured": 60.1,
       "note": "映射 / LocalDataSource / KV 可测；Keystore 与迁移属设备 / 长链"
+    },
+    ":core:diagnostics": {
+      "gate": 86.0,
+      "measured": 88.4,
+      "note": "2026-12-22 首次登记并校准：脱敏/编解码/存储配额/处理链/退出信息/轨迹清洗有 JVM+Robolectric 单测；AndroidExitInfoSource 设备读取与初始化接线未计入单测"
     },
     ":core:webview": {
       "gate": 19.0,
@@ -72,19 +77,29 @@
       "gate": 98.0,
       "note": "2026-12-17 重校后锁定"
     },
-    ":feature:authenticator:impl": {
+    ":feature:otp:impl": {
       "gate": 62.0,
-      "measured": 64.2,
-      "note": "2026-12-19 扫码并入后重校（原 83/85.4）：扫码容器/绘制/ML Kit 属设备侧代码，JVM 可测部分占比下降"
+      "measured": 64.7,
+      "note": "2026-12-19 扫码并入后重校（原 83/85.4）；2026-12-22 模块由 feature:authenticator 更名为 otp 并重测"
+    },
+    ":feature:calendar:impl": {
+      "gate": 97.0,
+      "measured": 99.0,
+      "note": "2026-12-22 拆分自 feature:demo 后首次校准：日历模型/农历/ViewModel 单测覆盖高，仅视觉基线不参与分母"
     },
     ":feature:collection:impl": {
       "gate": 98.0,
       "note": "2026-12-17 重校后锁定"
     },
     ":feature:demo:impl": {
-      "gate": 88.0,
-      "measured": 90.7,
-      "note": "2026-12-17 补测重校"
+      "gate": 13.0,
+      "measured": 14.9,
+      "note": "2026-12-22 日历拆出后重校（原 88/90.7）：仅剩演示页与 Photo，逻辑分母大幅缩减"
+    },
+    ":feature:diagnostics:impl": {
+      "gate": 91.0,
+      "measured": 92.9,
+      "note": "2026-12-22 拆分自 feature:user 后首次校准：DiagnosticsViewModel 单测覆盖，UI 按后缀排除"
     },
     ":feature:home:impl": {
       "gate": 82.0,
@@ -102,7 +117,7 @@
     ":feature:user:impl": {
       "gate": 95.0,
       "measured": 97.6,
-      "note": "2026-12-17 补测重校"
+      "note": "2026-12-22 诊断页迁出后重测（原 96.6）"
     }
   },
   "aggregates": [
@@ -111,8 +126,8 @@
       "label": "feature 逻辑层（汇总）",
       "selector": ":feature:*:impl",
       "gate": 79.0,
-      "measured": 81.2,
-      "note": "2026-12-19 扫码并入 authenticator 后 feature 汇总重校 81.2%"
+      "measured": 81.7,
+      "note": "2026-12-22 日历/诊断拆分与 otp 更名后汇总重校 81.7%"
     }
   ]
 }

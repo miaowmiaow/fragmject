@@ -1,9 +1,9 @@
-import com.example.fragmject.convention.FragmjectSecurityConfigExtension
-import com.example.fragmject.convention.FRAGMJECT_JAVA_VERSION
-import com.example.fragmject.convention.configureUnitTestCoverage
-import com.example.fragmject.convention.loadConfigProperties
-import com.example.fragmject.convention.loadKeystoreProperties
-import com.example.fragmject.convention.resolveSecurityCertDigest
+import com.miaowmiaow.convention.security.FragmjectSecurityConfigExtension
+import com.miaowmiaow.convention.FRAGMJECT_JAVA_VERSION
+import com.miaowmiaow.convention.configureUnitTestCoverage
+import com.miaowmiaow.convention.loadConfigProperties
+import com.miaowmiaow.convention.loadKeystoreProperties
+import com.miaowmiaow.convention.security.resolveSecurityCertDigest
 import java.nio.file.Files
 import java.util.zip.ZipFile
 
@@ -64,7 +64,7 @@ val expectedSigDigest: String = run {
  *   （规则在 `consumer-rules.pro` 里，随 AAR 自动合并）。
  */
 android {
-    namespace = "com.example.security"
+    namespace = "com.miaowmiaow.security"
     // 库自身声明，不读宿主配置
     compileSdk = libCompileSdk
 
@@ -200,16 +200,16 @@ object PublicApiDumper {
             // 内部实现一改基线就抖动，反而掩盖真正的破坏性变更。
             // 新增对外类型时必须同步这里（这本身就是一次「有意识公开」的动作）。
             val publicApiTypes = setOf(
-                "com.example.security.SecurityGuard",
-                "com.example.security.SecurityConfig",
-                "com.example.security.SecurityHit",
-                "com.example.security.SecurityEvent",
-                "com.example.security.Severity",
-                "com.example.security.Action",
-                "com.example.security.SecurityCheck",
-                "com.example.security.SecurityEventSink",
-                "com.example.security.ThrottledEventSink",
-                "com.example.security.FilteredEventSink",
+                "com.miaowmiaow.security.SecurityGuard",
+                "com.miaowmiaow.security.SecurityConfig",
+                "com.miaowmiaow.security.SecurityHit",
+                "com.miaowmiaow.security.SecurityEvent",
+                "com.miaowmiaow.security.Severity",
+                "com.miaowmiaow.security.Action",
+                "com.miaowmiaow.security.SecurityCheck",
+                "com.miaowmiaow.security.SecurityEventSink",
+                "com.miaowmiaow.security.ThrottledEventSink",
+                "com.miaowmiaow.security.FilteredEventSink",
             )
             val classNames = ZipFile(classesJar).use { zip ->
                 zip.entries().asSequence()

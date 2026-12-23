@@ -1,0 +1,46 @@
+plugins {
+    id("fragmject.android.library")
+    id("fragmject.android.compose")
+    id("fragmject.android.hilt")
+    id("fragmject.test.roborazzi")
+}
+
+android {
+    testOptions {
+        // CalendarViewModel 在落盘失败分支调用 android.util.Log.e，JVM 单测默认会抛
+        // "Method not mocked"；让 android.jar 的 mock 方法返回默认值（与 feature:home:impl 一致）。
+        unitTests.isReturnDefaultValues = true
+        // 日历的视觉基线：Robolectric 渲染 Compose 需要 android 资源
+        unitTests.isIncludeAndroidResources = true
+    }
+}
+
+dependencies {
+    // JSR-330 注解（@Inject/@Singleton）显式声明，禁止依赖传递
+    implementation(libs.javax.inject)
+    // 组合根 :app 显式声明 :feature:calendar:api（见 dependencies-policy.md §6.5）。
+    implementation(project(":feature:calendar:api"))
+
+    implementation(project(":core:designsystem"))
+    implementation(project(":core:ui"))
+    implementation(project(":core:domain"))
+    implementation(project(":core:navigation-runtime"))
+    implementation(project(":core:navigation-contract"))
+
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.ktx)
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.hilt.lifecycle.viewmodel.compose)
+    implementation(libs.kotlinx.coroutines)
+
+    testImplementation(libs.junit)
+    testImplementation(project(":core:testing"))
+    testImplementation(libs.kotlinx.coroutines.test)
+    // 视觉基线：Roborazzi + Robolectric 在 JVM 上渲染 Compose（见 DayContentScreenshotTest）
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.compose.ui.test.manifest)
+}

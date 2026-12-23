@@ -227,13 +227,13 @@
 # 这些接口是 retrofit.create() 的返回类型：契约被合并进 internal Service 接口后，
 # 调用点的 checkcast 会被 R8 判定为必然失败并优化成 `throw new ClassCastException()`，
 # 表现为 release 包启动即崩（NetworkModule.provideUserRemoteDataSource）。
--keep interface com.example.fragmject.core.data.contract.remote.** { *; }
+-keep interface com.miaowmiaow.core.data.contract.remote.** { *; }
 
 # Retrofit 服务接口（core:network 的 internal Service）必须整体保留。
 # 接口方法经动态 Proxy 调用，R8 看不到调用关系；上面的 allowshrinking 规则会把这些
 # 带 @GET/@POST 的覆写方法裁掉，运行时 Retrofit 只能解析到 data-contract 父接口里
 # 无注解的方法，抛 "HTTP method annotation is required ... for method XxxRemoteDataSource.yyy"。
--keep,allowobfuscation interface com.example.fragmject.core.network.service.** { *; }
+-keep,allowobfuscation interface com.miaowmiaow.core.network.service.** { *; }
 
 # With R8 full mode generic signatures are stripped for classes that are not
 # kept. Suspend functions are wrapped in continuations where the type argument
@@ -249,22 +249,22 @@
 
 # ============================== 业务数据模型保护 ==============================
 # 1) Gson 反序列化目标：core:model 下所有 Bean（Article / Banner / User / Tree / HotKey ...）
--keep class com.example.fragmject.core.model.** { *; }
--keep interface com.example.fragmject.core.model.** { *; }
+-keep class com.miaowmiaow.core.model.** { *; }
+-keep interface com.miaowmiaow.core.model.** { *; }
 # 1.1) 嵌套类（如 Article$Tag、Coin$CoinInfoBean）在 R8 fullMode 下也需要保留
--keepclassmembers class com.example.fragmject.core.model.** { *; }
+-keepclassmembers class com.miaowmiaow.core.model.** { *; }
 
 # 2) Room 实体 / DAO / Database：注解处理器生成代码会反射访问字段名
--keep class com.example.fragmject.core.database.** { *; }
--keep interface com.example.fragmject.core.database.** { *; }
+-keep class com.miaowmiaow.core.database.** { *; }
+-keep interface com.miaowmiaow.core.database.** { *; }
 -keep @androidx.room.Entity class * { *; }
 -keep @androidx.room.Dao class * { *; }
 -keep @androidx.room.Database class * { *; }
 -keep class * extends androidx.room.RoomDatabase { *; }
 
 # 3) HttpResponse 框架：基类与所有子类（带泛型 data 字段）
--keep public class com.example.fragmject.core.data.contract.model.HttpResponse { *; }
--keep public class * extends com.example.fragmject.core.data.contract.model.HttpResponse { *; }
+-keep public class com.miaowmiaow.core.data.contract.model.HttpResponse { *; }
+-keep public class * extends com.miaowmiaow.core.data.contract.model.HttpResponse { *; }
 
 # ============================== kotlinx.serialization ==============================
 # AppNavGraph.kt 使用 @Serializable 配合 Compose Navigation typed routes。

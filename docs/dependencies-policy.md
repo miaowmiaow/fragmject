@@ -166,9 +166,9 @@
 | 分组 | 模块 |
 |---|---|
 | core 聚合（`appAggregates`） | `:core:data-repository`、`:core:database`、`:core:designsystem`、`:core:domain`、`:core:navigation-contract`、`:core:navigation-runtime`、`:core:network` |
-| core 能力型（§6.6 登记） | `:core:webview` |
-| feature impl | `:feature:article:impl`、`:feature:auth:impl`、`:feature:authenticator:impl`、`:feature:collection:impl`、`:feature:demo:impl`、`:feature:home:impl`、`:feature:picture:impl`、`:feature:search:impl`、`:feature:user:impl` |
-| feature api | `:feature:article:api`、`:feature:auth:api`、`:feature:authenticator:api`、`:feature:collection:api`、`:feature:demo:api`、`:feature:home:api`、`:feature:picture:api`、`:feature:search:api`、`:feature:user:api` |
+| core 能力型（§6.6 登记） | `:core:diagnostics`、`:core:webview` |
+| feature impl | `:feature:article:impl`、`:feature:auth:impl`、`:feature:calendar:impl`、`:feature:collection:impl`、`:feature:demo:impl`、`:feature:diagnostics:impl`、`:feature:home:impl`、`:feature:otp:impl`、`:feature:picture:impl`、`:feature:search:impl`、`:feature:user:impl` |
+| feature api | `:feature:article:api`、`:feature:auth:api`、`:feature:calendar:api`、`:feature:collection:api`、`:feature:demo:api`、`:feature:diagnostics:api`、`:feature:home:api`、`:feature:otp:api`、`:feature:picture:api`、`:feature:search:api`、`:feature:user:api` |
 | 其他 | `:security` |
 
 **`feature:*:impl` → `core:*` 白名单（`featureAllowedCore`）**
@@ -185,9 +185,10 @@
 |---|---|---|
 | `:core:android-platform` | — | — |
 | `:core:data-contract` | `:core:model` | — |
-| `:core:data-repository` | `:core:android-platform`、`:core:data-contract`、`:core:domain`、`:core:model` | — |
+| `:core:data-repository` | `:core:android-platform`、`:core:data-contract`、`:core:diagnostics`、`:core:domain`、`:core:model` | — |
 | `:core:database` | `:core:android-platform`、`:core:data-contract`、`:core:domain`（登记例外）、`:core:model` | 含 1 条登记例外，见 §6.6 |
 | `:core:designsystem` | — | — |
+| `:core:diagnostics` | — | — |
 | `:core:domain` | `:core:model` | — |
 | `:core:image-editor` | `:core:android-platform`、`:core:domain` | — |
 | `:core:model` | — | — |
@@ -212,7 +213,7 @@
 **B. 源码与 API 回归规则** — `app/src/test/.../architecture/`（按主题拆分为 `ArchitectureLayeringTest` / `ArchitecturePlatformApiTest` / `ArchitectureUiContractTest` / `ArchitectureModelTest` / `ArchitectureGuardTest`，共享逻辑在 `ArchitectureSupport`），含 Konsist import 检查、公开 WebView 容器参数检查与选择器守卫
 运行：`./gradlew :app:testDebugUnitTest --tests "*Architecture*"`
 
-规则 1–7（分层方向）、8–11（Android framework 白名单/黑名单）、**12（feature 不得依赖数据平台与数据实现）**、**13（`android.webkit.*` 仅限 `core:webview`）**、**14（feature 内必须使用 `hiltViewModel()`）**、**15（`CookieStore` 实现仅限 `core:webview`）**、16（feature api 仅依赖导航契约）、17（database 领域端口例外白名单）、**18/19（业务成功码与 `runCatching`）**、**20（导航契约完整接入：方法禁止默认实现 + `Navigators` 字段/`noop()`/app 实现必须齐全）**、**21（`:app` 不得引用数据实现层，白名单登记制）**、**22（`core:designsystem` 不得 import 任何项目内模块，只放颜色/间距/主题）**、**23（UI 层 `core:ui` / `app/pet` 不得下探 data/network/database）**、**24（`feature:*:impl` 不得硬编码 `Color(0x...)`，见 §6.7）**、**31（`coreExceptions` 与 §6.6 双向一致）**、**31b（`app` → `core:*` 的能力型边必须在 §6.6 登记，聚合边除外）**、**34（CameraX / ML Kit 仅限 `feature:authenticator:impl` 的 `scanner` 子包）**，以及公开 WebView 容器参数回归检查与 `boundary selectors match real files`（防止选择器写错导致规则空转）。规则 31 / 31b 从单一数据源 `config/architecture-policy.json` 读取矩阵，不再解析守卫源码文本。
+规则 1–7（分层方向）、8–11（Android framework 白名单/黑名单）、**12（feature 不得依赖数据平台与数据实现）**、**13（`android.webkit.*` 仅限 `core:webview`）**、**14（feature 内必须使用 `hiltViewModel()`）**、**15（`CookieStore` 实现仅限 `core:webview`）**、16（feature api 仅依赖导航契约）、17（database 领域端口例外白名单）、**18/19（业务成功码与 `runCatching`）**、**20（导航契约完整接入：方法禁止默认实现 + `Navigators` 字段/`noop()`/app 实现必须齐全）**、**21（`:app` 不得引用数据实现层，白名单登记制）**、**22（`core:designsystem` 不得 import 任何项目内模块，只放颜色/间距/主题）**、**23（UI 层 `core:ui` / `app/pet` 不得下探 data/network/database）**、**24（`feature:*:impl` 不得硬编码 `Color(0x...)`，见 §6.7）**、**31（`coreExceptions` 与 §6.6 双向一致）**、**31b（`app` → `core:*` 的能力型边必须在 §6.6 登记，聚合边除外）**、**34（CameraX / ML Kit 仅限 `feature:authenticator:impl` 的 `scanner` 子包）**、**35（分层守卫同样覆盖不写 import、直接用全限定名的跨文件引用）**，以及公开 WebView 容器参数回归检查与 `boundary selectors match real files`（防止选择器写错导致规则空转）。规则 31 / 31b 从单一数据源 `config/architecture-policy.json` 读取矩阵，不再解析守卫源码文本。
 
 > Gradle 守卫与 Konsist 互补：`implementation(project(...))` 不产生 import 时 Konsist 感知不到；反之 Gradle 看不到源码内的越界引用。二者必须同时维护。
 
@@ -235,6 +236,7 @@
 | `core:testing` 依赖 `core:domain` | `config/architecture-policy.json` `coreExceptions` | 共享认证测试 fake 需要领域端口类型（AuthGateway / UserRepository / CookieStore）；只被 testImplementation 消费，不进生产包 |
 | `core:ui` 依赖 `core:domain` | `config/architecture-policy.json` `coreExceptions` | CollectInteraction 引用 domain 的 CollectState 契约；业务文案/图标必须参数化可覆盖（ArticleFeedLabels / FeedCard），不得下探 data-repository / network / database |
 | `core:ui` 依赖 `core:model` | `config/architecture-policy.json` `coreExceptions` | ArticleFeedMapper 展示领域模型；只允许这一条例外边，不得下探 data-repository / network / database |
+| `app` → `core:diagnostics` | `config/architecture-policy.json` `appCapabilityReasons` | 组合根在 Application.attachBaseContext 早期安装崩溃处理器并延后触发本地维护；不走 Hilt 聚合，故不放入 appAggregates 白名单 |
 | `app` → `core:webview` | `config/architecture-policy.json` `appCapabilityReasons` | 组合根在 Application.onCreate 调用一次 webViewPool.install(debuggable) 完成装配（调试开关、预热、onTrimMemory/onLowMemory 回收由池内自管）；install() 是直接调用能力而非 Hilt 装配，故不放入 appAggregates 白名单 |
 <!-- END:GENERATED dependency-exceptions -->
 
@@ -356,6 +358,10 @@ core:domain → domain:content   （文章 / 收藏 / 搜索 / 积分）
   `.../feature/authenticator/scanner/` 路径强制，认证器其余代码与其它 feature 不得直接引入；
 - 2026-12 起 `image-editor` 的会话编排收敛到 `ImageEditorSession`（唯一入口）：保存、裁剪合成、
   贴纸解码、释放时机都在引擎内，`feature/picture/impl` 只保留产品外壳；`ImageSaveCoordinator` 收为 `internal`。
+
+> `core:diagnostics` **不属于引擎模块**：它是无 Hilt / 无网络 / 无 Room 的进程级诊断能力（崩溃捕获、系统退出补盲、脱敏落盘），
+> 由 `:app` 在 `attachBaseContext` 早期直接装配（经 `appCapabilityReasons` 登记），`core:data-repository` 承载 `DiagnosticsRepository` 实现；
+> 详见 [`crash-observability.md`](./crash-observability.md)。
 
 ### 6.11 变更 checklist
 

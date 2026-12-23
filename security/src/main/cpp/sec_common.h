@@ -159,7 +159,7 @@ constexpr auto kProcSelfStatus = XorString("/proc/self/status");
 constexpr auto kTracerPidKey = XorString("TracerPid:");
 constexpr auto kLibcSo = XorString("libc.so");
 constexpr auto kTextSection = XorString(".text");
-constexpr auto kSecurityNativeClass = XorString("com/example/security/SecurityNative");
+constexpr auto kSecurityNativeClass = XorString("com/miaowmiaow/security/SecurityNative");
 constexpr auto kRodataSection = XorString(".rodata");
 
 // Frida 线程名

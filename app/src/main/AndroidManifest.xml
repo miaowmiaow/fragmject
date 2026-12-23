@@ -47,7 +47,7 @@
             android:value="${app_channel_value}" />
 
         <activity
-            android:name="com.example.fragmject.app.MainActivity"
+            android:name="com.miaowmiaow.app.MainActivity"
             android:configChanges="keyboard|keyboardHidden|screenSize|fontScale|density|orientation"
             android:exported="true"
             android:launchMode="singleTask"
@@ -64,7 +64,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data
-                    android:host="com.example.fragment.project"
+                    android:host="com.miaowmiaow.fragment.project"
                     android:scheme="fragmject" />
             </intent-filter>
         </activity>

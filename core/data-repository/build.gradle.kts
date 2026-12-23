@@ -20,6 +20,7 @@ dependencies {
     implementation(libs.javax.inject)
     implementation(project(":core:domain"))
     implementation(project(":core:android-platform"))
+    implementation(project(":core:diagnostics"))
     implementation(project(":core:data-contract"))
     implementation(project(":core:model"))
     implementation(libs.androidx.paging.common)

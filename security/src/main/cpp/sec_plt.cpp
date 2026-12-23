@@ -2,6 +2,8 @@
 
 #include "sec_common.h"
 #include "sec_jni.h"
+#include <algorithm>
+#include <iterator>
 
 namespace {
 
@@ -46,13 +48,9 @@ bool isSensitiveImportBounded(const char *name, std::size_t maxLen) {
             "getpid", "syscall",
     };
     const std::size_t len = strnlen(name, maxLen);
-    for (const char *candidate : kNames) {
-        const std::size_t candidateLen = std::strlen(candidate);
-        if (len == candidateLen && std::memcmp(name, candidate, len) == 0) {
-            return true;
-        }
-    }
-    return false;
+    return std::any_of(std::begin(kNames), std::end(kNames), [name, len](const char *candidate) {
+        return std::strlen(candidate) == len && std::memcmp(name, candidate, len) == 0;
+    });
 }
 
 

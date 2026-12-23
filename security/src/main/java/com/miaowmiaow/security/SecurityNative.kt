@@ -61,7 +61,7 @@ internal interface NativeChecks {
     fun hardenProcess(): Int
 
     /**
-     * GOT/PLT 劫持检测：比对导入函数指针与 [dlsym] 结果。
+     * GOT/PLT 劫持检测：比对导入函数指针与 `dlsym` 结果。
      *
      * @return 被劫持条目数（0=干净）；-1=无法解析（不启用，放行）
      */
@@ -105,7 +105,11 @@ internal interface NativeChecks {
  *
  * 失败语义：`JNI_OnLoad` 返回 `JNI_ERR` 时 `System.loadLibrary` 抛 `UnsatisfiedLinkError`，
  * 由 [load] 捕获并置 `available = false`，后续检测自动走 JVM 降级路径。
+ *
+ * IDE 检查：native 方法动态注册后 C++ 侧不存在 `Java_...` 静态符号，
+ * IDE 的「找不到对应 JNI 函数」（KotlinJniMissingFunction）属于预期误报，故在类上抑制。
  */
+@Suppress("KotlinJniMissingFunction")
 internal class SecurityNative(
     /** 系统解压后的 native 目录（`applicationInfo.nativeLibraryDir`）；壳场景下用于兜底加载。 */
     private val nativeLibraryDir: String? = null,

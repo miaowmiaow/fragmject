@@ -51,7 +51,11 @@ int countThreadSignals() {
         if (entry->d_name[0] == '.') {
             continue;
         }
-        const std::string path = taskRoot + entry->d_name + commName;
+        std::string path;
+        path.reserve(taskRoot.size() + std::strlen(entry->d_name) + commName.size());
+        path += taskRoot;
+        path += entry->d_name;
+        path += commName;
         FILE *fp = fopen(path.c_str(), "r");
         if (fp == nullptr) {
             continue;
@@ -92,7 +96,7 @@ int countFileSignals() {
             lit::kLinjector.str(),
             lit::kReFridaServer.str(),
     };
-    // 目录名同样用 XS 混淆：明文的 "/data/local/tmp" 也是检测逻辑的指纹
+    // 目录名同样用 XorString 混淆：明文的 "/data/local/tmp" 也是检测逻辑的指纹
     static const std::string kDirs[] = {lit::kProcFd.str(), lit::kDataLocalTmp.str()};
 
     int hits = 0;
@@ -104,7 +108,11 @@ int countFileSignals() {
             // 目录的 x 位允许解析具体路径，所以这条兜底在真机上有效（实测）。
             // 覆盖范围：精确同名文件；带版本号的文件名（frida-server-17.x-...）不在此列。
             for (const auto &sig : kSignatures) {
-                const std::string probe = dirPath + "/" + sig;
+                std::string probe;
+                probe.reserve(dirPath.size() + sig.size() + 1);
+                probe += dirPath;
+                probe += "/";
+                probe += sig;
                 if (access(probe.c_str(), F_OK) == 0) {
                     SEC_LOGD("%s", lit::kLogFridaFile.str().c_str());
                     ++hits;
@@ -144,7 +152,7 @@ int countFileSignals() {
  * @return 命中的路径数（>=0）。
  */
 int countRootFiles() {
-    // 路径表必须 XS 混淆：明文写在 .rodata 里，`strings` 一眼就能看出检测了哪些 su/Magisk 路径
+    // 路径表必须经 XorString 混淆：明文写在 .rodata 里，`strings` 一眼就能看出检测了哪些 su/Magisk 路径
     static const std::string kPaths[] = {
             // su 二进制
             lit::kSuSystemBin.str(),

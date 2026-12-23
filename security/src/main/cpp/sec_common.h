@@ -17,8 +17,8 @@
 //
 // 同时：
 //   - 特征字符串（Frida 线程名/落地文件、su 与 Magisk 路径）集中在 native，Java 层已清零；
-//     但 `XS(...)` 宏只在运行期构造临时对象，编译器仍会保留字面量——见 [XorString] 的
-//     「重要限制」说明，`strings` 仍能看到明文，这是已知待优化项；
+//     敏感字符串全部以 `constexpr` 对象声明（见 `lit` 命名空间），详见 [XorString] 的
+//     「重要限制」说明；运行期构造 XorString 时编译器仍会保留字面量，`strings` 仍能看到明文；
 //   - 命中后由 [jniKillSelf] 直接 `kill(getpid(), SIGKILL)`，不经过 Java 分支。
 //
 // ============================ 安全边界（务必知晓）============================
@@ -35,7 +35,7 @@
 #include <dlfcn.h>
 #include <link.h>
 #include <elf.h>
-#include <signal.h>
+#include <csignal>
 #include <pthread.h>
 #include <sys/prctl.h>
 #include <sys/resource.h>
@@ -90,12 +90,12 @@ namespace {
  * ... kName.str() ...
  * ```
  *
- * 而便捷宏 `XS("frida-agent")` 会在**运行期**构造临时对象，编译器必须保留字面量本身
- * 作为构造参数——实测 `strings libappsecurity.so` 能看到明文。
+ * 而在**运行期**构造临时对象时（如 `XorString("frida-agent").str()`），编译器必须保留
+ * 字面量本身作为构造参数——实测 `strings libappsecurity.so` 能看到明文。
  *
  * 因此本文件的约定是：
  * - **敏感字符串（特征名、路径、JNI 名字）一律放 `lit` 命名空间的 constexpr 常量**；
- * - `XS(...)` 只用于非敏感的日志/调试文案。
+ * - 日志/调试文案也统一集中到 `lit` 的 constexpr 常量中，不再提供便捷宏。
  *
  * 实测（2026-11-11）：改造后 `strings` 中 `frida` / `magisk` / `zygisk` / `/data/adb` /
  * `/system/bin/su` 全部 0 命中。仍未清除的只有错误日志里的类名 `SecurityNative`
@@ -123,7 +123,7 @@ struct XorString {
 
     // 运行时还原为明文。只返回前 N-1 个字符（去掉结尾 '\0'）。
     // 用 volatile 读取密文：-O2 下若解码循环被常量折叠，明文会直接落入 .rodata（实测 lsposed 因此泄漏）。
-    std::string str() const {
+    [[nodiscard]] std::string str() const {
         std::string out(N - 1, '\0');
         const volatile char *src = buf;
         for (std::size_t i = 0; i < N - 1; ++i) {
@@ -133,12 +133,8 @@ struct XorString {
     }
 };
 
-// 便捷宏：XS("...") 等价于「运行期构造 + 还原」。
-// 注意 CTAD（类模板参数推导）需要 C++17，见 CMakeLists 的 cxx_std_17。
-//
-// 再次强调 [XorString] 的「重要限制」：XS 会在运行期构造临时对象，
-// 编译器必须保留字面量。**敏感字符串一律用下面 lit 命名空间里的 constexpr 常量**。
-#define XS(literal) (XorString(literal).str())
+// 再次强调 [XorString] 的「重要限制」：运行期构造会在二进制里保留字面量。
+// **字符串一律用下面 lit 命名空间里的 constexpr 常量**。
 
 /**
  * 敏感字面量集中区：用 `constexpr` 对象声明，字面量只在编译期参与计算，不落 .rodata。

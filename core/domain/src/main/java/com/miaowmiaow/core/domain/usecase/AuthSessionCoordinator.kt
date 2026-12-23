@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
  * - 这里是不变量而不是存储细节 —— 「认证失败不能留下半登录态」「写库失败要连带清 Cookie」
  *   「取消要原样传播但仍完成清理」，这些规则不应埋在 data 层实现里；
  * - 放在 domain 后，[UserRepository] 只剩 observe/save/clear 三个原子操作，
- *   [AuthGateway] 只做 transport，编排可以被纯 JVM 单测直接覆盖（[AuthSessionCoordinatorTest]）。
+ *   [AuthGateway][com.miaowmiaow.core.domain.auth.AuthGateway] 只做 transport，编排可以被纯 JVM 单测直接覆盖（`AuthSessionCoordinatorTest`）。
  *
  * 并发模型：登录/注册/登出共用一把 [Mutex]，避免两次认证交错写 Cookie 与用户表。
  * 必须是 [Singleton]：每个用例各自注入新实例时，Mutex 不共享，锁等于没有。
@@ -104,7 +104,6 @@ class AuthSessionCoordinator @Inject constructor(
             throw remoteCancellation
         }
         if (localCancellation != null) {
-            cleanupFailure?.let { localCancellation.addSuppressed(it) }
             throw localCancellation
         }
         if (cleanupFailure != null && remoteFailure != null) {

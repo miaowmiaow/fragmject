@@ -2,6 +2,8 @@
 
 #include "sec_common.h"
 #include "sec_jni.h"
+#include <algorithm>
+#include <iterator>
 #include <mutex>
 
 namespace {
@@ -29,7 +31,11 @@ int readTracerPid() {
     int pid = -1;
     while (fgets(line, sizeof(line), fp) != nullptr) {
         if (std::strncmp(line, key.c_str(), key.size()) == 0) {
-            pid = std::atoi(line + key.size());
+            char *end = nullptr;
+            const long parsed = std::strtol(line + key.size(), &end, 10);
+            if (end != line + key.size()) {
+                pid = static_cast<int>(parsed);
+            }
             break;
         }
     }
@@ -76,12 +82,10 @@ bool isKnownBenignAnonSegment(const char *path) {
         "[anon:dalvik-",
         "[anon_shmem:dalvik-",
     };
-    for (const char *prefix : kAllowedPrefixes) {
-        if (std::strncmp(path, prefix, std::strlen(prefix)) == 0) {
-            return true;
-        }
-    }
-    return false;
+    return std::any_of(std::begin(kAllowedPrefixes), std::end(kAllowedPrefixes),
+                       [path](const char *prefix) {
+                           return std::strncmp(path, prefix, std::strlen(prefix)) == 0;
+                       });
 }
 
 
@@ -151,7 +155,7 @@ const std::string &mapsSnapshot() {
 /**
  * 按行遍历 maps 快照。
  *
- * 回调收到「以 '\0' 结尾的单行内容」，便于沿用 `sscanf` / `strstr`。
+ * 回调收到「以 '\0' 结尾的单行内容」，便于沿用 `strtoul` / `strstr`。
  * 快照本身不被修改（每次遍历拷一份局部 buffer），因此可安全复用。
  */
 template <typename Fn>
@@ -186,7 +190,35 @@ int countAnonymousExecSegments() {
 
     int count = 0;
     forEachMapsLine(maps, [&count](const char *line) {
-        // maps 行字段：start-end perms offset dev inode path
+        // maps 行字段：start-end perms offset dev inode path。
+        // 手工拆字段，避免 sscanf 无法报告整数转换错误（clang-tidy cert-err34-c）。
+        const char *cursor = line;
+        auto parseUnsigned = [&cursor](int base, unsigned long &out) -> bool {
+            char *end = nullptr;
+            const unsigned long value = std::strtoul(cursor, &end, base);
+            if (end == cursor) {
+                return false;
+            }
+            out = value;
+            cursor = end;
+            return true;
+        };
+        auto readField = [&cursor](char *out, std::size_t outSize) -> std::size_t {
+            while (*cursor == ' ' || *cursor == '\t') {
+                ++cursor;
+            }
+            std::size_t len = 0;
+            while (*cursor != '\0' && *cursor != ' ' && *cursor != '\t' && *cursor != '\n') {
+                if (len + 1 < outSize) {
+                    out[len] = *cursor;
+                }
+                ++len;
+                ++cursor;
+            }
+            out[len < outSize ? len : outSize - 1] = '\0';
+            return len;
+        };
+
         unsigned long start = 0;
         unsigned long end = 0;
         unsigned long offset = 0;
@@ -195,21 +227,32 @@ int countAnonymousExecSegments() {
         char dev[16] = {0};
         char path[256] = {0};
 
-        // 用 sscanf 一次性拆字段；path 用 %[^\n] 吃掉行尾剩余内容。
-        const int fields = std::sscanf(
-            line,
-            "%lx-%lx %7s %lx %15s %lu %255[^\n]",
-            &start,
-            &end,
-            perms,
-            &offset,
-            dev,
-            &inode,
-            path
-        );
+        if (!parseUnsigned(16, start) || *cursor != '-') {
+            return;
+        }
+        ++cursor;
+        if (!parseUnsigned(16, end)) {
+            return;
+        }
+        if (readField(perms, sizeof(perms)) == 0) {
+            return;
+        }
+        if (!parseUnsigned(16, offset) || readField(dev, sizeof(dev)) == 0 ||
+            !parseUnsigned(10, inode)) {
+            return;
+        }
+        // 跳过行尾剩余空白后读取 path：保留内部空格，最多 255 字节。
+        while (*cursor == ' ' || *cursor == '\t') {
+            ++cursor;
+        }
+        std::size_t pathLen = 0;
+        while (pathLen < sizeof(path) - 1 && *cursor != '\0' && *cursor != '\n') {
+            path[pathLen++] = *cursor++;
+        }
+        path[pathLen] = '\0';
         // 至少要有 6 个字段，且第 3 个权限字符为 'x'（rwxp/r-xp 等）。
         // 注意：这里是 lambda 体，跳过当前行用 return（不能用 continue）。
-        if (fields < 6 || perms[2] != 'x') {
+        if (perms[2] != 'x') {
             return;
         }
 

@@ -143,7 +143,7 @@ extern "C" {
 // - 动态注册后 .dynsym 不再有 Java_* 符号，keep 规则收窄为「类名 + native 方法名」，
 //   其余成员可正常参与 R8 混淆。
 //
-// 代价（已知局限）：类名与方法名仍需保留，因为本文件按名注册（字符串经 XS 混淆，
+// 代价（已知局限）：类名与方法名仍需保留，因为本文件按名注册（字符串经 XorString 混淆，
 // 二进制中无明文）。更彻底的隐藏属于「字符串加密 + 壳」的范畴。
 //
 // 失败语义：类找不到或注册失败时返回 JNI_ERR → System.loadLibrary 抛
@@ -259,7 +259,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *) {
         return JNI_ERR;
     }
 
-    // 类名与方法名同样用 XS 混淆，二进制里不出现明文字符串。
+    // 类名与方法名同样用 XorString 混淆，二进制里不出现明文字符串。
     // 必须与 Kotlin 侧 SecurityNative 的包名/类名一致（R8 keep 保证不被重命名）。
     static const std::string className = lit::kSecurityNativeClass.str();
     jclass clazz = env->FindClass(className.c_str());

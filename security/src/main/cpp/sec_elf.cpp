@@ -58,7 +58,7 @@ bool getElfSection(ElfW(Shdr) *out, const char *elfPath, const char *sectionName
     }
 
     const char *shstrData = reinterpret_cast<const char *>(data.data() + shstr->sh_offset);
-    const std::size_t shstrSize = static_cast<std::size_t>(shstr->sh_size);
+    const auto shstrSize = static_cast<std::size_t>(shstr->sh_size);
     const std::size_t wantedLen = std::strlen(sectionName);
     // 遍历 section table，按名字精确匹配（有界比较，避免 sh_name 越界读）。
     for (int i = 0; i < ehdr->e_shnum; ++i) {
@@ -127,10 +127,29 @@ bool isCodeRegionWritable(const void *codeAddr) {
     char line[1024];
     bool writable = false;
     while (fgets(line, sizeof(line), fp) != nullptr) {
-        unsigned long start = 0;
-        unsigned long end = 0;
+        // 手工拆 "start-end perms"：maps 格式固定，避免 sscanf 无法报告整数转换错误。
+        const char *cursor = line;
+        char *numEnd = nullptr;
+        const unsigned long start = std::strtoul(cursor, &numEnd, 16);
+        if (numEnd == cursor || *numEnd != '-') {
+            continue;
+        }
+        cursor = numEnd + 1;
+        const unsigned long end = std::strtoul(cursor, &numEnd, 16);
+        if (numEnd == cursor) {
+            continue;
+        }
+        cursor = numEnd;
+        while (*cursor == ' ' || *cursor == '\t') {
+            ++cursor;
+        }
         char perms[8] = {0};
-        if (std::sscanf(line, "%lx-%lx %7s", &start, &end, perms) < 3) {
+        std::size_t permLen = 0;
+        while (permLen < sizeof(perms) - 1 && *cursor != '\0' && *cursor != ' ' &&
+               *cursor != '\t' && *cursor != '\n') {
+            perms[permLen++] = *cursor++;
+        }
+        if (permLen == 0) {
             continue;
         }
         if (addr < start || addr >= end) {

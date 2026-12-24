@@ -1,5 +1,6 @@
 package com.miaowmiaow.core.ui.components
 
+import android.content.res.Resources
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -33,10 +34,13 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -47,6 +51,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemContentType
@@ -245,6 +252,45 @@ private val RefreshingResIds by lazy {
     )
 }
 
+/**
+ * 下拉刷新动图帧的进程级缓存。
+ *
+ * 37 张 550×550 webp 解码成本约百毫秒级；此前在每个列表页的 `remember(resources)` 里
+ * 同步解码，页面每次离开再返回（如点进详情后返回）都会在主线程重新解码一遍，
+ * 返回转场的首帧被堵住，用户看到的是「卡一下、没有返回动画」。
+ * 改为进程内按密度缓存 + 后台线程解码，重复进入页面直接命中缓存。
+ */
+private object RefreshFramesCache {
+    private class Entry(val densityDpi: Int, val frames: List<ImageBitmap>)
+
+    @Volatile
+    private var cached: Entry? = null
+
+    fun peek(resources: Resources): List<ImageBitmap> {
+        val densityDpi = resources.configuration.densityDpi
+        return cached?.takeIf { it.densityDpi == densityDpi }?.frames.orEmpty()
+    }
+
+    suspend fun load(resources: Resources): List<ImageBitmap> {
+        val hit = peek(resources)
+        if (hit.isNotEmpty()) return hit
+        val densityDpi = resources.configuration.densityDpi
+        return withContext(Dispatchers.Default) {
+            synchronized(this@RefreshFramesCache) {
+                val again = peek(resources)
+                again.ifEmpty {
+                    val options = BitmapFactory.Options().apply { inSampleSize = 2 }
+                    val decoded = RefreshingResIds.mapNotNull { resId ->
+                        BitmapFactory.decodeResource(resources, resId, options)?.asImageBitmap()
+                    }
+                    if (decoded.isNotEmpty()) cached = Entry(densityDpi, decoded)
+                    decoded
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun RefreshIndicator(
     isRefreshing: Boolean,
@@ -255,20 +301,19 @@ fun RefreshIndicator(
     // LocalResources 会随 Configuration（密度/语言等）变化而更新，作为 remember 的 key
     // 保证配置变更后重新解码，而不是继续复用旧密度下解码出的位图。
     val resources = LocalResources.current
-
-    // 帧资源一次性解码并复用；inSampleSize=2 把 xxhdpi 的 550×550 webp 降到约 275×275，
-    // 37 帧的解码内存从约 45MB 降到约 11MB，仍覆盖 100dp 的显示尺寸。
-    val frames = remember(resources) {
-        val options = BitmapFactory.Options().apply { inSampleSize = 2 }
-        RefreshingResIds.mapNotNull { resId ->
-            BitmapFactory.decodeResource(resources, resId, options)?.asImageBitmap()
-        }
+    var frames by remember(resources) { mutableStateOf(RefreshFramesCache.peek(resources)) }
+    val currentRefreshing by rememberUpdatedState(isRefreshing)
+    LaunchedEffect(resources) {
+        if (frames.isNotEmpty()) return@LaunchedEffect
+        // 仅在真正开始下拉/刷新时才在后台解码帧资源，正常打开/返回列表页不做任何解码。
+        snapshotFlow { currentRefreshing || distanceFraction() > 0f }
+            .first { it }
+        frames = RefreshFramesCache.load(resources)
     }
-    if (frames.isEmpty()) return
 
     // 仅在下拉刷新进行中才创建无限动画；动画值只在 Canvas 的 draw 阶段读取，
     // 拖动/刷新期间不再触发组合。
-    val frame: State<Float>? = if (isRefreshing) {
+    val frame: State<Float>? = if (isRefreshing && frames.isNotEmpty()) {
         val infiniteTransition = rememberInfiniteTransition(label = "SwipeRefresh")
         infiniteTransition.animateFloat(
             initialValue = 0f,
@@ -291,6 +336,7 @@ fun RefreshIndicator(
             }
             .size(threshold),
     ) {
+        if (frames.isEmpty()) return@Canvas
         val position = distanceFraction() * loadingHeightPx
         val index = frame?.value?.toInt()?.mod(frames.size)
             ?: (position * 0.5f).toInt().mod(frames.size)

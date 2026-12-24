@@ -25,9 +25,13 @@ import com.miaowmiaow.core.navigation.contract.LocalNavigators
 import com.miaowmiaow.core.navigation.contract.articleListCallbacks
 import com.miaowmiaow.core.navigation.runtime.LocalOnNavigateUp
 import com.miaowmiaow.core.ui.components.ArticlePagingList
+import com.miaowmiaow.core.ui.components.ContentStateBox
+import com.miaowmiaow.core.ui.components.EmptyContent
 import com.miaowmiaow.core.ui.components.PagingContentBox
 import com.miaowmiaow.core.ui.components.TitleScaffold
+import com.miaowmiaow.core.ui.components.refreshablePhaseOf
 import com.miaowmiaow.core.ui.components.rememberCollectInteraction
+import com.miaowmiaow.core.ui.utils.dataOrEmpty
 
 @Composable
 fun SystemScreen(
@@ -37,7 +41,8 @@ fun SystemScreen(
     val navigators = LocalNavigators.current
     val callbacks = remember(navigators) { navigators.articleListCallbacks() }
     val onNavigateUp = LocalOnNavigateUp.current
-    val treeResult by systemViewModel.treeResult.collectAsStateWithLifecycle()
+    val treeState by systemViewModel.treeState.collectAsStateWithLifecycle()
+    val treeResult = treeState.dataOrEmpty()
     val collectInteraction = rememberCollectInteraction(systemViewModel.collectState)
     // getTree 会遍历整个 treeResult 查找 cid；用 remember(cid, treeResult) 缓存，
     // 避免 SystemScreen 因分页加载/翻页等高频重组时重复执行 O(n*m) 遍历。
@@ -53,30 +58,43 @@ fun SystemScreen(
         }
     }
     TitleScaffold(title = treeData.second, onNavigateUp = onNavigateUp) { innerPadding ->
-        Column(modifier = Modifier.padding(innerPadding)) {
-            HorizontalPager(state = pagerState, beyondViewportPageCount = 1) { page ->
-                val pageCid = treeData.third[page].id
-                val listState = rememberLazyListState()
-                val pagingItems = remember(pageCid) {
-                    systemViewModel.pagingFlow(pageCid)
-                }.collectAsLazyPagingItems()
-                PagingContentBox(
-                    pagingItems = pagingItems,
-                    modifier = Modifier.fillMaxSize(),
-                    minShowMillis = NAV_TRANSITION_DURATION_MS,
-                ) {
-                    ArticlePagingList(
-                        pagingItems = pagingItems,
-                        collectInteraction = collectInteraction,
-                        onArticleClick = callbacks.onArticleClick,
-                        onUserClick = callbacks.onUserClick,
-                        onFooterClick = callbacks.onFooterClick,
-                        onCoverClick = callbacks.onCoverClick,
-                        modifier = Modifier.fillMaxSize(),
-                        listState = listState,
-                        contentPadding = PaddingValues(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    )
+        // 体系树来自 Room 异步加载，加载中/失败/确实无数据都必须有明确状态，
+        // 否则 HorizontalPager 在 0 页时只会渲染空白页（首次进入且缓存为空时必现）。
+        ContentStateBox(
+            phase = refreshablePhaseOf(treeState) { it.isEmpty() },
+            modifier = Modifier.padding(innerPadding),
+            onRetry = systemViewModel::retryTree,
+        ) {
+            if (treeData.third.isEmpty()) {
+                // 树已加载但未命中 cid（如旧文章的章节 id 已下线），避免继续渲染空白 Pager。
+                EmptyContent(modifier = Modifier.padding(innerPadding))
+            } else {
+                Column(modifier = Modifier.padding(innerPadding)) {
+                    HorizontalPager(state = pagerState, beyondViewportPageCount = 1) { page ->
+                        val pageCid = treeData.third[page].id
+                        val listState = rememberLazyListState()
+                        val pagingItems = remember(pageCid) {
+                            systemViewModel.pagingFlow(pageCid)
+                        }.collectAsLazyPagingItems()
+                        PagingContentBox(
+                            pagingItems = pagingItems,
+                            modifier = Modifier.fillMaxSize(),
+                            minShowMillis = NAV_TRANSITION_DURATION_MS,
+                        ) {
+                            ArticlePagingList(
+                                pagingItems = pagingItems,
+                                collectInteraction = collectInteraction,
+                                onArticleClick = callbacks.onArticleClick,
+                                onUserClick = callbacks.onUserClick,
+                                onFooterClick = callbacks.onFooterClick,
+                                onCoverClick = callbacks.onCoverClick,
+                                modifier = Modifier.fillMaxSize(),
+                                listState = listState,
+                                contentPadding = PaddingValues(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            )
+                        }
+                    }
                 }
             }
         }

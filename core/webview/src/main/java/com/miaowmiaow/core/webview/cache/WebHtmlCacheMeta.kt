@@ -23,13 +23,10 @@ internal object WebHtmlCacheMeta {
         file(cachePath, fileName).delete()
     }
 
-    fun write(cachePath: String, fileName: String, contentType: String?) {
-        // 写入失败只影响 charset 回填，不影响缓存本身是否可用
-        runCatching {
-            val meta = Properties().apply { setProperty(KEY_CONTENT_TYPE, contentType.orEmpty()) }
-            file(cachePath, fileName).outputStream().use { meta.store(it, null) }
-        }.onFailure { Log.w(TAG, "writeMeta failed: $fileName", it) }
-    }
+    fun write(cachePath: String, fileName: String, contentType: String?): Boolean = runCatching {
+        val meta = Properties().apply { setProperty(KEY_CONTENT_TYPE, contentType.orEmpty()) }
+        file(cachePath, fileName).outputStream().use { meta.store(it, null) }
+    }.onFailure { Log.w(TAG, "writeMeta failed: $fileName", it) }.isSuccess
 
     fun read(cachePath: String, fileName: String): String? = runCatching {
         val meta = file(cachePath, fileName)

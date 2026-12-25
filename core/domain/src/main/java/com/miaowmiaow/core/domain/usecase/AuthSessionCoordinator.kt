@@ -7,10 +7,14 @@ import com.miaowmiaow.core.domain.session.CookieStore
 import com.miaowmiaow.core.domain.session.SessionCacheCleaner
 import com.miaowmiaow.core.domain.session.SessionHosts
 import com.miaowmiaow.core.domain.session.runAllCleanupSteps
+import com.miaowmiaow.core.domain.state.AuthSessionChange
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -40,6 +44,10 @@ class AuthSessionCoordinator @Inject constructor(
 ) {
 
     private val mutex = Mutex()
+    private var nextCommitId = 0L
+    private var cleanupGeneration = 0L
+    private val mutableSessionChange = MutableStateFlow<AuthSessionChange>(AuthSessionChange.Restored)
+    val sessionChange: StateFlow<AuthSessionChange> = mutableSessionChange.asStateFlow()
 
     /**
      * 执行一次认证并保证会话一致：
@@ -86,7 +94,7 @@ class AuthSessionCoordinator @Inject constructor(
         }
 
         // 本地清理不在 finally 里抛异常：异常只在这里统一抛出，
-        // 优先级保持 —— 取消信号 > 远端异常 > 成功。
+        // 取消优先；两侧都失败时保留本地清理失败为主因。
         var cleanupFailure: Exception? = null
         var localCancellation: CancellationException? = null
         try {
@@ -104,10 +112,11 @@ class AuthSessionCoordinator @Inject constructor(
             throw remoteCancellation
         }
         if (localCancellation != null) {
+            remoteFailure?.let { localCancellation.addSuppressed(it) }
             throw localCancellation
         }
         if (cleanupFailure != null && remoteFailure != null) {
-            remoteFailure.addSuppressed(cleanupFailure)
+            if (cleanupFailure !== remoteFailure) cleanupFailure.addSuppressed(remoteFailure)
             throw cleanupFailure
         }
         // 远端登出已生效：本地清理失败不能翻转成异常（会诱导用户重复点击，而远端会话
@@ -130,7 +139,9 @@ class AuthSessionCoordinator @Inject constructor(
     private suspend fun persist(exchange: AuthExchange.Success): AuthResult {
         return try {
             users.saveUser(exchange.user)
-            AuthResult.Success(exchange.message)
+            val commitId = ++nextCommitId
+            mutableSessionChange.value = AuthSessionChange.Committed(commitId, exchange.user.id, cleanupGeneration)
+            AuthResult.Success(exchange.message, commitId)
         } catch (e: CancellationException) {
             clearLocalSessionAttachingTo(e)
             throw e
@@ -191,6 +202,8 @@ class AuthSessionCoordinator @Inject constructor(
      * 最后由 [runAllCleanupSteps] 统一抛出取消或返回失败的聚合结果。
      */
     private suspend fun clearLocalSession(): Exception? = withContext(NonCancellable) {
+        val generation = ++cleanupGeneration
+        mutableSessionChange.value = AuthSessionChange.Cleaning(generation)
         val steps = buildList<suspend () -> Unit> {
             add { cookies.clearSession() }
             add { users.clearUser() }
@@ -199,6 +212,10 @@ class AuthSessionCoordinator @Inject constructor(
                 add { cleaner.clearSessionCaches() }
             }
         }
-        runAllCleanupSteps(steps)
+        try {
+            runAllCleanupSteps(steps)
+        } finally {
+            mutableSessionChange.value = AuthSessionChange.Cleared(generation)
+        }
     }
 }

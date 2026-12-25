@@ -30,7 +30,7 @@ interface WebResourceCache {
      * - 命中未硬过期的缓存则直接返回响应，并后台异步刷新；
      * - 未命中/硬过期返回 null，并后台异步下载填充。
      */
-    fun cacheHtmlRequest(context: Context, request: WebResourceRequest): WebResourceResponse?
+    fun cacheHtmlRequest(request: WebResourceRequest, session: Long?): WebResourceResponse?
 
     /** 判断请求是否为可缓存资源（图片/样式/脚本/字体等，且非会话域）。 */
     fun isCacheableResource(request: WebResourceRequest): Boolean
@@ -42,10 +42,16 @@ interface WebResourceCache {
      * 用于给异步下载补上防盗链所需的 Referer 请求头。
      */
     fun cacheResourceRequest(
-        context: Context,
         request: WebResourceRequest,
         referer: String?,
+        session: Long?,
     ): WebResourceResponse?
+
+    /** 与 WebView 本次借用绑定；会话清理期间返回 null。 */
+    fun borrowSession(): Long?
+
+    /** 未挂载的新宿主可等待清理结束；已有 WebView 不得调用此方法续借。 */
+    suspend fun awaitSession(): Long
 
     /** 预解析 URL 的主机名，降低首次连接延迟。 */
     fun prefetchDns(url: String)
@@ -60,4 +66,7 @@ interface WebResourceCache {
      * 上一个会话留下的可复用响应。协程取消原样抛出。
      */
     suspend fun clearAll()
+
+    /** 会话清理期间拒绝新借用；先吊销旧借用，再执行既有清理步骤。 */
+    suspend fun <T> endSession(cleanup: suspend () -> T): T
 }

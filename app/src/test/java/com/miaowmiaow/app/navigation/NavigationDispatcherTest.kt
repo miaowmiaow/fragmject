@@ -1,6 +1,7 @@
 package com.miaowmiaow.app.navigation
 
 import androidx.navigation3.runtime.NavKey
+import com.miaowmiaow.core.navigation.contract.AuthEntryToken
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -27,16 +28,20 @@ class NavigationDispatcherTest {
         dispatcher.navigate(TestKey(1))
         dispatcher.navigateUp()
         dispatcher.popBackStack(TestKey(2))
-        dispatcher.onAuthSuccess()
+        val attempt = AuthEntryToken().beginAttempt()
+        dispatcher.onAuthSuccess(attempt, 7L)
 
         dispatcher.bind(
             navigate = { events += "navigate:${(it as TestKey).id}" },
             navigateUp = { events += "up" },
             popBackStack = { events += "pop:${(it as TestKey).id}" },
-            onAuthSuccess = { events += "auth" },
+            onAuthSuccess = { replayed, id ->
+                org.junit.Assert.assertSame(attempt, replayed)
+                events += "auth:$id"
+            },
         )
 
-        assertEquals(listOf("navigate:1", "up", "pop:2", "auth"), events)
+        assertEquals(listOf("navigate:1", "up", "pop:2", "auth:7"), events)
     }
 
     @Test
@@ -44,10 +49,10 @@ class NavigationDispatcherTest {
         val dispatcher = newDispatcher()
         val oldEvents = mutableListOf<NavKey>()
         val newEvents = mutableListOf<NavKey>()
-        val release = dispatcher.bind({ oldEvents += it }, {}, {}, {})
+        val release = dispatcher.bind({ oldEvents += it }, {}, {}, { _, _ -> })
         release()
         dispatcher.navigate(TestKey(1))
-        dispatcher.bind({ newEvents += it }, {}, {}, {})
+        dispatcher.bind({ newEvents += it }, {}, {}, { _, _ -> })
 
         assertEquals(emptyList<NavKey>(), oldEvents)
         assertEquals(listOf(TestKey(1)), newEvents)
@@ -57,8 +62,8 @@ class NavigationDispatcherTest {
     fun `old owner cannot release a newer graph`() {
         val dispatcher = newDispatcher()
         val events = mutableListOf<NavKey>()
-        val releaseOld = dispatcher.bind({}, {}, {}, {})
-        dispatcher.bind({ events += it }, {}, {}, {})
+        val releaseOld = dispatcher.bind({}, {}, {}, { _, _ -> })
+        dispatcher.bind({ events += it }, {}, {}, { _, _ -> })
         releaseOld()
         dispatcher.navigate(TestKey(2))
 
@@ -78,7 +83,7 @@ class NavigationDispatcherTest {
             },
             navigateUp = {},
             popBackStack = {},
-            onAuthSuccess = {},
+            onAuthSuccess = { _, _ -> },
         )
 
         assertEquals(listOf(TestKey(1), TestKey(2), TestKey(3)), events)

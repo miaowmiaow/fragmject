@@ -1,55 +1,128 @@
 package com.miaowmiaow.app.navigation
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.navigation3.runtime.NavKey
 import com.miaowmiaow.app.session.SessionExpiryCoordinator
 import com.miaowmiaow.app.session.SessionNavEvent
+import com.miaowmiaow.core.domain.state.AuthObservation
+import com.miaowmiaow.core.domain.state.AuthSessionChange
 import com.miaowmiaow.core.domain.state.AuthState
 import com.miaowmiaow.core.domain.state.AuthStatus
+import com.miaowmiaow.core.domain.usecase.AuthSessionCoordinator
+import com.miaowmiaow.core.navigation.contract.AuthAttemptToken
+import com.miaowmiaow.core.navigation.contract.AuthEntryToken
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * 导航层 ViewModel：提供当前登录状态与导航守卫相关的暂存态。
- *
- * 通过 core:domain 的 [AuthState] 契约获取登录态，不再直接依赖 UserRepository 或 User。
- * 会话失效的订阅与本地清理由进程级 [SessionExpiryCoordinator] 承担，这里只透传其终态事件。
- *
- * 状态作用域约定：下面两个暂存态都采用「配置变更保留、进程死亡放弃」的普通 [mutableStateOf]
- * 而非 SavedStateHandle——进程死亡后登录态会重新初始化，暂存的回跳意图随之作废是预期行为。
- */
+/** 认证 entry、请求与回跳意图属于宿主 VM：配置变更保留，进程死亡放弃。 */
 @HiltViewModel
 class AppNavViewModel @Inject constructor(
-    authState: AuthState,
+    private val authState: AuthState,
     private val sessionExpiryCoordinator: SessionExpiryCoordinator,
+    authSessionCoordinator: AuthSessionCoordinator,
 ) : ViewModel() {
+    internal val authStatus = authState.status
+    internal val observation = authState.observation
+    internal val sessionChange = authSessionCoordinator.sessionChange
+    internal val pendingSessionEvent = sessionExpiryCoordinator.pending
+    internal val invalidating = sessionExpiryCoordinator.invalidating
 
-    val authStatus: StateFlow<AuthStatus> = authState.status
+    internal fun consumeSessionEvent(event: SessionNavEvent): Boolean = sessionExpiryCoordinator.consume(event)
 
-    /** 会话失效后待处理的导航事件（进程级终态，先消费后处理）。 */
-    val pendingSessionEvent: StateFlow<SessionNavEvent?> = sessionExpiryCoordinator.pending
+    internal var deferredNavigation by mutableStateOf<NavKey?>(null)
+    internal var handledCleanupGeneration by mutableLongStateOf(sessionChange.value.cleanupGeneration)
+        private set
+    internal var authEntry by mutableStateOf<AuthEntryToken?>(null)
+        private set
+    private var pendingRedirect: NavKey? = null
+    private var confirmationTimeout: Job? = null
 
-    /** 以 CAS 消费事件；返回 true 表示本次调用方应继续处理。 */
-    internal fun consumeSessionEvent(event: SessionNavEvent): Boolean =
-        sessionExpiryCoordinator.consume(event)
+    internal data class Completion(val attempt: AuthAttemptToken, val commitId: Long, val timedOut: Boolean = false)
 
-    /** 登录态尚未确定（UNKNOWN）时暂存的受保护目标，待登录态确定后放行或转登录。 */
-    internal val deferredNavigationState = mutableStateOf<NavKey?>(null)
+    internal var completion by mutableStateOf<Completion?>(null)
+        private set
 
-    /** 需要登录时暂存的待回跳目标（登录成功后回跳）。 */
-    private val _pendingRedirect = mutableStateOf<NavKey?>(null)
+    internal fun currentStatus(): AuthStatus = navigationAuthStatus(
+        change = sessionChange.value,
+        observation = observation?.value,
+        observedStatus = authState.status.value,
+        sessionBlocked = pendingSessionEvent.value == SessionNavEvent.Expired || invalidating.value ||
+            handledCleanupGeneration != sessionChange.value.cleanupGeneration,
+    )
 
-    internal fun setPendingRedirect(key: NavKey) {
-        _pendingRedirect.value = key
+    internal fun openAuthEntry(redirect: NavKey? = null, keepRedirect: Boolean = false) {
+        clearCompletion()
+        if (!keepRedirect) pendingRedirect = redirect
+        authEntry = AuthEntryToken()
     }
 
-    internal fun clearPendingRedirect() {
-        _pendingRedirect.value = null
+    internal fun abandonAuthFlow() {
+        clearCompletion()
+        pendingRedirect = null
+        authEntry = null
     }
 
-    /** 取出并清空待回跳目标（一次性消费，避免重复回跳）。 */
-    internal fun consumePendingRedirect(): NavKey? =
-        _pendingRedirect.value.also { _pendingRedirect.value = null }
+    internal fun clearNavigationIntents() {
+        abandonAuthFlow()
+        deferredNavigation = null
+    }
+
+    internal fun expectCompletion(attempt: AuthAttemptToken, commitId: Long) {
+        if (authEntry?.owns(attempt) != true || completion?.attempt === attempt) return
+        clearCompletion()
+        val pending = Completion(attempt, commitId)
+        completion = pending
+        confirmationTimeout = viewModelScope.launch {
+            delay(AUTH_CONFIRMATION_TIMEOUT_MS.milliseconds)
+            if (completion === pending) completion = pending.copy(timedOut = true)
+        }
+    }
+
+    internal fun confirmationReady(pending: Completion): Boolean {
+        val change = sessionChange.value as? AuthSessionChange.Committed ?: return false
+        val observed = observation?.value
+        return change.id == pending.commitId && observed?.change == change && currentStatus() == AuthStatus.LOGGED_IN
+    }
+
+    internal fun handleCleanupGeneration() {
+        handledCleanupGeneration = sessionChange.value.cleanupGeneration
+    }
+
+    internal fun finishAuthFlow(): NavKey? = pendingRedirect.also { abandonAuthFlow() }
+
+    internal fun discardCompletion(pending: Completion) {
+        // Consume this attempt even after a timeout; the next explicit submit receives a new token.
+        if (authEntry?.owns(pending.attempt) == true) authEntry?.beginAttempt()
+        clearCompletion()
+    }
+
+    private fun clearCompletion() {
+        confirmationTimeout?.cancel()
+        confirmationTimeout = null
+        completion = null
+    }
+}
+
+internal const val AUTH_CONFIRMATION_TIMEOUT_MS = 5_000L
+
+internal fun navigationAuthStatus(
+    change: AuthSessionChange,
+    observation: AuthObservation?,
+    observedStatus: AuthStatus,
+    sessionBlocked: Boolean,
+): AuthStatus = when {
+    sessionBlocked || change is AuthSessionChange.Cleaning -> AuthStatus.UNKNOWN
+    change is AuthSessionChange.Cleared -> AuthStatus.LOGGED_OUT
+    observation != null && observation.change == change -> observation.status
+    change == AuthSessionChange.Restored && observation == null -> observedStatus
+    else -> AuthStatus.UNKNOWN
 }

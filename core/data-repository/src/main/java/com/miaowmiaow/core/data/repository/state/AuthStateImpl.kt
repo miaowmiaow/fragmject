@@ -1,34 +1,55 @@
 package com.miaowmiaow.core.data.repository.state
 
 import com.miaowmiaow.core.android.platform.app.AppCoroutineScope
+import com.miaowmiaow.core.domain.repository.UserRepository
+import com.miaowmiaow.core.domain.state.AuthObservation
+import com.miaowmiaow.core.domain.state.AuthSessionChange
 import com.miaowmiaow.core.domain.state.AuthState
 import com.miaowmiaow.core.domain.state.AuthStatus
-import com.miaowmiaow.core.domain.repository.UserRepository
+import com.miaowmiaow.core.domain.usecase.AuthSessionCoordinator
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * 认证状态实现：把 [UserRepository.observeCurrentUser] 映射为三态登录态。
- *
- * 首次读取本地用户之前保持 [AuthStatus.UNKNOWN]；读取失败按未登录处理，
- * 避免状态永久停留在未知而让受保护页面无法进入。
- *
- * 下沉到 core:data-repository（领域端口装配层），与 CollectState / ThemeState 归位方式一致；
- * app 层只依赖 core:domain 的 AuthState，不再 import UserRepository / User 模型。
- */
+/** 登录态由用户存储确认；一次新提交不能沿用上一次查询得到的 LOGGED_IN。 */
 @Singleton
-class AuthStateImpl @Inject constructor(
+class AuthStateImpl internal constructor(
     userRepository: UserRepository,
     appScope: AppCoroutineScope,
+    sessionChange: StateFlow<AuthSessionChange>,
 ) : AuthState {
-    override val status: StateFlow<AuthStatus> =
-        userRepository.observeCurrentUser()
-            .map { if (it != null && it.id > 0) AuthStatus.LOGGED_IN else AuthStatus.LOGGED_OUT }
-            .catch { emit(AuthStatus.LOGGED_OUT) }
-            .stateIn(appScope, SharingStarted.Eagerly, AuthStatus.UNKNOWN)
+    @Inject
+    constructor(
+        userRepository: UserRepository,
+        appScope: AppCoroutineScope,
+        session: AuthSessionCoordinator,
+    ) : this(userRepository, appScope, session.sessionChange)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val observation: StateFlow<AuthObservation> = sessionChange
+        .flatMapLatest { change ->
+            when (change) {
+                is AuthSessionChange.Cleaning -> flowOf(AuthObservation(change, AuthStatus.UNKNOWN))
+                is AuthSessionChange.Cleared -> flowOf(AuthObservation(change, AuthStatus.LOGGED_OUT))
+                else -> userRepository.observeCurrentUser()
+                    .map { user ->
+                        val matches = user != null && user.id > 0 &&
+                            (change !is AuthSessionChange.Committed || user.id == change.userId)
+                        AuthObservation(change, if (matches) AuthStatus.LOGGED_IN else AuthStatus.LOGGED_OUT)
+                    }
+                    .catch { emit(AuthObservation(change, AuthStatus.LOGGED_OUT)) }
+            }
+        }
+        .stateIn(appScope, SharingStarted.Eagerly, AuthObservation(sessionChange.value, AuthStatus.UNKNOWN))
+
+    override val status: StateFlow<AuthStatus> = observation
+        .map { it.status }
+        .stateIn(appScope, SharingStarted.Eagerly, AuthStatus.UNKNOWN)
 }

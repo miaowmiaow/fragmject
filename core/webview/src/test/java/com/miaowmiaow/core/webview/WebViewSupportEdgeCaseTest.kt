@@ -3,7 +3,11 @@ package com.miaowmiaow.core.webview
 import android.content.Context
 import android.net.Uri
 import android.webkit.PermissionRequest
+import com.miaowmiaow.core.webview.cache.WebCacheFiles
 import com.miaowmiaow.core.webview.cache.WebHtmlCacheMeta
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import com.miaowmiaow.core.webview.settings.SharedPreferencesWebCacheSettings
 import com.miaowmiaow.core.webview.ui.PooledWebChromeClient
 import com.miaowmiaow.core.webview.ui.WebViewCallbacks
@@ -23,6 +27,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class WebViewSupportEdgeCaseTest {
@@ -31,11 +36,12 @@ class WebViewSupportEdgeCaseTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
-    fun `shared preferences cache settings persist toggles and notice`() {
+    fun `shared preferences cache settings persist toggles and notice`() = runTest {
         val context = RuntimeEnvironment.getApplication()
-        context.getSharedPreferences("web_cache_settings", Context.MODE_PRIVATE).edit().clear().commit()
-
-        val settings = SharedPreferencesWebCacheSettings(context)
+        val prefs = context.getSharedPreferences("web_cache_settings", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val files = WebCacheFiles(context)
+        val settings = SharedPreferencesWebCacheSettings(prefs, this, files)
         assertTrue(settings.webCacheEnabled.value)
         assertTrue(settings.credentialedCachingEnabled.value)
         assertFalse(settings.privatePageCachingEnabled.value)
@@ -48,11 +54,17 @@ class WebViewSupportEdgeCaseTest {
         assertFalse(settings.credentialedCachingEnabled.value)
         assertTrue(settings.privatePageCachingEnabled.value)
 
-        val restored = SharedPreferencesWebCacheSettings(context)
+        runCurrent()
+        val restored = SharedPreferencesWebCacheSettings(prefs, this, files)
         assertFalse(restored.webCacheEnabled.value)
         assertFalse(restored.credentialedCachingEnabled.value)
         assertTrue(restored.privatePageCachingEnabled.value)
 
+        settings.notifyCredentialedCacheUsed()
+        assertFalse(settings.credentialedNotice.value)
+        settings.setWebCacheEnabled(true)
+        settings.setCredentialedCachingEnabled(true)
+        runCurrent()
         settings.notifyCredentialedCacheUsed()
         assertTrue(settings.credentialedNotice.value)
         settings.consumeCredentialedNotice()

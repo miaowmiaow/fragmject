@@ -1,6 +1,8 @@
 package com.miaowmiaow.core.data.repository.auth
 
+import com.miaowmiaow.core.data.contract.model.ApiCode
 import com.miaowmiaow.core.data.contract.model.DataResponse
+import com.miaowmiaow.core.data.contract.model.HttpResponse
 import com.miaowmiaow.core.domain.result.AuthExchange
 import com.miaowmiaow.core.model.User
 import java.io.IOException
@@ -55,6 +57,20 @@ class AuthGatewayImplTest {
         val result = AuthGatewayImpl(remote).login("alice", "pass")
 
         assertEquals(AuthExchange.Failure("用户信息获取失败", sessionTouched = true), result)
+    }
+
+    @Test
+    fun `logout accepts only successful business codes`() = runBlocking {
+        val successful = FakeUserRemoteDataSource(logoutResult = { HttpResponse(ApiCode.SUCCESS) })
+        AuthGatewayImpl(successful).logout()
+        assertEquals(1, successful.logoutCalls)
+
+        listOf(ApiCode.CLIENT_FAILURE, ApiCode.LOGIN_REQUIRED, "").forEach { code ->
+            val remote = FakeUserRemoteDataSource(logoutResult = { HttpResponse(code) })
+            val failure = runCatching { AuthGatewayImpl(remote).logout() }.exceptionOrNull()
+            assertTrue(failure is IllegalStateException)
+            assertEquals(1, remote.logoutCalls)
+        }
     }
 
     @Test

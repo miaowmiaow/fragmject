@@ -44,6 +44,8 @@ private const val INVALID_SECRET_CODE = "------"
 sealed interface AuthenticatorEffect {
     /** HOTP 推进 counter 失败。 */
     data object HotpAdvanceFailed : AuthenticatorEffect
+    data object DeleteFailed : AuthenticatorEffect
+    data object ReorderFailed : AuthenticatorEffect
 }
 
 sealed interface AuthenticatorUiState {
@@ -173,7 +175,7 @@ class AuthenticatorViewModel @Inject constructor(
     }
 
     fun delete(id: Long) {
-        viewModelScope.launch { repository.delete(id) }
+        launchWrite(AuthenticatorEffect.DeleteFailed) { repository.delete(id) }
     }
 
     /** 上移一位：与相邻项交换 sort_order 后各自更新。 */
@@ -195,9 +197,23 @@ class AuthenticatorViewModel @Inject constructor(
         if (index < 0 || target !in items.indices) return
         val self = items[index].account
         val neighbor = items[target].account
-        viewModelScope.launch {
+        launchWrite(AuthenticatorEffect.ReorderFailed) {
             // 只交换 sort_order：整行 update 会覆盖 HOTP 的 counter
             repository.swapSortOrder(self.id, neighbor.sortOrder, neighbor.id, self.sortOrder)
+        }
+    }
+
+    private fun launchWrite(failure: AuthenticatorEffect, write: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                write()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // 写入异常可能含账户信息；只记操作类别，不记录异常正文或账户数据。
+                Log.w("AuthenticatorViewModel", "OTP write failed: $failure (${e.javaClass.simpleName})")
+                _effects.send(failure)
+            }
         }
     }
 

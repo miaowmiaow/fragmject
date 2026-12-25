@@ -4,6 +4,7 @@ import android.os.Looper
 import android.util.Log
 import androidx.navigation3.runtime.NavKey
 import com.miaowmiaow.app.BuildConfig
+import com.miaowmiaow.core.navigation.contract.AuthAttemptToken
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -22,7 +23,7 @@ class NavigationDispatcher @Inject constructor() {
         data class Navigate(val key: NavKey) : Command
         data object NavigateUp : Command
         data class PopBackStack(val key: NavKey) : Command
-        data object AuthSuccess : Command
+        data class AuthSuccess(val entry: AuthAttemptToken, val commitId: Long) : Command
     }
 
     private class Binding(
@@ -30,14 +31,14 @@ class NavigationDispatcher @Inject constructor() {
         val navigate: (NavKey) -> Unit,
         val navigateUp: () -> Unit,
         val popBackStack: (NavKey) -> Unit,
-        val onAuthSuccess: () -> Unit,
+        val onAuthSuccess: (AuthAttemptToken, Long) -> Unit,
     ) {
         fun execute(command: Command) {
             when (command) {
                 is Command.Navigate -> navigate(command.key)
                 Command.NavigateUp -> navigateUp()
                 is Command.PopBackStack -> popBackStack(command.key)
-                Command.AuthSuccess -> onAuthSuccess()
+                is Command.AuthSuccess -> onAuthSuccess(command.entry, command.commitId)
             }
         }
     }
@@ -64,7 +65,7 @@ class NavigationDispatcher @Inject constructor() {
 
     fun popBackStack(key: NavKey) = dispatch(Command.PopBackStack(key))
 
-    fun onAuthSuccess() = dispatch(Command.AuthSuccess)
+    fun onAuthSuccess(entry: AuthAttemptToken, commitId: Long) = dispatch(Command.AuthSuccess(entry, commitId))
 
     private fun dispatch(command: Command) {
         assertMainThread()
@@ -88,7 +89,7 @@ class NavigationDispatcher @Inject constructor() {
         navigate: (NavKey) -> Unit,
         navigateUp: () -> Unit,
         popBackStack: (NavKey) -> Unit,
-        onAuthSuccess: () -> Unit,
+        onAuthSuccess: (AuthAttemptToken, Long) -> Unit,
     ): () -> Unit {
         assertMainThread()
         val owner = Any()

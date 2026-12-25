@@ -27,7 +27,9 @@ class SessionExpiryInterceptor @Inject constructor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val response = chain.proceed(request)
-        if (!response.isSuccessful || !isPrivateApiPath(request.url.encodedPath)) {
+        val path = request.url.encodedPath
+        // Explicit logout already owns local cleanup, even when the server returns -1001.
+        if (!response.isSuccessful || !isPrivateApiPath(path) || path == "/user/logout/json") {
             return response
         }
         val length = response.body.contentLength()

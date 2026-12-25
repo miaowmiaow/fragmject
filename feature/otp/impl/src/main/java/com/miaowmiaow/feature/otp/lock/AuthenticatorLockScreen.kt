@@ -1,5 +1,6 @@
 package com.miaowmiaow.feature.otp.lock
 
+import androidx.activity.compose.LocalActivity
 import androidx.biometric.AuthenticationRequest
 import androidx.biometric.AuthenticationResult
 import androidx.biometric.BiometricPrompt
@@ -58,10 +59,11 @@ import com.miaowmiaow.feature.otp.impl.R
 @Composable
 internal fun AuthenticatorLockGate(
     viewModel: AuthenticatorLockViewModel = hiltViewModel(),
-    content: @Composable () -> Unit,
+    content: @Composable (canRender: () -> Boolean) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val lifecycleOwner = LocalLifecycleOwner.current
+    // 锁的宽限由 Activity 前后台决定；导航 entry 的 PAUSE/STOP 只控制渲染。
+    val lifecycleOwner = LocalActivity.current as? LifecycleOwner ?: LocalLifecycleOwner.current
     val onNavigateUp = LocalOnNavigateUp.current
     // 在组合期取字符串而不是在回调里读 context：LocalContext 读资源不感知配置变化
     val canceledText = stringResource(R.string.authenticator_lock_canceled)
@@ -121,7 +123,7 @@ internal fun AuthenticatorLockGate(
 
     when (val current = state) {
         AuthenticatorLockGateState.Loading -> LockLoading(onNavigateUp)
-        AuthenticatorLockGateState.Unlocked -> content()
+        AuthenticatorLockGateState.Unlocked -> content(viewModel::canRenderExport)
         is AuthenticatorLockGateState.Locked -> AuthenticatorLockScreen(
             canAuthenticate = current.canAuthenticate,
             errorText = errorText,

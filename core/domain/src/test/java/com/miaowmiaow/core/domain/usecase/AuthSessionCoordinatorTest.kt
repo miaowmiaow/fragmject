@@ -38,7 +38,7 @@ class AuthSessionCoordinatorTest {
             AuthExchange.Success(User(id = 1, username = "alice"), "登录成功")
         }
 
-        assertEquals(AuthResult.Success("登录成功"), result)
+        assertEquals(AuthResult.Success("登录成功", 1L), result)
         assertEquals("alice", users.current()?.username)
     }
 
@@ -215,9 +215,7 @@ class AuthSessionCoordinatorTest {
         val cookies = FakeCookieStore()
         val coordinator = AuthSessionCoordinator(cookies, users)
         val started = CompletableDeferred<Unit>()
-        var job: kotlinx.coroutines.Job? = null
-
-        job = launch {
+        val job = launch {
             coordinator.logout {
                 started.complete(Unit)
                 awaitCancellation()
@@ -235,15 +233,17 @@ class AuthSessionCoordinatorTest {
     @Test
     fun `logout with remote and cleanup failure throws cleanup failure`() = runBlocking {
         val cleanupFailure = IOException("local cleanup failed")
+        val remoteFailure = IOException("remote logout failed")
         val users = FakeUserRepository().apply { clearFailure = cleanupFailure }
         val cookies = FakeCookieStore()
         val coordinator = AuthSessionCoordinator(cookies, users)
 
         try {
-            coordinator.logout { throw IOException("remote logout failed") }
+            coordinator.logout { throw remoteFailure }
             fail("Cleanup failure expected")
         } catch (e: IOException) {
             assertSame(cleanupFailure, e)
+            assertEquals(listOf(remoteFailure), e.suppressed.toList())
         }
     }
 

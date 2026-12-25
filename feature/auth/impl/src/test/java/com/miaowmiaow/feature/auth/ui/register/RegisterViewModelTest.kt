@@ -58,7 +58,7 @@ class RegisterViewModelTest {
 
         viewModel.register("user", "pass", "pass")
 
-        assertEquals(RegisterUiEffect.Registered("注册成功"), viewModel.effects.first())
+        assertEquals(RegisterUiEffect.Registered("注册成功", null, 1L), viewModel.effects.first())
         assertEquals(RegisterUiState.Idle, viewModel.uiState.value)
         assertEquals(listOf(Triple("user", "pass", "pass")), gateway.registerCalls)
     }
@@ -109,7 +109,7 @@ class RegisterViewModelTest {
 
         gate.complete(Unit)
         advanceUntilIdle()
-        assertEquals(RegisterUiEffect.Registered("注册成功"), viewModel.effects.first())
+        assertEquals(RegisterUiEffect.Registered("注册成功", null, 1L), viewModel.effects.first())
         assertEquals(RegisterUiState.Idle, viewModel.uiState.value)
     }
 

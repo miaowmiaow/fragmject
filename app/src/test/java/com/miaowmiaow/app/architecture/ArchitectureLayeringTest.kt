@@ -1,23 +1,28 @@
 package com.miaowmiaow.app.architecture
 
+import com.lemonappdev.konsist.api.Konsist
+import com.lemonappdev.konsist.api.verify.assertFalse
 import com.miaowmiaow.app.architecture.ArchitectureSupport.APP_DATA_IMPORT_ALLOWLIST
+import com.miaowmiaow.app.architecture.ArchitectureSupport.appDataImports
 import com.miaowmiaow.app.architecture.ArchitectureSupport.assertNoImport
 import com.miaowmiaow.app.architecture.ArchitectureSupport.featureName
 import com.miaowmiaow.app.architecture.ArchitectureSupport.findProjectFqnReferences
+import com.miaowmiaow.app.architecture.ArchitectureSupport.fullyQualifiedAndroidReferences
+import com.miaowmiaow.app.architecture.ArchitectureSupport.fullyQualifiedProjectReferences
 import com.miaowmiaow.app.architecture.ArchitectureSupport.hasFeatureImplImport
 import com.miaowmiaow.app.architecture.ArchitectureSupport.hasOtherFeatureApiImport
 import com.miaowmiaow.app.architecture.ArchitectureSupport.hasOtherFeatureImplImport
+import com.miaowmiaow.app.architecture.ArchitectureSupport.isAppDataReference
 import com.miaowmiaow.app.architecture.ArchitectureSupport.isFeatureApi
 import com.miaowmiaow.app.architecture.ArchitectureSupport.isFeatureImpl
 import com.miaowmiaow.app.architecture.ArchitectureSupport.isUiLayerFile
 import com.miaowmiaow.app.architecture.ArchitectureSupport.productionFiles
-import com.miaowmiaow.app.architecture.ArchitectureSupport.readSource
-import com.miaowmiaow.app.architecture.ArchitectureSupport.fullyQualifiedAndroidReferences
-import com.miaowmiaow.app.architecture.ArchitectureSupport.fullyQualifiedProjectReferences
-import com.lemonappdev.konsist.api.verify.assertFalse
+import com.miaowmiaow.app.architecture.ArchitectureSupport.unregisteredAppDataReferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 /**
  * 依赖方向与分层规则（feature → core 单向、core 不反向依赖、数据层边界）。
@@ -25,6 +30,9 @@ import org.junit.Test
  * 从 `ArchitectureTest` 拆出，规则内容与编号保持不变。
  */
 class ArchitectureLayeringTest {
+
+    @get:Rule
+    val temporaryFolder = TemporaryFolder()
 
     /**
      * 规则 1：`core:domain` 不得依赖 `data / network / database`。
@@ -218,24 +226,49 @@ class ArchitectureLayeringTest {
      */
     @Test
     fun `app does not import data implementation layer`() {
-        val dataLayerImport = Regex(
-            """import com\.example\.fragmject\.core\.(?:network|database|data\.repository|data\.contract)\.[\w.]+""",
-        )
-        val appFiles = productionFiles.filter { it.projectPath.contains("/app/") }
-        assertTrue("app 选择器匹配 0 文件，检查 /app/ 路径", appFiles.isNotEmpty())
-        val offenders = appFiles.flatMap { file ->
-            val name = file.projectPath.substringAfterLast("/")
-            val allowlist = APP_DATA_IMPORT_ALLOWLIST[name].orEmpty()
-            dataLayerImport.findAll(readSource(file))
-                .map { it.value.removePrefix("import ") }
-                .filter { it !in allowlist }
-                .map { "$name → $it" }
-                .toList()
+        val appFiles = productionFiles.filter { it.projectPath.startsWith("/app/src/main/") }
+        assertTrue("app 选择器匹配 0 文件，检查 /app/src/main/ 路径", appFiles.isNotEmpty())
+        val matches = appFiles.map { it.projectPath.substringAfterLast('/') to it.appDataImports() }
+        val offenders = matches.flatMap { (name, imports) ->
+            unregisteredAppDataReferences(name, imports).map { "$name → $it" }
         }
         assertTrue(
             "以下 app 源码引用了数据实现层（装配应下沉到对应 core 模块；确需引用请登记进 APP_DATA_IMPORT_ALLOWLIST）：$offenders",
             offenders.isEmpty(),
         )
+        val detected = matches.flatMap { (name, imports) -> imports.map { name to it } }.toSet()
+        val registered = APP_DATA_IMPORT_ALLOWLIST.flatMap { (name, imports) -> imports.map { name to it } }.toSet()
+        assertEquals("登记的真实例外未被扫描到；检查扫描器或移除过期例外", registered, detected)
+    }
+
+    @Test
+    fun `app data import rule rejects new imports and permits only the registered exception`() {
+        val registered = "com.miaowmiaow.core.network.di.NoCacheOkHttpClient"
+        val illegal = listOf(
+            "com.miaowmiaow.core.network.di.*",
+            "com.miaowmiaow.core.database.RawDao",
+            "com.miaowmiaow.core.data.repository.RepositoryImpl",
+            "com.miaowmiaow.core.data.contract.RemoteSource",
+        )
+        temporaryFolder.newFile("AppImports.kt").writeText(
+            """
+            package demo
+            import com.miaowmiaow.core.network.di.*
+            import com.miaowmiaow.core.database.RawDao as Dao
+            import com.miaowmiaow.core.data.repository.RepositoryImpl
+            import com.miaowmiaow.core.data.contract.RemoteSource
+            import $registered
+            import com.miaowmiaow.core.domain.repository.HomeRepository
+            import com.miaowmiaow.core.networking.Api
+            // import com.miaowmiaow.core.database.Ignored
+            """.trimIndent(),
+        )
+        val matches = Konsist.scopeFromExternalDirectory(temporaryFolder.root.absolutePath)
+            .files.single().appDataImports()
+
+        assertEquals(illegal + registered, matches)
+        assertEquals(illegal, unregisteredAppDataReferences("FragmjectApplication.kt", matches))
+        assertEquals(matches, unregisteredAppDataReferences("Other.kt", matches))
     }
 
     /**
@@ -383,16 +416,8 @@ class ArchitectureLayeringTest {
                     "core.database.",
                 )
                 path.contains("/app/") -> {
-                    val allowlist = APP_DATA_IMPORT_ALLOWLIST[path.substringAfterLast("/")].orEmpty()
-                    file.fullyQualifiedProjectReferences()
-                        .filter { ref ->
-                            val rest = ref.removePrefix("com.miaowmiaow.")
-                            rest.startsWith("core.network.") ||
-                                rest.startsWith("core.database.") ||
-                                rest.startsWith("core.data.repository.") ||
-                                rest.startsWith("core.data.contract.")
-                        }
-                        .filterNot { ref -> allowlist.contains(ref) }
+                    val references = file.fullyQualifiedProjectReferences().filter(::isAppDataReference)
+                    unregisteredAppDataReferences(path.substringAfterLast('/'), references)
                         .forEach { offenders += "$path → $it" }
                 }
                 path.contains("/core/") -> check(file, "feature.", "app.")

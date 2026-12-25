@@ -1,6 +1,7 @@
 package com.miaowmiaow.app.navigation
 
 import androidx.navigation3.runtime.NavKey
+import com.miaowmiaow.core.navigation.contract.AuthEntryToken
 import com.miaowmiaow.core.navigation.contract.AuthenticatorExportMode
 import com.miaowmiaow.feature.article.ArticleWebNavKey
 import com.miaowmiaow.feature.calendar.CalendarNavKey
@@ -43,7 +44,7 @@ class AppNavigatorsTest {
             navigate = { events += it },
             navigateUp = { authEvents += "up" },
             popBackStack = { events += it },
-            onAuthSuccess = { authEvents += "auth" },
+            onAuthSuccess = { _, id -> authEvents += "auth:$id" },
         )
 
         AppArticleNavigator(dispatcher).openArticle("https://a.com")
@@ -60,7 +61,7 @@ class AppNavigatorsTest {
         AppAuthNavigator(dispatcher).apply {
             openLogin()
             openRegister()
-            onAuthSuccess()
+            onAuthSuccess(AuthEntryToken().beginAttempt(), 7L)
         }
         AppCollectionNavigator(dispatcher).apply {
             openMyCollect()
@@ -117,7 +118,7 @@ class AppNavigatorsTest {
         assertTrue(events.contains(AuthenticatorTransferNavKey))
         assertTrue(events.contains(AuthenticatorExportQrNavKey(listOf(1L, 2L), batch = false)))
         assertTrue(events.contains(AuthenticatorExportQrNavKey(listOf(3L), batch = true)))
-        assertEquals(listOf("auth"), authEvents)
+        assertEquals(listOf("auth:7"), authEvents)
     }
 
     @Test
@@ -140,7 +141,7 @@ class AppNavigatorsTest {
                 navigate = { events += it },
                 navigateUp = {},
                 popBackStack = {},
-                onAuthSuccess = {},
+                onAuthSuccess = { _, _ -> },
             )
         }
         val navigator = AppPictureNavigator(dispatcher)
@@ -160,7 +161,7 @@ class AppNavigatorsTest {
                 navigate = {},
                 navigateUp = {},
                 popBackStack = {},
-                onAuthSuccess = {},
+                onAuthSuccess = { _, _ -> },
             )
         }
         val navigator = AppPictureNavigator(dispatcher)

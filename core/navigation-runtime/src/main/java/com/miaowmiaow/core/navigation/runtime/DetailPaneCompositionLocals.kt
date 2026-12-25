@@ -31,5 +31,8 @@ val LocalOnClearDetail = staticCompositionLocalOf { {} }
 /** 详情面板渲染器。 */
 val LocalDetailContent = staticCompositionLocalOf<DetailContentRenderer> { { _ -> } }
 
+/** 详情可能在退场动画中继续组合；读取宿主的当前选中状态，而非旧的渲染 key。 */
+val LocalIsCurrentRoute = staticCompositionLocalOf { { true } }
+
 /** 返回上一级（框架级返回动作，随「全屏/面板」上下文覆盖）。 */
 val LocalOnNavigateUp = staticCompositionLocalOf { {} }

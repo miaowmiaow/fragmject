@@ -3,13 +3,15 @@ package com.miaowmiaow.core.data.repository.state
 import com.miaowmiaow.core.android.platform.app.AppCoroutineScope
 import com.miaowmiaow.core.domain.state.AuthStatus
 import com.miaowmiaow.core.domain.repository.UserRepository
-import com.miaowmiaow.core.domain.result.AuthResult
+import com.miaowmiaow.core.domain.state.AuthObservation
+import com.miaowmiaow.core.domain.state.AuthSessionChange
 import com.miaowmiaow.core.model.User
 import java.io.IOException
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -27,10 +29,14 @@ class AuthStateImplTest {
         override fun observeCurrentUser(): Flow<User?> = users
     }
 
-    private fun <T> withState(users: Flow<User?>, block: suspend (AuthStateImpl) -> T): T {
+    private fun <T> withState(
+        users: Flow<User?>,
+        changes: MutableStateFlow<AuthSessionChange> = MutableStateFlow(AuthSessionChange.Restored),
+        block: suspend (AuthStateImpl) -> T,
+    ): T {
         val scope = AppCoroutineScope()
         try {
-            return runBlocking { block(AuthStateImpl(FakeUserRepository(users), scope)) }
+            return runBlocking { block(AuthStateImpl(FakeUserRepository(users), scope, changes)) }
         } finally {
             scope.cancel()
         }
@@ -68,8 +74,30 @@ class AuthStateImplTest {
 
     @Test
     fun `read failure resolves to logged out instead of staying unknown`() {
-        withState(flow<User?> { throw IOException("database unavailable") }) { auth ->
+        withState(flow { throw IOException("database unavailable") }) { auth ->
             assertEquals(AuthStatus.LOGGED_OUT, auth.resolved())
+        }
+    }
+
+    @Test
+    fun `only the committed account confirms a fresh observation`() {
+        val users = MutableStateFlow<User?>(User(id = 1))
+        val changes = MutableStateFlow<AuthSessionChange>(AuthSessionChange.Restored)
+        withState(users, changes) { state ->
+            assertEquals(AuthStatus.LOGGED_IN, state.resolved())
+            val committed = AuthSessionChange.Committed(1, userId = 2, cleanupGeneration = 0)
+            changes.value = committed
+            assertEquals(AuthStatus.LOGGED_OUT, withTimeout(5_000.milliseconds) {
+                state.observation.first { it.change == committed }.status
+            })
+            users.value = User(id = 2)
+            withTimeout(5_000.milliseconds) { state.observation.first { it == AuthObservation(committed, AuthStatus.LOGGED_IN) } }
+            // Even if clearing the user row failed, a committed process-local clear stays closed.
+            val cleared = AuthSessionChange.Cleared(1)
+            changes.value = cleared
+            assertEquals(AuthStatus.LOGGED_OUT, withTimeout(5_000.milliseconds) {
+                state.observation.first { it.change == cleared }.status
+            })
         }
     }
 
@@ -80,7 +108,7 @@ class AuthStateImplTest {
             users.emit(User(id = 7, username = "a"))
             assertEquals(AuthStatus.LOGGED_IN, auth.resolved())
             users.emit(null)
-            assertEquals(AuthStatus.LOGGED_OUT, withTimeout(5_000) { auth.status.first { it == AuthStatus.LOGGED_OUT } })
+            assertEquals(AuthStatus.LOGGED_OUT, withTimeout(5_000.milliseconds) { auth.status.first { it == AuthStatus.LOGGED_OUT } })
         }
     }
 }

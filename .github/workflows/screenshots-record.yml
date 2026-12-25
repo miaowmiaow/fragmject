@@ -1,6 +1,6 @@
 name: Roborazzi Linux baselines
 
-# 手动触发：在 Ubuntu 24.04 / Temurin 21 上录制 Linux 视觉基线并上传 artifact。
+# 手动触发：在 Ubuntu 24.04 / 仓库 .java-version 指定的 Temurin 上录制 Linux 视觉基线并上传 artifact。
 # 首次启用或更新 Linux 基线时：
 #   1. Actions -> "Roborazzi Linux baselines" -> Run workflow
 #   2. 下载 roborazzi-linux-baselines-<run_id> artifact
@@ -51,19 +51,18 @@ jobs:
       - name: Record Linux baselines
         run: |
           ./gradlew \
-            :core:ui:testDebugUnitTest \
-            :feature:demo:impl:testDebugUnitTest \
-            :feature:auth:impl:testDebugUnitTest \
-            :feature:picture:impl:testDebugUnitTest \
+            :core:ui:testDebugUnitTest --tests "*ScreenshotTest*" \
+            :feature:calendar:impl:testDebugUnitTest --tests "*ScreenshotTest*" \
+            :feature:auth:impl:testDebugUnitTest --tests "*ScreenshotTest*" \
+            :feature:picture:impl:testDebugUnitTest --tests "*ScreenshotTest*" \
             -ProborazziRecord=true \
-            --tests "*ScreenshotTest*" \
             --stacktrace \
             --continue
 
       - name: Verify baseline set
         run: |
           set -e
-          for spec in core/ui:10 feature/auth/impl:2 feature/demo/impl:2 feature/picture/impl:2; do
+          for spec in core/ui:10 feature/auth/impl:2 feature/calendar/impl:2 feature/picture/impl:2; do
             dir="${spec%%:*}"
             expected="${spec##*:}"
             actual=$(find "$dir/src/test/screenshots/linux" -type f -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
@@ -96,7 +95,7 @@ jobs:
           path: |
             core/ui/src/test/screenshots/linux/
             feature/auth/impl/src/test/screenshots/linux/
-            feature/demo/impl/src/test/screenshots/linux/
+            feature/calendar/impl/src/test/screenshots/linux/
             feature/picture/impl/src/test/screenshots/linux/
           if-no-files-found: error
           retention-days: 14

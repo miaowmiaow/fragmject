@@ -191,10 +191,18 @@ private fun WebViewHost(
     // 记录「最近一次由调用方请求加载的地址」：update 只在它变化时才 loadUrl，
     // 避免站内原地跳转后重组合又回拉到入参 URL
     val loadTracker = remember { UrlLoadTracker() }
+    // 从未挂载的新宿主可等到会话清理完成；已借出的 WebView 永远保留原令牌。
+    var borrowedSession by remember(webResourceCache) { mutableStateOf(webResourceCache.borrowSession()) }
+    if (borrowedSession == null) {
+        LaunchedEffect(webResourceCache) { borrowedSession = webResourceCache.awaitSession() }
+        return
+    }
+    val cacheSession = borrowedSession
     AndroidView(
         factory = { ctx ->
             // 进入 WebView 页面时触发缓存维护（文件数超限按 mtime 淘汰），内部异步执行
             webResourceCache.evictByMtimeIfNeeded(ctx)
+            // 不在工厂或复用回调重新捕获会话；等待期间也可能发生下一次清理。
             webViewPool.obtain(ctx, url).apply {
                 this.layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -216,7 +224,7 @@ private fun WebViewHost(
                 val chromeClient = PooledWebChromeClient(callbacks)
                 webChromeClient = chromeClient
                 webViewClient =
-                    PooledWebViewClient(callbacks, webResourceCache) { chromeClient.resetInjection() }
+                    PooledWebViewClient(callbacks, webResourceCache, cacheSession) { chromeClient.resetInjection() }
                 loadUrlIfNeeded(this, url, webResourceCache, loadTracker)
                 // keep-alive 命中时页面不会重新加载，onReceivedTitle 不会再回调，
                 // 必须从实例自身回读当前页标题，否则二次进入后顶栏标题为空

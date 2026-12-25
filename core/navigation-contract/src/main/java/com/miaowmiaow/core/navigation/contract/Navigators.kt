@@ -60,7 +60,7 @@ data class Navigators @Inject constructor(
             auth = object : AuthNavigator {
                 override fun openLogin() = Unit
                 override fun openRegister() = Unit
-                override fun onAuthSuccess() = Unit
+                override fun onAuthSuccess(attempt: AuthAttemptToken, commitId: Long) = Unit
             },
             collection = object : CollectionNavigator {
                 override fun openMyCollect() = Unit

@@ -112,7 +112,7 @@ private fun AuthenticatorScreenContent(
         scope.launch { snackbarHostState.showSnackbar(message) }
     }
     // 在组合期取资源字符串：事件回调里不使用 LocalContext 查询资源，避免配置变化后拿到旧值
-    HotpAdvanceErrorEffect(viewModel = viewModel, snackbarHostState = snackbarHostState)
+    AuthenticatorWriteErrorEffect(viewModel = viewModel, snackbarHostState = snackbarHostState)
     AuthenticatorDialogs(
         pendingDeleteId = pendingDeleteId,
         detailItem = detailItem,

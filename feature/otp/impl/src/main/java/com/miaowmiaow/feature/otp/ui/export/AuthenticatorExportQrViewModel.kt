@@ -14,17 +14,23 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
-/** 二维码展示页状态。 */
+/** 二维码展示页状态；[selection] 标识生成这一批二维码的完整入参。 */
 data class ExportQrUiState(
     /** 待展示的二维码（可能多张）。 */
     val items: List<QrCodeItem> = emptyList(),
     /** 涉及的账户数量，用于页面副标题。 */
     val accountCount: Int = 0,
-    /** 是否已完成入参设置（区分「还没传参」与「真的没有账户」）。 */
-    val initialized: Boolean = false,
     /** 选中账户里无效或不可读的数量；大于 0 时拒绝导出。 */
     val rejectedCount: Int = 0,
-)
+    val selection: ExportQrSelection? = null,
+) {
+    val initialized: Boolean get() = selection != null
+
+    internal fun forSelection(expected: ExportQrSelection): ExportQrUiState =
+        if (selection == expected) this else ExportQrUiState()
+}
+
+data class ExportQrSelection(val ids: List<Long>, val batch: Boolean)
 
 /**
  * 二维码展示页（导出流程第二步）：全屏展示二维码，不做任何选择交互。
@@ -36,37 +42,32 @@ class AuthenticatorExportQrViewModel @Inject constructor(
     repository: OtpAccountRepository,
 ) : ViewModel() {
 
-    private val ids = MutableStateFlow<List<Long>>(emptyList())
-    private val batch = MutableStateFlow(false)
-    private val initialized = MutableStateFlow(false)
+    private val selection = MutableStateFlow<ExportQrSelection?>(null)
 
     val uiState: StateFlow<ExportQrUiState> = combine(
         repository.observeAll(),
-        ids,
-        batch,
-        initialized,
-    ) { accounts, ids, batch, initialized ->
-        val selected = accounts.filter { it.id in ids }
+        selection,
+    ) { accounts, selection ->
+        if (selection == null) return@combine ExportQrUiState()
+        val selected = accounts.filter { it.id in selection.ids }
         val rejected = selected.count { !it.isExportable }
         ExportQrUiState(
             // 存在无效或不可读账户时拒绝导出，不再静默跳过
             items = if (rejected > 0) {
                 emptyList()
-            } else if (batch) {
+            } else if (selection.batch) {
                 selected.toBatchQrItems()
             } else {
                 selected.map { it.toQrItem() }
             },
             accountCount = selected.size,
-            initialized = initialized,
             rejectedCount = rejected,
+            selection = selection,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExportQrUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), ExportQrUiState())
 
     fun setSelection(ids: List<Long>, batch: Boolean) {
-        this.ids.value = ids
-        this.batch.value = batch
-        initialized.value = true
+        selection.value = ExportQrSelection(ids.toList(), batch)
     }
 
     private fun OtpAccount.toQrItem(): QrCodeItem = QrCodeItem(

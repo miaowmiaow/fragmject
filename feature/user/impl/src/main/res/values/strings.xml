@@ -5,6 +5,9 @@
     <string name="user_setting_clear_cache_confirm">确定要清除缓存吗？</string>
     <string name="user_dark_mode">深色模式</string>
     <string name="user_credentialed_cache">用登录态缓存图片</string>
+    <string name="user_web_cache_saving">正在保存网页缓存设置…</string>
+    <string name="user_web_cache_save_failed">网页缓存设置未保存，禁用项在本次运行中仍保持关闭。请重试保存。</string>
+    <string name="user_web_cache_retry_save">重试保存</string>
     <string name="user_pet_entry">漂浮宠物</string>
     <string name="user_privacy_policy">隐私政策</string>
     <string name="user_feedback">问题反馈</string>

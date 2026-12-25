@@ -90,6 +90,20 @@ class AuthenticatorLockViewModelTest {
     }
 
     @Test
+    fun `前台结算发现超过宽限时立即禁止渲染`() = runTest {
+        val viewModel = createViewModel(enabled = true)
+        viewModel.onAuthSucceeded()
+        assertTrue(viewModel.canRenderExport())
+
+        viewModel.onAppBackground()
+        clock.now += AuthenticatorLockSession.BACKGROUND_GRACE_MS
+        viewModel.onAppForeground()
+
+        assertFalse(viewModel.canRenderExport())
+        assertEquals(AuthenticatorLockGateState.Locked(canAuthenticate = true), viewModel.state.value)
+    }
+
+    @Test
     fun `离开验证器后重新进入才锁定`() = runTest {
         val session = newSession()
         val first = createViewModel(enabled = true, session = session)

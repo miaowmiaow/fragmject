@@ -72,6 +72,8 @@ class SessionExpiryCoordinator internal constructor(
 
     private val _pending = MutableStateFlow<SessionNavEvent?>(null)
     val pending: StateFlow<SessionNavEvent?> = _pending.asStateFlow()
+    private val _invalidating = MutableStateFlow(false)
+    internal val invalidating: StateFlow<Boolean> = _invalidating.asStateFlow()
 
     private val stateLock = Any()
     private var started = false
@@ -130,11 +132,16 @@ class SessionExpiryCoordinator internal constructor(
         when (status) {
             AuthStatus.LOGGED_IN -> {
                 // 先清本地会话再发布事件：登录页首帧不应再看到上一账号的 user 行
-                authSessionCoordinator.invalidateSession()
-                synchronized(stateLock) {
-                    suppressedUntilNextLogin = true
-                    // Expired 优先，可以覆盖已有的 LoginRequired
-                    _pending.value = SessionNavEvent.Expired
+                _invalidating.value = true
+                try {
+                    authSessionCoordinator.invalidateSession()
+                    synchronized(stateLock) {
+                        suppressedUntilNextLogin = true
+                        // Expired 优先，可以覆盖已有的 LoginRequired
+                        _pending.value = SessionNavEvent.Expired
+                    }
+                } finally {
+                    _invalidating.value = false
                 }
             }
             else -> {

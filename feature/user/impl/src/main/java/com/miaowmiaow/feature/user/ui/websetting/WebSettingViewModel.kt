@@ -18,6 +18,9 @@ class WebSettingViewModel @Inject constructor(
     val credentialedCacheEnabled: StateFlow<Boolean> = webCacheSettings.credentialedCachingEnabled
     val privatePageCachingEnabled: StateFlow<Boolean> = webCacheSettings.privatePageCachingEnabled
     val openInNewPage: StateFlow<Boolean> = webLinkOpenSettings.openInNewPage
+    val cacheSaveState = webCacheSettings.saveState
+
+    fun retryCacheSave() = webCacheSettings.retrySave()
 
     fun setWebCacheEnabled(enabled: Boolean) {
         webCacheSettings.setWebCacheEnabled(enabled)

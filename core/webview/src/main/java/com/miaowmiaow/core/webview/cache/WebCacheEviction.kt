@@ -14,14 +14,18 @@ internal object WebCacheEviction {
      *
      * `.meta` 旁注不单独计数/计量：随所属数据文件一起删除。
      */
-    fun byMtime(cachePath: String, maxFiles: Int, maxBytes: Long) {
+    fun byMtime(dirs: List<File>, maxFiles: Int, maxBytes: Long, gate: Any) {
         try {
-            val files = File(cachePath).listFiles()
-                ?.filterNot { it.name.endsWith(WebHtmlCacheMeta.SUFFIX) }
-                ?: return
+            val files = dirs.flatMap { it.listFiles().orEmpty().asList() }.filterNot {
+                val name = it.name
+                name.endsWith(WebHtmlCacheMeta.SUFFIX) || name.endsWith(".part") || name.endsWith(HTML_TMP_SUFFIX)
+            }
             evictionCandidates(files, maxFiles, maxBytes).forEach { file ->
-                file.delete()
-                WebHtmlCacheMeta.delete(cachePath, file.name)
+                // HTML 正文与旁注的删除也不与打开流、提交交错。遍历和排序在闸门之外。
+                synchronized(gate) {
+                    file.delete()
+                    WebHtmlCacheMeta.delete(file.parent.orEmpty(), file.name)
+                }
             }
         } catch (e: Exception) {
             Log.e(TAG, "evictByMtime failed", e)

@@ -2,6 +2,8 @@ package com.miaowmiaow.core.webview.settings
 
 import kotlinx.coroutines.flow.StateFlow
 
+enum class WebCacheSaveState { SAVED, SAVING, FAILED }
+
 /**
  * WebView 缓存策略的用户可调设置。
  *
@@ -18,6 +20,11 @@ import kotlinx.coroutines.flow.StateFlow
  */
 interface WebCacheSettings {
 
+    /** 控制缓存策略的设置已保存、正在保存，或需要重试。 */
+    val saveState: StateFlow<WebCacheSaveState>
+
+    fun retrySave()
+
     /** 网页资源缓存总开关，默认开启。关闭后不读不写缓存并清空已有缓存。 */
     val webCacheEnabled: StateFlow<Boolean>
 
@@ -26,7 +33,7 @@ interface WebCacheSettings {
     /** 是否允许用登录态（Cookie）填充第三方资源缓存。默认开启。 */
     val credentialedCachingEnabled: StateFlow<Boolean>
 
-    /** 写入并持久化开关；关闭时缓存实现会顺带清掉已有的带凭据条目。 */
+    /** 关闭立刻阻断新的命中/提交，随后异步持久化并清理旧代；保存失败可重试。 */
     fun setCredentialedCachingEnabled(enabled: Boolean)
 
     /**

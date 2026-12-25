@@ -5,6 +5,7 @@ import com.miaowmiaow.core.domain.result.AuthExchange
 import com.miaowmiaow.core.domain.usecase.AuthSessionCoordinator
 import com.miaowmiaow.core.domain.usecase.LoginUseCase
 import com.miaowmiaow.core.model.User
+import com.miaowmiaow.core.navigation.contract.AuthEntryToken
 import com.miaowmiaow.core.testing.FakeAuthGateway
 import com.miaowmiaow.core.testing.FakeCookieStore
 import com.miaowmiaow.core.testing.FakeUserRepository
@@ -61,7 +62,7 @@ class LoginViewModelTest {
 
         viewModel.login("user", "pass")
 
-        assertEquals(LoginUiEffect.LoggedIn("登录成功"), viewModel.effects.first())
+        assertEquals(LoginUiEffect.LoggedIn("登录成功", null, 1L), viewModel.effects.first())
         assertEquals(LoginUiState.Idle, viewModel.uiState.value)
         assertEquals(listOf("user" to "pass"), gateway.loginCalls)
     }
@@ -104,16 +105,21 @@ class LoginViewModelTest {
         }
         val viewModel = LoginViewModel(loginUseCase(gateway))
 
-        viewModel.login("user", "pass")
+        val oldEntry = AuthEntryToken()
+        val newEntry = AuthEntryToken()
+        viewModel.login("user", "pass", oldEntry)
         assertEquals(LoginUiState.Loading, viewModel.uiState.value)
 
-        // 第二次提交必须被 in-flight 守卫丢弃
-        viewModel.login("user", "pass")
+        // 第二次提交必须被 in-flight 守卫丢弃；队列中的成功仍归属于旧 entry。
+        viewModel.login("user", "pass", newEntry)
         assertEquals(1, gateway.loginCallCount)
 
         gate.complete(Unit)
         advanceUntilIdle()
-        assertEquals(LoginUiEffect.LoggedIn("登录成功"), viewModel.effects.first())
+        val effect = viewModel.effects.first() as LoginUiEffect.LoggedIn
+        assertTrue(oldEntry.owns(checkNotNull(effect.attempt)))
+        assertTrue(!newEntry.owns(checkNotNull(effect.attempt)))
+        assertEquals(1L, effect.commitId)
         assertEquals(LoginUiState.Idle, viewModel.uiState.value)
     }
 

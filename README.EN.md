@@ -31,7 +31,7 @@ By working through this project you'll gain valuable insights into several areas
 - **NDK and CMake:** the `:security` module builds native code, so install NDK `28.2.13676358` and CMake `3.22.1` (`ndkVersion` / `cmakeVersion` in `config.properties`).
 - **Toolchain:** Gradle 9.9.3 (downloaded automatically by the wrapper), AGP 9.5.3 and Kotlin 2.5.0, all maintained in `gradle/libs.versions.toml`.
 - **Signing:** `keystore.properties` / `keystore.key` in the repository are **test-only** keys and are committed on purpose. Use a separate private keystore for real releases.
-- **CI** (`.github/workflows/ci.yml`) runs on pull requests and the main branch: credential scan, module dependency guard and Compose stability check, unit tests, coverage report and gates, `lintDebug`, `detekt`, and `assembleDebug`.
+- **CI** (`.github/workflows/ci.yml`) runs on pull requests and the main branch: credential scan, architecture guards, standalone build logic tests (`./gradlew -p build-logic :convention:test`), app and module unit tests, coverage gates, Lint, Detekt, and debug and baseline release build checks.
 
 In order for you to run this project normally, please use the latest preview version of Android Studio. You can download it at the following address:
 [Download Android Studio | Android Developer](https://developer.android.google.cn/studio/preview?hl=en)
@@ -54,6 +54,8 @@ If you prefer a codebase with less abstraction and more straightforward code to 
 |------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
 
 ## Project Directory Structure
+The tree shows the main modules; see [`settings.gradle.kts`](settings.gradle.kts) for the complete, current feature list.
+
 ```
 ├── app                                             app shell module
 |  └── src
@@ -89,8 +91,10 @@ If you prefer a codebase with less abstraction and more straightforward code to 
 |  |  └── impl                                      implementation layer (Screen / ViewModel)
 |  ├── auth                                         login / signup
 |  ├── otp                                          OTP (account management / Keystore-encrypted secret)
+|  ├── calendar                                     calendar / schedules
 |  ├── collection                                   favorites / shares
-|  ├── demo                                         component demos (calendar / wheel picker / nested scroll etc.)
+|  ├── demo                                         component demos (wheel picker / nested scrolling, etc.)
+|  ├── diagnostics                                  local diagnostics
 |  ├── home                                         home (Home / Nav / Project / System / My)
 |  ├── picture                                      picture module (picker / preview / editor)
 |  ├── search                                       search
@@ -171,26 +175,12 @@ In Compose, state is explicit and passed down tocomposable elements allowing the
 #### Mutually compatible
 Compose is compatible with all your existing code: you can call Compose code from View or call View from Compose. Most commonly used libraries, such as Navigation, ViewModel, and Kotlin coroutine, are suitable for Compose, so you can start adopting them anytime, anywhere.
 
-## SharedFlowBus
+## UI state and events
 
-#### Quick access
-```
-// send message
-SharedFlowBus.with(objectKey: Class<T>).tryEmit(value: T)
+- Use `StateFlow` for observable UI state. For one-off messages scoped to a screen, see the [diagnostics ViewModel](feature/diagnostics/impl/src/main/java/com/miaowmiaow/feature/diagnostics/ui/DiagnosticsViewModel.kt), which uses a `Channel` with `receiveAsFlow()`.
+- Process-local session expiry uses a dedicated [`SessionExpiryNotifier`](core/domain/src/main/java/com/miaowmiaow/core/domain/session/SessionExpiryNotifier.kt). Its `SharedFlow` does not replay events or retain them across process restarts.
 
-// send sticky message
-SharedFlowBus.withSticky(objectKey: Class<T>).tryEmit(value: T)
-
-// subscribe message
-SharedFlowBus.on(objectKey: Class<T>).observe(owner){ it ->
-    println(it)
-}
-
-// subscribe sticky message
-SharedFlowBus.onSticky(objectKey: Class<T>).observe(owner){ it ->
-    println(it)
-}
-```
+The [SharedFlowBus article](https://juejin.cn/post/7028067962200260615) is a historical example; this API is not available on the current branch.
 
 ## Image editor (core:image-editor + feature/picture)
 [Build an image editor from scratch (long image support)](https://juejin.cn/post/7013274417766039560) (a Chinese article about an earlier implementation; the APIs have changed, so the examples below follow the current code)

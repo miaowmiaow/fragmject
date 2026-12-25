@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +22,7 @@ import com.miaowmiaow.core.designsystem.AppTheme
 import com.miaowmiaow.core.navigation.runtime.LocalOnNavigateUp
 import com.miaowmiaow.core.ui.components.StandardDialog
 import com.miaowmiaow.core.ui.components.TitleScaffold
+import com.miaowmiaow.core.webview.settings.WebCacheSaveState
 import com.miaowmiaow.feature.user.impl.R
 import com.miaowmiaow.feature.user.ui.setting.SettingNote
 import com.miaowmiaow.feature.user.ui.setting.SettingSwitchRow
@@ -33,6 +36,7 @@ fun WebSettingScreen(
     val credentialedCacheEnabled by viewModel.credentialedCacheEnabled.collectAsStateWithLifecycle()
     val privatePageCachingEnabled by viewModel.privatePageCachingEnabled.collectAsStateWithLifecycle()
     val openInNewPage by viewModel.openInNewPage.collectAsStateWithLifecycle()
+    val cacheSaveState by viewModel.cacheSaveState.collectAsStateWithLifecycle()
     val onNavigateUp = LocalOnNavigateUp.current
     var showPrivateCacheRisk by remember { mutableStateOf(false) }
 
@@ -63,6 +67,16 @@ fun WebSettingScreen(
                 onCheckedChange = viewModel::setWebCacheEnabled,
             )
             SettingNote(text = stringResource(R.string.user_web_cache_note))
+            when (cacheSaveState) {
+                WebCacheSaveState.SAVING -> SettingNote(text = stringResource(R.string.user_web_cache_saving))
+                WebCacheSaveState.FAILED -> {
+                    SettingNote(text = stringResource(R.string.user_web_cache_save_failed))
+                    TextButton(onClick = viewModel::retryCacheSave) {
+                        Text(stringResource(R.string.user_web_cache_retry_save))
+                    }
+                }
+                WebCacheSaveState.SAVED -> Unit
+            }
             HorizontalDivider()
 
             SettingSwitchRow(

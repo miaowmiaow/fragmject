@@ -1,103 +1,245 @@
 package com.miaowmiaow.app.navigation
 
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.navigation3.runtime.NavBackStack
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.deeplink.DeepLinkRequest
+import com.miaowmiaow.app.R
+import com.miaowmiaow.app.session.SessionNavEvent
 import com.miaowmiaow.core.domain.state.AuthStatus
+import com.miaowmiaow.core.navigation.contract.AuthFlowNavKey
 import com.miaowmiaow.core.navigation.contract.DetailPaneNavKey
 import com.miaowmiaow.core.navigation.contract.RequiresAuth
+import com.miaowmiaow.feature.auth.LoginNavKey
 import com.miaowmiaow.feature.home.MainNavKey
 
-/*
- * 导航图的副作用段：只依赖 backStack 与两个导航动作，与「渲染」（NavDisplay / 详情面板）
- * 和「动作定义」（rememberNavActions）互不相关，因此从 AppNavGraph 拆出。
- *
- * 拆分的动因是行数：AppNavGraph 曾到 466 行（规则 28 上限 500，400 行即告警），
- * 继续往里加一段深链处理就会顶到上限，届时被迫在改动导航逻辑的同时做大重构。
- *
- * 这里全部是 `internal` 而不是 `private`：同包内只被 AppNavGraph 调用，但跨文件。
- */
-
-/** 登录态确定后放行暂存的受保护目标（未知时先暂存，确定后统一交给 navigate 守卫）。 */
+/** The only entry point for competing session, link, completion and recovery effects. */
 @Composable
-internal fun ConsumeDeferredNavigation(
-    authStatus: AuthStatus,
-    deferredNavigation: MutableState<NavKey?>,
-    navigate: (NavKey) -> Unit,
-) {
-    val currentNavigate by rememberUpdatedState(navigate)
-    LaunchedEffect(authStatus) {
-        if (authStatus != AuthStatus.UNKNOWN) {
-            deferredNavigation.value?.let { key ->
-                deferredNavigation.value = null
-                currentNavigate(key)
-            }
-        }
-    }
-}
-
-/**
- * 冷启动深链守卫。
- *
- * 受保护目标一律经 navigate：未登录时跳转登录并在成功后回跳，登录态未知时先暂存。
- * 初始栈已剔除受保护目标与详情面板目标，这里只执行一次（rememberSaveable 覆盖配置变更与进程重建）。
- */
-@Composable
-internal fun GuardInitialDeepLinks(
+internal fun ReconcileNavigation(
+    host: AppNavHost,
     initialBackStack: List<NavKey>,
-    navigate: (NavKey) -> Unit,
-    placeKey: (NavKey) -> Unit,
+    pendingDeepLink: DeepLinkRequest?,
+    onDeepLinkConsumed: () -> Unit,
 ) {
-    var guarded by rememberSaveable { mutableStateOf(false) }
-    val currentNavigate by rememberUpdatedState(navigate)
-    val currentPlaceKey by rememberUpdatedState(placeKey)
-    LaunchedEffect(Unit) {
-        if (guarded) return@LaunchedEffect
-        guarded = true
-        initialBackStack.dropWhile { it == MainNavKey }.forEach { key ->
-            when (key) {
-                is RequiresAuth -> currentNavigate(key)
-                is DetailPaneNavKey -> currentPlaceKey(key)
-                // 全屏且无需登录的目标已直接进初始栈，此处无需处理
+    val vm = host.viewModel
+    val sessionEvent by vm.pendingSessionEvent.collectAsStateWithLifecycle()
+    val invalidating by vm.invalidating.collectAsStateWithLifecycle()
+    val sessionChange by vm.sessionChange.collectAsStateWithLifecycle()
+    val authStatus by vm.authStatus.collectAsStateWithLifecycle()
+    val observation = vm.observation?.collectAsStateWithLifecycle()?.value
+    val context = LocalContext.current
+    val currentOnConsumed by rememberUpdatedState(onDeepLinkConsumed)
+    var initialHandled by rememberSaveable { mutableStateOf(false) }
+    var consumedLink by remember { mutableStateOf<DeepLinkRequest?>(null) }
+    LaunchedEffect(
+        host, sessionEvent, invalidating, sessionChange, authStatus, observation, pendingDeepLink,
+        vm.completion, vm.deferredNavigation, host.backStack.lastOrNull(), host.details.lastOrNull(), host.isExpanded,
+    ) {
+        val request = pendingDeepLink?.takeUnless { it === consumedLink }
+        val hotLink = request?.let(::matchDeepLink)
+        // During invalidation keep a valid hot link pending until Expired can arbitrate against it.
+        if (vm.invalidating.value && vm.pendingSessionEvent.value != SessionNavEvent.Expired) return@LaunchedEffect
+        val notices = host.reconcile(hotLink, initialBackStack.takeUnless { initialHandled })
+        initialHandled = true
+        if (request != null) {
+            consumedLink = request
+            currentOnConsumed()
+        } else if (pendingDeepLink == null) {
+            consumedLink = null
+        }
+        notices?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+    }
+}
+
+/** These two lists keep their existing saveable owners; only intent arbitration lives here. */
+internal class AppNavHost(
+    val backStack: MutableList<NavKey>,
+    val details: MutableList<NavKey>,
+    val viewModel: AppNavViewModel,
+    private val expanded: () -> Boolean,
+    private val onExit: () -> Unit,
+) {
+    val isExpanded: Boolean get() = expanded()
+
+    fun navigate(key: NavKey) {
+        val status = viewModel.currentStatus()
+        when (key) {
+            is RequiresAuth if status == AuthStatus.UNKNOWN -> viewModel.deferredNavigation = key
+            is RequiresAuth if status == AuthStatus.LOGGED_OUT -> {
+                viewModel.openAuthEntry(redirect = key)
+                if (backStack.lastOrNull() != LoginNavKey) backStack.add(LoginNavKey)
             }
+
+            backStack.lastOrNull() -> Unit
+            is AuthFlowNavKey -> {
+                viewModel.openAuthEntry(keepRedirect = backStack.lastOrNull() is AuthFlowNavKey)
+                backStack.add(key)
+            }
+
+            else -> place(key)
+        }
+    }
+
+    fun navigateUp() {
+        if (backStack.size <= 1) {
+            onExit()
+            return
+        }
+        if (backStack.removeLastOrNull() is AuthFlowNavKey) {
+            viewModel.abandonAuthFlow()
+            ensureAuthEntry()
+        }
+    }
+
+    fun popBackStack(target: NavKey) {
+        val index = backStack.indexOfLast { it::class == target::class }
+        if (index < 0) return
+        if (target == MainNavKey) details.clear()
+        var poppedAuth = false
+        repeat(backStack.size - index - 1) {
+            if (backStack.removeLastOrNull() is AuthFlowNavKey) poppedAuth = true
+        }
+        if (poppedAuth) {
+            viewModel.abandonAuthFlow()
+            ensureAuthEntry()
+        }
+    }
+
+    fun reconcile(hotLink: List<NavKey>?, coldLink: List<NavKey>?): Int? {
+        val sessionEvent = viewModel.pendingSessionEvent.value
+        if (sessionEvent == SessionNavEvent.Expired) {
+            if (!viewModel.consumeSessionEvent(sessionEvent)) return null
+            val alreadyOnLogin = backStack.lastOrNull() == LoginNavKey
+            resetToMain()
+            viewModel.handleCleanupGeneration()
+            navigate(LoginNavKey)
+            return R.string.session_expired_relogin.takeUnless { alreadyOnLogin }
+        }
+        val loginRequired = sessionEvent == SessionNavEvent.LoginRequired &&
+            viewModel.consumeSessionEvent(sessionEvent)
+        val blockedByCleanup = reconcileCleanup()
+        if (hotLink != null) {
+            resetToMain()
+            hotLink.dropWhile { it == MainNavKey }.forEach(::navigate)
+            return null
+        }
+        ensureAuthEntry()
+        return when (reconcileCompletion()) {
+            CompletionOutcome.Retry -> R.string.session_confirmation_retry
+            CompletionOutcome.Handled -> null
+            CompletionOutcome.None -> {
+                reconcileRemainingIntents(coldLink, blockedByCleanup, loginRequired)
+                null
+            }
+        }
+    }
+
+    private enum class CompletionOutcome { None, Handled, Retry }
+
+    private fun reconcileCompletion(): CompletionOutcome {
+        val pending = viewModel.completion ?: return CompletionOutcome.None
+        return when {
+            backStack.lastOrNull() !is AuthFlowNavKey -> {
+                viewModel.abandonAuthFlow()
+                CompletionOutcome.None
+            }
+            viewModel.authEntry?.owns(pending.attempt) != true -> {
+                viewModel.discardCompletion(pending)
+                CompletionOutcome.None
+            }
+            pending.timedOut -> {
+                viewModel.discardCompletion(pending)
+                CompletionOutcome.Retry
+            }
+            viewModel.confirmationReady(pending) -> {
+                val target = viewModel.finishAuthFlow()
+                viewModel.deferredNavigation = null
+                // The new commit authorizes the new target, not protected entries behind this form.
+                pruneLoggedOutRoutes()
+                while (backStack.lastOrNull() is AuthFlowNavKey) backStack.removeLastOrNull()
+                ensureMain()
+                if (target != null) place(target) else popBackStack(MainNavKey)
+                CompletionOutcome.Handled
+            }
+            else -> CompletionOutcome.Handled // An old LOGGED_OUT observation is not cancellation.
+        }
+    }
+
+    private fun reconcileRemainingIntents(coldLink: List<NavKey>?, blockedByCleanup: Boolean, loginRequired: Boolean) {
+        val status = viewModel.currentStatus()
+        val deferred = viewModel.deferredNavigation
+        val coldTargets = coldLink.orEmpty().filter { it is RequiresAuth || it is DetailPaneNavKey }
+        val blockedVisible = (status == AuthStatus.LOGGED_OUT && pruneLoggedOutRoutes()) || blockedByCleanup
+        when {
+            deferred != null && status != AuthStatus.UNKNOWN -> {
+                viewModel.deferredNavigation = null
+                navigate(deferred)
+            }
+            deferred != null -> Unit
+            coldTargets.isNotEmpty() -> coldTargets.forEach(::navigate)
+            blockedVisible -> navigate(LoginNavKey) // Recovered keys are never reused as redirects.
+            loginRequired && status != AuthStatus.LOGGED_IN && backStack.lastOrNull() !is AuthFlowNavKey -> {
+                details.clear()
+                navigate(LoginNavKey)
+            }
+        }
+    }
+
+    private fun reconcileCleanup(): Boolean {
+        val vm = viewModel
+        if (vm.invalidating.value || vm.handledCleanupGeneration == vm.sessionChange.value.cleanupGeneration) {
+            return false
+        }
+        // Even if the status flow conflated clear -> sign-in, old protected routes must not be reused.
+        val blockedVisible = pruneLoggedOutRoutes()
+        if (backStack.lastOrNull() !is AuthFlowNavKey) vm.clearNavigationIntents()
+        vm.handleCleanupGeneration()
+        return blockedVisible
+    }
+
+    internal fun pruneLoggedOutRoutes(): Boolean {
+        val top = backStack.lastOrNull()
+        val blockedVisible = top is RequiresAuth ||
+            (top == MainNavKey && isExpanded && details.lastOrNull() is RequiresAuth)
+        backStack.removeAll { it is RequiresAuth }
+        details.removeAll { it is RequiresAuth }
+        ensureMain()
+        return blockedVisible
+    }
+
+    private fun ensureAuthEntry() {
+        if (backStack.lastOrNull() is AuthFlowNavKey && viewModel.authEntry == null) viewModel.openAuthEntry()
+    }
+
+    private fun resetToMain() {
+        viewModel.clearNavigationIntents()
+        details.clear()
+        backStack.clear()
+        backStack.add(MainNavKey)
+    }
+
+    private fun ensureMain() {
+        if (backStack.isEmpty()) backStack.add(MainNavKey)
+    }
+
+    private fun place(key: NavKey) {
+        if (isExpanded && key is DetailPaneNavKey) {
+            details.clear()
+            details.add(key)
+        } else if (backStack.lastOrNull() != key) {
+            backStack.add(key)
         }
     }
 }
 
-/** 运行时深层链接（onNewIntent 触发）：首次启动由初始栈处理，此处仅处理后续动态深层链接。 */
-@Composable
-internal fun HandlePendingDeepLink(
-    pendingDeepLink: DeepLinkRequest?,
-    backStack: NavBackStack<NavKey>,
-    navigate: (NavKey) -> Unit,
-    placeKey: (NavKey) -> Unit,
-    onDeepLinkConsumed: () -> Unit,
-    clearDetailSelection: () -> Unit,
-) {
-    val currentNavigate by rememberUpdatedState(navigate)
-    val currentPlaceKey by rememberUpdatedState(placeKey)
-    val currentOnConsumed by rememberUpdatedState(onDeepLinkConsumed)
-    val currentClearDetailSelection by rememberUpdatedState(clearDetailSelection)
-    LaunchedEffect(pendingDeepLink) {
-        val request = pendingDeepLink ?: return@LaunchedEffect
-        matchDeepLink(request)?.let { newStack ->
-            // 深链生效前清空大屏详情选择，避免返回首页后旧详情重新出现（NAV-3）
-            currentClearDetailSelection()
-            // 保留栈底 Main，避免用户在多层流程中时收到深链导致在途流程被整体丢弃
-            backStack.clear()
-            backStack.add(MainNavKey)
-            newStack.dropWhile { it == MainNavKey }.forEach { key ->
-                if (key is RequiresAuth) currentNavigate(key) else currentPlaceKey(key)
-            }
-        }
-        currentOnConsumed()
-    }
-}
+internal fun canRenderRoute(key: NavKey, status: AuthStatus): Boolean =
+    key !is RequiresAuth || status == AuthStatus.LOGGED_IN

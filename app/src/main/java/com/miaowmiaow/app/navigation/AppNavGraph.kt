@@ -1,6 +1,5 @@
 package com.miaowmiaow.app.navigation
 
-import android.widget.Toast
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -10,14 +9,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSerializable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -30,33 +27,24 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.navigation3.runtime.serialization.NavKeySerializer
 import androidx.navigation3.ui.NavDisplay
-import com.miaowmiaow.app.R
 import com.miaowmiaow.app.session.SessionNavEvent
 import com.miaowmiaow.core.designsystem.LocalWindowSizeClass
 import com.miaowmiaow.core.designsystem.NAV_TRANSITION_DURATION_MS
 import com.miaowmiaow.core.domain.state.AuthStatus
 import com.miaowmiaow.core.navigation.contract.AuthFlowNavKey
 import com.miaowmiaow.core.navigation.contract.DetailPaneNavKey
+import com.miaowmiaow.core.navigation.contract.LocalAuthEntryToken
 import com.miaowmiaow.core.navigation.contract.RequiresAuth
 import com.miaowmiaow.core.navigation.runtime.LocalDetailContent
+import com.miaowmiaow.core.navigation.runtime.LocalIsCurrentRoute
 import com.miaowmiaow.core.navigation.runtime.LocalOnClearDetail
 import com.miaowmiaow.core.navigation.runtime.LocalOnNavigateUp
 import com.miaowmiaow.core.navigation.runtime.LocalSelectedDetailKey
 import com.miaowmiaow.core.navigation.runtime.NavContentContributor
 import com.miaowmiaow.core.navigation.runtime.NavContentRegistry
 import com.miaowmiaow.core.navigation.runtime.ProvideDetailPaneViewModelStore
-import com.miaowmiaow.feature.auth.LoginNavKey
 import com.miaowmiaow.feature.home.MainNavKey
 import kotlinx.coroutines.flow.distinctUntilChanged
-
-/** 导航动作集合；各动作均为 `remember` 稳定引用，可直接用于 `DisposableEffect` 绑定。 */
-@Stable
-private class AppNavActions(
-    val placeKey: (NavKey) -> Unit,
-    val navigate: (NavKey) -> Unit,
-    val navigateUp: () -> Unit,
-    val popBackStack: (NavKey) -> Unit,
-)
 
 /**
  * 导航图。
@@ -65,7 +53,7 @@ private class AppNavActions(
  * [NavBackStack]（MutableList）完成，不再依赖 NavController；路由通过 [entryProvider] DSL
  * 映射到 Composable，参数直接通过类型化 key 获取，无需 toRoute()。
  *
- * 副作用按职责拆成独立小函数：选图结果清理、登录态暂存放行、深链守卫、导航能力绑定。
+ * 保存栈与渲染归宿主；认证、恢复和深链统一由 [AppNavHost] 仲裁。
  */
 @Composable
 fun AppNavGraph(
@@ -86,7 +74,6 @@ fun AppNavGraph(
     onRouteChanged: () -> Unit = {},
 ) {
     val navViewModel: AppNavViewModel = viewModel()
-    val authStatus by navViewModel.authStatus.collectAsStateWithLifecycle()
     val backStack = rememberInitialBackStack(initialBackStack)
 
     // ---- Expanded 列表-详情同屏状态 ----
@@ -98,56 +85,14 @@ fun AppNavGraph(
         serializer = NavBackStackSerializer(NavKeySerializer()),
     ) { NavBackStack() }
 
-    // ---- 服务端会话失效 / 未登录 -1001：统一入口，先消费后处理 ----
-    val clearDetailSelection: () -> Unit = remember(selectedDetailKeys) {
-        { selectedDetailKeys.clear() }
+    val currentExpanded by rememberUpdatedState(isExpanded)
+    val currentOnExit by rememberUpdatedState(onExit)
+    val host = remember(backStack, selectedDetailKeys, navViewModel) {
+        AppNavHost(backStack, selectedDetailKeys, navViewModel, { currentExpanded }, { currentOnExit() })
     }
-    HandleSessionEvents(
-        navViewModel = navViewModel,
-        backStack = backStack,
-        clearDetailSelection = clearDetailSelection,
-    )
-
-    // ---- 导航动作（直接操作 backStack） ----
-    val actions = rememberNavActions(
-        backStack = backStack,
-        navViewModel = navViewModel,
-        selectedDetailKeys = selectedDetailKeys,
-        authStatus = authStatus,
-        isExpanded = isExpanded,
-        onExit = onExit,
-    )
-
-    // 路由变化 → 通知组合根（只观察 key 列表，不订阅页面内容）
     ObserveRouteChanges(backStack, selectedDetailKeys, onRouteChanged)
-
-    // ---- 副作用：登录态放行 / 深链守卫 ----
-    ConsumeDeferredNavigation(
-        authStatus = authStatus,
-        deferredNavigation = navViewModel.deferredNavigationState,
-        navigate = actions.navigate,
-    )
-    GuardInitialDeepLinks(
-        initialBackStack = initialBackStack,
-        navigate = actions.navigate,
-        placeKey = actions.placeKey,
-    )
-    HandlePendingDeepLink(
-        pendingDeepLink = pendingDeepLink,
-        backStack = backStack,
-        navigate = actions.navigate,
-        placeKey = actions.placeKey,
-        onDeepLinkConsumed = onDeepLinkConsumed,
-        clearDetailSelection = clearDetailSelection,
-    )
-
-    // ---- 绑定导航能力到语义 Navigator ----
-    BindNavigationDispatcher(
-        navigationDispatcher = navigationDispatcher,
-        navViewModel = navViewModel,
-        backStack = backStack,
-        actions = actions,
-    )
+    ReconcileNavigation(host, initialBackStack, pendingDeepLink, onDeepLinkConsumed)
+    BindNavigationDispatcher(navigationDispatcher, host)
 
     // ---- 统一导航内容注册表 ----
     // 全屏 entry 与面板 detailContent 共用同一份「NavKey → 渲染器」映射，
@@ -157,62 +102,15 @@ fun AppNavGraph(
             navContributors.forEach { it.contribute(this) }
         }
     }
+    val gate = rememberRenderGate(navViewModel)
     AppNavDisplay(
-        backStack = backStack,
+        host = host,
         registry = registry,
-        detailContent = rememberDetailContent(registry, selectedDetailKeys),
-        selectedDetailKeys = selectedDetailKeys,
-        onBack = actions.navigateUp,
+        gate = gate,
         modifier = modifier,
     )
 }
 
-/**
- * 初始栈的入栈目标：剔除「需登录」「详情面板」两类 key。
- *
- * 前者交深链守卫经 navigate 判定，后者需等首帧确定 isExpanded 后再经 placeKey 分流
- * （否则大屏会被当成全屏页渲染）。
- */
-@Composable
-private fun HandleSessionEvents(
-    navViewModel: AppNavViewModel,
-    backStack: NavBackStack<NavKey>,
-    clearDetailSelection: () -> Unit,
-) {
-    val sessionEvent by navViewModel.pendingSessionEvent.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    LaunchedEffect(sessionEvent) {
-        val event = sessionEvent ?: return@LaunchedEffect
-        if (!navViewModel.consumeSessionEvent(event)) return@LaunchedEffect
-        // 两条路径都先清详情面板选择，再改 backStack
-        clearDetailSelection()
-        when (event) {
-            SessionNavEvent.Expired -> {
-                val alreadyOnLogin = backStack.lastOrNull() == LoginNavKey
-                navViewModel.clearPendingRedirect()
-                navViewModel.deferredNavigationState.value = null
-                // 受保护页面已无法工作，回栈里保留它们只会让返回键再次触发 -1001。
-                // 收敛到首页 + 登录页，登录成功后仍可从首页重新进入。
-                while (backStack.size > 1) backStack.removeLastOrNull()
-                if (backStack.firstOrNull() != MainNavKey) {
-                    backStack.clear()
-                    backStack.add(MainNavKey)
-                }
-                if (!alreadyOnLogin) {
-                    Toast.makeText(context, R.string.session_expired_relogin, Toast.LENGTH_SHORT).show()
-                }
-                backStack.add(LoginNavKey)
-            }
-            SessionNavEvent.LoginRequired -> {
-                if (backStack.lastOrNull() != LoginNavKey) {
-                    backStack.add(LoginNavKey)
-                }
-            }
-        }
-    }
-}
-
-@Suppress("SpreadOperator") // rememberNavBackStack 只接受 vararg，无 List 重载
 @Composable
 private fun ObserveRouteChanges(
     backStack: List<NavKey>,
@@ -240,114 +138,39 @@ private fun rememberInitialBackStack(initialBackStack: List<NavKey>): NavBackSta
     return rememberNavBackStack(*initialKeys)
 }
 
-/**
- * 导航动作。
- *
- * 关键：NavDisplay 按 NavKey 缓存 entry 内容，MainNavKey 不变时 MainScreen 不会被重组，
- * 因此 navigate/placeKey 等 lambda 必须保持稳定引用，内部通过 rememberUpdatedState
- * 读取最新的登录态与宽屏状态，避免闭包捕获过期值。
- */
 @Composable
-private fun rememberNavActions(
-    backStack: NavBackStack<NavKey>,
-    navViewModel: AppNavViewModel,
-    selectedDetailKeys: NavBackStack<NavKey>,
-    authStatus: AuthStatus,
-    isExpanded: Boolean,
-    onExit: () -> Unit,
-): AppNavActions {
-    val currentAuthStatus by rememberUpdatedState(authStatus)
-    val currentIsExpanded by rememberUpdatedState(isExpanded)
-    // 把 key 落到最终位置（详情面板或全屏栈顶），不涉及登录守卫。
-    // navigate 走守卫后调用；onAuthSuccess / 深链以「绕过守卫」的方式直接调用。
-    val placeKey: (NavKey) -> Unit = remember {
-        { key ->
-            if (currentIsExpanded && isDetailPaneKey(key)) {
-                selectedDetailKeys.clear()
-                selectedDetailKeys.add(key)
-            } else {
-                backStack.add(key)
-            }
-        }
-    }
-    // 去重：与栈顶相同的 key 不再入栈，避免「返回一次仍停在同一页」
-    val navigate: (NavKey) -> Unit = remember {
-        { key ->
-            if (key is RequiresAuth && currentAuthStatus == AuthStatus.UNKNOWN) {
-                navViewModel.deferredNavigationState.value = key
-            } else if (requiredLoginNavKey(key, currentAuthStatus)) {
-                navViewModel.setPendingRedirect(key)
-                backStack.add(LoginNavKey)
-            } else if (backStack.lastOrNull() != key) {
-                placeKey(key)
-            }
-        }
-    }
-    // onExit 来自 Activity，经 rememberUpdatedState 读取最新引用，避免 remember 捕获过期值
-    val currentOnExit by rememberUpdatedState(onExit)
-    val navigateUp: () -> Unit = remember {
-        {
-            if (backStack.size > 1) {
-                val popped = backStack.removeLastOrNull()
-                // 离开认证流程时放弃待回跳目标，避免下次登录成功后被迫跳转
-                if (popped is AuthFlowNavKey) {
-                    navViewModel.clearPendingRedirect()
-                }
-            } else {
-                // 栈内仅剩首页：交由 Activity 退出，此前是空操作导致首页无法用返回键退出
-                currentOnExit()
-            }
-        }
-    }
-    val popBackStack: (NavKey) -> Unit = remember {
-        {
-            val targetClass = it::class
-            val index = backStack.indexOfLast { entry -> entry::class == targetClass }
-            if (index >= 0) {
-                repeat(backStack.size - index - 1) { backStack.removeLastOrNull() }
-            }
-        }
-    }
-    return remember(placeKey, navigate, navigateUp, popBackStack) {
-        AppNavActions(
-            placeKey = placeKey,
-            navigate = navigate,
-            navigateUp = navigateUp,
-            popBackStack = popBackStack,
+private fun BindNavigationDispatcher(navigationDispatcher: NavigationDispatcher, host: AppNavHost) {
+    DisposableEffect(navigationDispatcher, host) {
+        val releaseBinding = navigationDispatcher.bind(
+            navigate = host::navigate,
+            navigateUp = host::navigateUp,
+            popBackStack = host::popBackStack,
+            onAuthSuccess = host.viewModel::expectCompletion,
         )
+        onDispose { releaseBinding() }
     }
 }
 
-/** 把导航能力绑定到语义 Navigator；动作引用稳定，故只在 dispatcher 变化时重绑。 */
 @Composable
-private fun BindNavigationDispatcher(
-    navigationDispatcher: NavigationDispatcher,
-    navViewModel: AppNavViewModel,
-    backStack: NavBackStack<NavKey>,
-    actions: AppNavActions,
-) {
-    DisposableEffect(navigationDispatcher) {
-        val releaseBinding = navigationDispatcher.bind(
-            navigate = actions.navigate,
-            navigateUp = actions.navigateUp,
-            popBackStack = actions.popBackStack,
-            onAuthSuccess = {
-                val target = navViewModel.consumePendingRedirect()
-                // 连续弹出栈顶的认证页（Login/Register），避免从登录页进注册页回跳后残留
-                while (backStack.lastOrNull() is AuthFlowNavKey) {
-                    backStack.removeLastOrNull()
-                }
-                if (target != null) {
-                    // 登录成功时登录态尚未经 StateFlow→Compose 多跳异步更新，直接 placeKey
-                    // 绕过 navigate 的守卫判断，避免被 requiredLoginNavKey 再次拦截形成死循环。
-                    actions.placeKey(target)
-                } else {
-                    // 无回跳目标：清栈回首页
-                    actions.popBackStack(MainNavKey)
-                }
-            },
-        )
-        onDispose { releaseBinding() }
+private fun rememberRenderGate(vm: AppNavViewModel): () -> AuthStatus {
+    // These State reads take place inside the retained renderer, not only at graph composition.
+    val status = vm.authStatus.collectAsStateWithLifecycle()
+    val session = vm.sessionChange.collectAsStateWithLifecycle()
+    val observation = vm.observation?.collectAsStateWithLifecycle()
+    val event = vm.pendingSessionEvent.collectAsStateWithLifecycle()
+    val invalidating = vm.invalidating.collectAsStateWithLifecycle()
+    return remember(vm, status, session, observation, event, invalidating) {
+        {
+            val change = session.value
+            val observed = navigationAuthStatus(
+                change = change,
+                observation = observation?.value,
+                observedStatus = status.value,
+                sessionBlocked = event.value == SessionNavEvent.Expired || invalidating.value ||
+                    vm.handledCleanupGeneration != change.cleanupGeneration,
+            )
+            if (observed == AuthStatus.LOGGED_IN) vm.currentStatus() else observed
+        }
     }
 }
 
@@ -355,16 +178,19 @@ private fun BindNavigationDispatcher(
 @Composable
 private fun rememberDetailContent(
     registry: NavContentRegistry,
-    selectedDetailKeys: NavBackStack<NavKey>,
-): @Composable (NavKey) -> Unit = remember(registry) {
+    host: AppNavHost,
+    gate: () -> AuthStatus,
+): @Composable (NavKey) -> Unit = remember(registry, host, gate) {
     { key ->
-        // DetailPane 不在 NavDisplay 内，拿不到 entry 级 ViewModelStore；
-        // 这里按 key 提供一个等价作用域，使两栏模式与单栏行为一致。
-        ProvideDetailPaneViewModelStore(key = key) {
-            CompositionLocalProvider(
-                LocalOnNavigateUp provides { selectedDetailKeys.clear() },
-            ) {
-                registry.Render(key)
+        // AnimatedVisibility can still call this with an old key after selection is cleared.
+        if (canRenderRoute(key, gate()) && (key !is RequiresAuth || key in host.details)) {
+            ProvideDetailPaneViewModelStore(key = key) {
+                CompositionLocalProvider(
+                    LocalOnNavigateUp provides { host.details.clear() },
+                    LocalIsCurrentRoute provides { host.details.lastOrNull() == key },
+                ) {
+                    registry.Render(key)
+                }
             }
         }
     }
@@ -373,17 +199,17 @@ private fun rememberDetailContent(
 /** NavDisplay 与详情面板 CompositionLocal 的装配。 */
 @Composable
 private fun AppNavDisplay(
-    backStack: NavBackStack<NavKey>,
+    host: AppNavHost,
     registry: NavContentRegistry,
-    detailContent: @Composable (NavKey) -> Unit,
-    selectedDetailKeys: NavBackStack<NavKey>,
-    onBack: () -> Unit,
+    gate: () -> AuthStatus,
     modifier: Modifier = Modifier,
 ) {
+    val onBack: () -> Unit = remember(host) { { host.navigateUp() } }
+    val selectedDetail = host.details.lastOrNull()?.takeIf { canRenderRoute(it, gate()) }
     CompositionLocalProvider(
-        LocalSelectedDetailKey provides selectedDetailKeys.lastOrNull(),
-        LocalOnClearDetail provides { selectedDetailKeys.clear() },
-        LocalDetailContent provides detailContent,
+        LocalSelectedDetailKey provides selectedDetail,
+        LocalOnClearDetail provides { host.details.clear() },
+        LocalDetailContent provides rememberDetailContent(registry, host, gate),
     ) {
         NavDisplay(
             // entry 级作用域：ViewModel 随 NavEntry 出栈而清除（覆盖默认值时必须补回
@@ -392,7 +218,7 @@ private fun AppNavDisplay(
                 rememberSaveableStateHolderNavEntryDecorator(),
                 rememberViewModelStoreNavEntryDecorator(),
             ),
-            backStack = backStack,
+            backStack = host.backStack,
             // 复用 navigateUp：系统返回键与顶部返回按钮走同一套清理（含登录回跳清理与根栈兜底）
             onBack = onBack,
             modifier = modifier,
@@ -412,11 +238,7 @@ private fun AppNavDisplay(
             entryProvider = entryProvider {
                 registry.forEach { clazz, renderer ->
                     addEntryProvider(clazz, clazzContentKey = ::stableEntryContentKey) { key ->
-                        CompositionLocalProvider(
-                            LocalOnNavigateUp provides onBack,
-                        ) {
-                            renderer(key)
-                        }
+                        RenderFullScreenEntry(key, host, gate, onBack, renderer)
                     }
                 }
             }
@@ -424,14 +246,22 @@ private fun AppNavDisplay(
     }
 }
 
-/**
- * 判定指定路由是否需要登录态。依赖 [RequiresAuth] 标记接口自动识别。
- */
-private fun requiredLoginNavKey(key: NavKey, status: AuthStatus): Boolean {
-    return key is RequiresAuth && status == AuthStatus.LOGGED_OUT
+@Composable
+private fun RenderFullScreenEntry(
+    key: NavKey,
+    host: AppNavHost,
+    gate: () -> AuthStatus,
+    onBack: () -> Unit,
+    renderer: @Composable (NavKey) -> Unit,
+) {
+    if (!canRenderRoute(key, gate())) return
+    if (key is RequiresAuth && key !in host.backStack) return
+    val authEntry = if (key is AuthFlowNavKey && key == host.backStack.lastOrNull()) host.viewModel.authEntry else null
+    CompositionLocalProvider(
+        LocalOnNavigateUp provides onBack,
+        LocalIsCurrentRoute provides { host.backStack.lastOrNull() == key },
+        LocalAuthEntryToken provides authEntry,
+    ) {
+        renderer(key)
+    }
 }
-
-/**
- * 判定指定路由在 Expanded 模式下是否应由右侧 DetailPane 渲染（而非全屏 backStack 推入）。
- */
-private fun isDetailPaneKey(key: NavKey): Boolean = key is DetailPaneNavKey

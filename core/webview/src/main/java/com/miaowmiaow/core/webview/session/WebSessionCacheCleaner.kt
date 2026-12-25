@@ -26,8 +26,8 @@ import kotlinx.coroutines.withContext
  * 3. **WebStorage / 表单数据 / HTTP 认证凭据**：localStorage、保存的表单与 Basic Auth
  *    同样可能带上一账号的内容。
  *
- * 顺序固定：先清缓存，再释放池，最后清 WebStorage。反过来的话，仍存活的实例可能
- * 立刻重新发起加载或重写 localStorage，把带身份的数据又写回。
+ * 先撤销应用自管缓存借用，再维持现有顺序：清缓存、释放池、清 WebStorage。
+ * 不撤回现有实例已显示的 DOM 或已交付的缓存流。
  *
  * WebView 必须在创建它的主线程销毁（`destroy()` 亦然），因此释放池与平台存储清理切到 Main。
  * 本实现只覆盖 WebView 侧残留；OkHttp 磁盘缓存由 `OkHttpSessionCacheCleaner` 负责，
@@ -40,7 +40,7 @@ class WebSessionCacheCleaner @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : SessionCacheCleaner {
 
-    override suspend fun clearSessionCaches() {
+    override suspend fun clearSessionCaches(): Unit = cache.endSession {
         // 三步全部执行完再统一抛出：单步失败不跳过后续（否则旧账号的池实例 / storage 可能残留）
         val failure = runAllCleanupSteps(
             listOf(

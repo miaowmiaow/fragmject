@@ -43,7 +43,7 @@
 - **NDK 与 CMake**：`:security` 模块编译原生 so，需安装 NDK `28.2.13676358` 与 CMake `3.22.1`（见 `config.properties` 中的 `ndkVersion` / `cmakeVersion`）。
 - **构建工具链**：Gradle 9.9.3（由 Wrapper 自动下载，无需本地安装）、AGP 9.5.3、Kotlin 2.5.0，版本统一维护在 `gradle/libs.versions.toml`。
 - **签名配置**：仓库内的 `keystore.properties` / `keystore.key` 是**测试专用**密钥，入库为有意设计；正式发布请使用独立的私有签名。
-- **CI**：`.github/workflows/ci.yml` 在 PR 与主分支上依次执行：凭据扫描、模块依赖守卫与 Compose 稳定性校验、单元测试、覆盖率报告与门槛、`lintDebug`、`detekt`、`assembleDebug`。
+- **CI**：`.github/workflows/ci.yml` 在 PR 与主分支上执行凭据扫描、架构守卫、独立构建逻辑单测（`./gradlew -p build-logic :convention:test`）、应用及模块单测、覆盖率门禁、Lint、Detekt 以及 debug 和基线 release 打包检查。
 
 为了您能正常运行本项目，请先更新你的 `Android Studio` (可能需要梯子)。   
 [Download Android Studio | Android Developer](https://developer.android.google.cn/studio?hl=zh-cn)   
@@ -70,6 +70,8 @@
 |------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
 
 ## 项目目录结构
+下图为主要模块；完整、现行的 feature 清单见 [`settings.gradle.kts`](settings.gradle.kts)。
+
 ```
 ├── app                                             app 壳工程
 |  └── src
@@ -105,8 +107,10 @@
 |  |  └── impl                                      实现层（Screen / ViewModel）
 |  ├── auth                                         登录 / 注册
 |  ├── otp                                          动态口令（OTP 账户管理 / 密钥 Keystore 加密）
+|  ├── calendar                                     日历 / 日程
 |  ├── collection                                   收藏 / 分享
-|  ├── demo                                         组件 Demo（日历 / 滚轮 / 嵌套滚动等）
+|  ├── demo                                         组件 Demo（滚轮 / 嵌套滚动等）
+|  ├── diagnostics                                  本地诊断
 |  ├── home                                         首页（Home / Nav / Project / System / My）
 |  ├── picture                                      图片模块（选择器 / 预览 / 编辑器）
 |  ├── search                                       搜索
@@ -201,27 +205,12 @@ when (windowSizeClass.widthSizeClass) {
 
 ![4.gif](https://raw.githubusercontent.com/miaowmiaow/fragmject/master/screenshot/4.webp)
 
-## SharedFlowBus
-[SharedFlowBus：30行代码实现消息总线你确定不看吗](https://juejin.cn/post/7028067962200260615)
+## 界面状态与事件
 
-#### 快速使用
-```
-// 发送消息
-SharedFlowBus.with(objectKey: Class<T>).tryEmit(value: T)
+- 可持续观察的界面状态用 `StateFlow`；页面内一次性提示可用 `Channel` 配合 `receiveAsFlow()`，见[诊断页 ViewModel](feature/diagnostics/impl/src/main/java/com/miaowmiaow/feature/diagnostics/ui/DiagnosticsViewModel.kt)。
+- 进程内会话失效用专用的 [`SessionExpiryNotifier`](core/domain/src/main/java/com/miaowmiaow/core/domain/session/SessionExpiryNotifier.kt)，其 `SharedFlow` 不重放，也不跨进程保留。
 
-// 发送粘性消息
-SharedFlowBus.withSticky(objectKey: Class<T>).tryEmit(value: T)
-
-// 订阅消息
-SharedFlowBus.on(objectKey: Class<T>).observe(owner){ it ->
-    println(it)
-}
-
-// 订阅粘性消息
-SharedFlowBus.onSticky(objectKey: Class<T>).observe(owner){ it ->
-    println(it)
-}
-```
+[SharedFlowBus 文章](https://juejin.cn/post/7028067962200260615)是历史示例，当前分支不提供此 API。
 
 ## 字节码插桩
 [最通俗易懂的字节码插桩实战 —— 优雅的打印方法执行时间](https://juejin.cn/post/6986848837797658637)

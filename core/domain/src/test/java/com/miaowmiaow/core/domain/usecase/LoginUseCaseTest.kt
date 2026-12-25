@@ -39,7 +39,7 @@ class LoginUseCaseTest {
 
         val result = loginUseCase(gateway)("alice", "secret")
 
-        assertEquals(AuthResult.Success("登录成功"), result)
+        assertEquals(AuthResult.Success("登录成功", 1L), result)
         assertEquals(1, gateway.loginCallCount)
         assertEquals(listOf("alice", "secret"), gateway.lastArguments)
     }

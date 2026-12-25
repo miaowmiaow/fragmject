@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -22,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.miaowmiaow.core.designsystem.AppTheme
+import com.miaowmiaow.core.navigation.contract.LocalAuthEntryToken
 import com.miaowmiaow.core.navigation.contract.LocalNavigators
 import com.miaowmiaow.core.navigation.runtime.LocalOnNavigateUp
 import com.miaowmiaow.core.ui.components.WhiteSecureTextField
@@ -42,16 +44,15 @@ fun LoginScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val isLoading = uiState is LoginUiState.Loading
     val authNavigator = LocalNavigators.current.auth
+    val entry by rememberUpdatedState(LocalAuthEntryToken.current)
     val onNavigateUp = LocalOnNavigateUp.current
 
     // 结果由 effects 一次性消费：失败提示不再重放，成功只跳转一次。
     LaunchedEffect(Unit) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                is LoginUiEffect.LoggedIn -> {
-                    // onAuthSuccess 会触发本 entry 出栈，SnackbarHost 随组合销毁，
-                    // 故不在此显示 snackbar；跳转回首页即登录成功的反馈。
-                    authNavigator.onAuthSuccess()
+                is LoginUiEffect.LoggedIn -> effect.attempt?.let {
+                    authNavigator.onAuthSuccess(it, effect.commitId)
                 }
                 is LoginUiEffect.ShowError -> snackbarHostState.showSnackbar(effect.message)
             }
@@ -76,7 +77,7 @@ fun LoginScreen(
                 isLoading = isLoading,
             ),
             onBack = onNavigateUp,
-            onSubmit = { viewModel.login(usernameText, passwordState.text.toString()) },
+            onSubmit = { viewModel.login(usernameText, passwordState.text.toString(), entry) },
             onBottomLinkClick = { authNavigator.openRegister() },
             contentPadding = innerPadding,
         ) {
@@ -99,7 +100,7 @@ fun LoginScreen(
                     imeAction = ImeAction.Go
                 ),
                 onKeyboardAction = {
-                    viewModel.login(usernameText, passwordState.text.toString())
+                    viewModel.login(usernameText, passwordState.text.toString(), entry)
                     keyboardController?.hide()
                 },
             )

@@ -23,6 +23,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.milliseconds
 
 class NetworkHttpEdgeCaseTest {
 
@@ -66,7 +67,24 @@ class NetworkHttpEdgeCaseTest {
         client.newCall(Request.Builder().url("https://www.wanandroid.com/lg/coin/info").build())
             .execute()
             .close()
-        withTimeout(2_000) { received.await() }
+        withTimeout(2_000.milliseconds) { received.await() }
+        job.cancel()
+    }
+
+    @Test
+    fun `explicit logout preserves the business response without broadcasting expiry`() = runBlocking {
+        val notifier = SessionExpiryNotifier()
+        val json = """{"errorCode":"-1001"}"""
+        val job = launch(start = CoroutineStart.UNDISPATCHED) {
+            notifier.expired.first()
+            throw AssertionError("Explicit logout already owns local cleanup")
+        }
+        val client = clientWith(SessionExpiryInterceptor(notifier), jsonResponder(json))
+
+        client.newCall(Request.Builder().url("https://www.wanandroid.com/user/logout/json").build())
+            .execute().use { assertEquals(json, it.body.string()) }
+        // Let any queued collector run before cancellation.
+        kotlinx.coroutines.yield()
         job.cancel()
     }
 

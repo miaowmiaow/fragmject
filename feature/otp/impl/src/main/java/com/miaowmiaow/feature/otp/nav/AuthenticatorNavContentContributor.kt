@@ -1,5 +1,6 @@
 package com.miaowmiaow.feature.otp.nav
 
+import com.miaowmiaow.core.navigation.runtime.LocalIsCurrentRoute
 import com.miaowmiaow.core.navigation.runtime.NavContentContributor
 import com.miaowmiaow.core.navigation.runtime.NavContentRegistry
 import androidx.compose.runtime.key
@@ -29,13 +30,20 @@ object AuthenticatorNavContentContributor : NavContentContributor {
         registry.register<AuthenticatorNavKey> { AuthenticatorScreen() }
         registry.register<AuthenticatorAddNavKey> { AuthenticatorAddScreen() }
         registry.register<AuthenticatorTransferNavKey> {
-            AuthenticatorLockGate { AuthenticatorTransferScreen() }
+            AuthenticatorLockGate { _ -> AuthenticatorTransferScreen() }
         }
         registry.register<AuthenticatorExportQrNavKey> { navKey ->
-            // 入参变化时重建页面状态（与 ArticleNavContentContributor 同款处理）
-            key(navKey.ids.joinToString(), navKey.batch) {
-                AuthenticatorLockGate {
-                    AuthenticatorExportQrScreen(ids = navKey.ids, batch = navKey.batch)
+            // 宽屏退场时仍可能调用旧详情内容；实际选择清除后不再挂载导出页。
+            val isCurrent = LocalIsCurrentRoute.current
+            if (isCurrent()) {
+                key(navKey.ids, navKey.batch) {
+                    AuthenticatorLockGate { canRender ->
+                        AuthenticatorExportQrScreen(
+                            ids = navKey.ids,
+                            batch = navKey.batch,
+                            canRender = { isCurrent() && canRender() },
+                        )
+                    }
                 }
             }
         }

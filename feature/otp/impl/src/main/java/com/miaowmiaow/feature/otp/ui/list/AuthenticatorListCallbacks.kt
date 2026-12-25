@@ -18,19 +18,23 @@ internal class AuthenticatorListCallbacks(
     val onNextHotp: (Long) -> Unit,
 )
 
-/** HOTP 推进失败提示：组合期解析文案，事件回调只负责展示。 */
+/** 写入失败提示：组合期解析文案，事件回调只负责展示。 */
 @Composable
-internal fun HotpAdvanceErrorEffect(
+internal fun AuthenticatorWriteErrorEffect(
     viewModel: AuthenticatorViewModel,
     snackbarHostState: SnackbarHostState,
 ) {
-    val hotpAdvanceFailedMessage = stringResource(R.string.authenticator_hotp_advance_failed)
-    LaunchedEffect(viewModel) {
+    val hotpAdvanceFailed = stringResource(R.string.authenticator_hotp_advance_failed)
+    val deleteFailed = stringResource(R.string.authenticator_delete_failed)
+    val reorderFailed = stringResource(R.string.authenticator_reorder_failed)
+    LaunchedEffect(viewModel, snackbarHostState) {
         viewModel.effects.collect { effect ->
-            when (effect) {
-                AuthenticatorEffect.HotpAdvanceFailed ->
-                    snackbarHostState.showSnackbar(hotpAdvanceFailedMessage)
+            val message = when (effect) {
+                AuthenticatorEffect.HotpAdvanceFailed -> hotpAdvanceFailed
+                AuthenticatorEffect.DeleteFailed -> deleteFailed
+                AuthenticatorEffect.ReorderFailed -> reorderFailed
             }
+            snackbarHostState.showSnackbar(message)
         }
     }
 }

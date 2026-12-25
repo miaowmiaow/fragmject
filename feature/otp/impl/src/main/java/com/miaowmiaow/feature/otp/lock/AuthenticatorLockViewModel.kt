@@ -79,6 +79,13 @@ class AuthenticatorLockViewModel @Inject constructor(
 
     fun onAppForeground() = session.onAppForeground()
 
+    /** ON_START 已同步结算会话；不等派生 Flow 更新即可拒绝前台首帧或迟到的渲染回调。 */
+    internal fun canRenderExport(): Boolean = when (enabled.value) {
+        null -> false
+        false -> true
+        true -> session.unlocked.value
+    }
+
     fun refreshCapability() {
         canAuthenticate.value = capability.canAuthenticate()
     }

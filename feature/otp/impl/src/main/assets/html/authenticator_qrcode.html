@@ -2,13 +2,9 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<!--
-  离线页面：default-src 'none' 禁止一切外部资源，script / style 仅限本页与同目录文件。
-  页面与 qrcode.min.js 均来自 APK assets，不发起任何网络请求，
-  因此 TOTP 密钥不会离开设备。
--->
+<!-- 文档与脚本由原生从 APK assets 合并成一页；不允许加载任何外部资源。 -->
 <meta http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>账号转移</title>
 <style>
@@ -38,25 +34,19 @@
 <body>
 <div id="list"><div class="empty">等待数据…</div></div>
 
-<script src="qrcode.min.js"></script>
+<!-- OFFLINE_QR_SCRIPT -->
 <script>
-  /**
-   * 由原生通过 evaluateJavascript 调用，参数为一个 JSON 对象（不是字符串）：
-   * { "items": [ { "caption": "ACME (alice@example.com)", "content": "otpauth://totp/..." } ] }
-   *
-   * 返回是否成功渲染。
-   */
+  /** 由原生注入，并且只在整批二维码成功时返回 true。 */
   function renderQr(payload) {
     var list = document.getElementById('list');
     if (!list) return false;
-    list.innerHTML = '';
+    list.textContent = '';
 
-    var items = (payload && payload.items) ? payload.items : [];
-    if (!items.length) {
-      list.innerHTML = '<div class="empty">没有可导出的账户</div>';
-      return false;
-    }
-
+    var items = payload && payload.items;
+    if (!Array.isArray(items) || !items.length || typeof QRCode !== 'function') return false;
+    // 使用二维码库同步绘制的 canvas，不切换到异步生成/解码的 data: 图片。
+    QRCode.prototype.makeImage = function () {};
+    var batch = document.createDocumentFragment();
     for (var i = 0; i < items.length; i++) {
       var item = items[i] || {};
       var wrap = document.createElement('div');
@@ -84,21 +74,24 @@
       hint.textContent = '用其他设备的验证器 App 扫描此二维码';
       wrap.appendChild(hint);
 
-      list.appendChild(wrap);
-
       try {
         // size 由原生按内容长短给出：批量码内容长、模块密，需要更大的画布才扫得动
         var size = (typeof item.size === 'number' && item.size > 0) ? item.size : 240;
+        if (typeof item.content !== 'string' || !item.content) return false;
         new QRCode(holder, {
-          text: item.content || '',
+          text: item.content,
           width: size,
           height: size,
           correctLevel: QRCode.CorrectLevel.M
         });
+        if (!holder.querySelector('canvas')) return false;
+        holder.removeAttribute('title');
+        batch.appendChild(wrap);
       } catch (e) {
-        holder.textContent = '二维码生成失败';
+        return false;
       }
     }
+    list.appendChild(batch);
     return true;
   }
 </script>

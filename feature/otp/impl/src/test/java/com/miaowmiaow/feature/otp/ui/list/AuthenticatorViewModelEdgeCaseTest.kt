@@ -6,6 +6,7 @@ import com.miaowmiaow.core.domain.repository.OtpAccountRepository
 import com.miaowmiaow.core.testing.MainDispatcherRule
 import com.miaowmiaow.feature.otp.model.OtpCodeItem
 import com.miaowmiaow.feature.otp.utils.Clock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -122,6 +123,60 @@ class AuthenticatorViewModelEdgeCaseTest {
         job.cancel()
     }
 
+    @Test
+    fun `failed writes emit once without changing accounts and can be retried`() = runTest {
+        val repo = MutableOtpRepository(mutableListOf(TOTP, HOTP)).apply {
+            deleteError = IllegalStateException("test write failure")
+            reorderError = IllegalStateException("test transaction failure")
+        }
+        val viewModel = createViewModel(repo)
+        val effects = mutableListOf<AuthenticatorEffect>()
+        val stateJob = launch { viewModel.uiState.collect { } }
+        val effectJob = launch { viewModel.effects.collect { effects += it } }
+        testScheduler.runCurrent()
+
+        viewModel.delete(2)
+        viewModel.moveDown(1)
+        testScheduler.runCurrent()
+        val expectedEffects = listOf(AuthenticatorEffect.DeleteFailed, AuthenticatorEffect.ReorderFailed)
+        assertEquals(expectedEffects, effects)
+        assertEquals(listOf(TOTP, HOTP), viewModel.uiState.value.items.map { it.account })
+        assertTrue(repo.deleted.isEmpty())
+        assertTrue(repo.swaps.isEmpty())
+
+        repo.deleteError = null
+        repo.reorderError = null
+        viewModel.delete(2)
+        viewModel.moveDown(1)
+        testScheduler.runCurrent()
+        assertEquals(expectedEffects, effects)
+        assertEquals(listOf(2L), repo.deleted)
+        assertEquals(1, repo.swaps.size)
+        stateJob.cancel()
+        effectJob.cancel()
+    }
+
+    @Test
+    fun `cancelled writes do not emit failures`() = runTest {
+        val repo = MutableOtpRepository(mutableListOf(TOTP, HOTP)).apply {
+            deleteError = CancellationException("cancel delete")
+            reorderError = CancellationException("cancel reorder")
+        }
+        val viewModel = createViewModel(repo)
+        val effects = mutableListOf<AuthenticatorEffect>()
+        val stateJob = launch { viewModel.uiState.collect { } }
+        val effectJob = launch { viewModel.effects.collect { effects += it } }
+        testScheduler.runCurrent()
+
+        viewModel.delete(2)
+        viewModel.moveDown(1)
+        testScheduler.runCurrent()
+        assertTrue(effects.isEmpty())
+        assertEquals(listOf(TOTP, HOTP), viewModel.uiState.value.items.map { it.account })
+        stateJob.cancel()
+        effectJob.cancel()
+    }
+
     private fun createViewModel(
         repository: OtpAccountRepository = MutableOtpRepository(mutableListOf(TOTP)),
     ): AuthenticatorViewModel = AuthenticatorViewModel(
@@ -154,6 +209,8 @@ private class MutableOtpRepository(
     val updated = mutableListOf<OtpAccount>()
     val deleted = mutableListOf<Long>()
     val swaps = mutableListOf<Swap>()
+    var deleteError: Exception? = null
+    var reorderError: Exception? = null
 
     override fun observeAll(): Flow<List<OtpAccount>> = flow {
         if (failing) throw IllegalStateException("db read failed")
@@ -167,6 +224,7 @@ private class MutableOtpRepository(
         updated += account
     }
     override suspend fun delete(id: Long) {
+        deleteError?.let { throw it }
         deleted += id
     }
 
@@ -176,6 +234,7 @@ private class MutableOtpRepository(
         secondId: Long,
         secondOrder: Int,
     ) {
+        reorderError?.let { throw it }
         swaps += Swap(firstId, firstOrder, secondId, secondOrder)
     }
 

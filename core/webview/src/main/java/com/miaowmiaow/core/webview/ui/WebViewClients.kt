@@ -97,6 +97,7 @@ internal class PooledWebChromeClient(
 internal class PooledWebViewClient(
     private val callbacks: WebViewCallbacks,
     private val webResourceCache: WebResourceCache,
+    private val cacheSession: Long?,
     private val onReset: () -> Unit,
 ) : WebViewClient() {
 
@@ -108,13 +109,13 @@ internal class PooledWebViewClient(
             val context = view.context
             val response: WebResourceResponse? = when {
                 webResourceCache.isCacheableHtml(request) ->
-                    webResourceCache.cacheHtmlRequest(context, request)
+                    webResourceCache.cacheHtmlRequest(request, cacheSession)
 
                 WebViewAssetInterceptor.isAssetsResource(request) ->
                     WebViewAssetInterceptor.assetsResourceRequest(context, request)
 
                 webResourceCache.isCacheableResource(request) ->
-                    webResourceCache.cacheResourceRequest(context, request, callbacks.url)
+                    webResourceCache.cacheResourceRequest(request, callbacks.url, cacheSession)
 
                 else -> null
             }

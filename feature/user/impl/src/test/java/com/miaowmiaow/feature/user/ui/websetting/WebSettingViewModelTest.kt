@@ -1,6 +1,7 @@
 package com.miaowmiaow.feature.user.ui.websetting
 
 import com.miaowmiaow.core.domain.system.WebLinkOpenSettings
+import com.miaowmiaow.core.webview.settings.WebCacheSaveState
 import com.miaowmiaow.core.webview.settings.WebCacheSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +26,17 @@ class WebSettingViewModelTest {
     }
 
     @Test
+    fun `save failure and retry use the process settings state`() {
+        val cacheSettings = FakeWebCacheSettings()
+        val viewModel = WebSettingViewModel(cacheSettings, FakeWebLinkOpenSettings())
+        cacheSettings.saveState.value = WebCacheSaveState.FAILED
+
+        assertTrue(viewModel.cacheSaveState.value == WebCacheSaveState.FAILED)
+        viewModel.retryCacheSave()
+        assertTrue(viewModel.cacheSaveState.value == WebCacheSaveState.SAVING)
+    }
+
+    @Test
     fun `switches forward to their stores`() {
         val cacheSettings = FakeWebCacheSettings()
         val linkSettings = FakeWebLinkOpenSettings()
@@ -46,6 +58,11 @@ private class FakeWebCacheSettings : WebCacheSettings {
     private val webCache = MutableStateFlow(true)
     private val credentialed = MutableStateFlow(true)
     private val privatePage = MutableStateFlow(false)
+
+    override val saveState = MutableStateFlow(WebCacheSaveState.SAVED)
+    override fun retrySave() {
+        saveState.value = WebCacheSaveState.SAVING
+    }
 
     override val webCacheEnabled: StateFlow<Boolean> = webCache
     override val credentialedCachingEnabled: StateFlow<Boolean> = credentialed

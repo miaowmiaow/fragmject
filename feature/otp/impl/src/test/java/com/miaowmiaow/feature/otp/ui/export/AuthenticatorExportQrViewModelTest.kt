@@ -82,6 +82,30 @@ class AuthenticatorExportQrViewModelTest {
         job.cancel()
     }
 
+    @Test
+    fun `selection switches identifiers and mode together without exposing previous batch`() = runTest {
+        val viewModel = AuthenticatorExportQrViewModel(FakeOtpAccountRepository(listOf(account(1), account(2))))
+        val states = mutableListOf<ExportQrUiState>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect { states += it } }
+        val single = ExportQrSelection(listOf(1L), batch = false)
+        val batch = ExportQrSelection(listOf(2L), batch = true)
+
+        viewModel.setSelection(single.ids, single.batch)
+        val previous = viewModel.uiState.value
+        assertTrue(previous.forSelection(single).initialized)
+        assertFalse(previous.forSelection(batch).initialized)
+        assertTrue(previous.forSelection(batch).items.isEmpty())
+        assertTrue(previous.forSelection(single.copy(batch = true)).items.isEmpty())
+
+        viewModel.setSelection(batch.ids, batch.batch)
+        val published = states.filter { it.initialized }
+        assertEquals(listOf(single, batch), published.map { it.selection })
+        assertTrue(published[0].items.single().content.startsWith("otpauth://"))
+        assertTrue(published[1].items.single().content.startsWith("otpauth-migration://"))
+        assertEquals(1, published[1].accountCount)
+        job.cancel()
+    }
+
     private fun account(id: Long) = OtpAccount(
         id = id,
         issuer = "ACME",

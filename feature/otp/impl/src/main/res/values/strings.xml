@@ -39,6 +39,8 @@
     <string name="authenticator_empty_description">点击右下角 + 扫码或手输密钥添加</string>
     <string name="authenticator_delete_title">删除账户</string>
     <string name="authenticator_delete_confirm">确定删除「%1$s」吗？删除后需要重新扫码或手输密钥才能恢复。</string>
+    <string name="authenticator_delete_failed">删除账户失败，请重试</string>
+    <string name="authenticator_reorder_failed">调整账户顺序失败，请重试</string>
     <string name="authenticator_move_up">上移</string>
     <string name="authenticator_move_down">下移</string>
     <string name="authenticator_close">关闭</string>

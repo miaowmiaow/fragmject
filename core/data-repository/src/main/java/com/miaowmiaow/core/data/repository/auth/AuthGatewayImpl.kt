@@ -31,8 +31,8 @@ class AuthGatewayImpl @Inject constructor(
     ): AuthExchange = remote.register(username, password, repassword).toExchange()
 
     override suspend fun logout() {
-        // 返回值只表达远端是否配合退出，调用方按 best effort 处理，故此处忽略
-        remote.logout()
+        val response = remote.logout()
+        check(response.isSuccess) { "Remote logout rejected (code=${response.errorCode})" }
     }
 
     private fun DataResponse<User>.toExchange(): AuthExchange {

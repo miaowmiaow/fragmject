@@ -4,6 +4,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.ViewModel
 import com.miaowmiaow.core.domain.result.AuthResult
 import com.miaowmiaow.core.domain.usecase.RegisterUseCase
+import com.miaowmiaow.core.navigation.contract.AuthAttemptToken
+import com.miaowmiaow.core.navigation.contract.AuthEntryToken
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +25,7 @@ sealed interface RegisterUiState {
 }
 
 sealed interface RegisterUiEffect {
-    data class Registered(val message: String) : RegisterUiEffect
+    data class Registered(val message: String, val attempt: AuthAttemptToken?, val commitId: Long) : RegisterUiEffect
     data class ShowError(val message: String) : RegisterUiEffect
 }
 
@@ -39,13 +41,14 @@ class RegisterViewModel @Inject constructor(
     private val _effects = Channel<RegisterUiEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
 
-    fun register(username: String, password: String, repassword: String) {
+    fun register(username: String, password: String, repassword: String, entry: AuthEntryToken? = null) {
         // Loading 期间忽略重复提交；与 LoginViewModel 保持同一道防线。
         if (_uiState.value is RegisterUiState.Loading) return
+        val attempt = entry?.beginAttempt()
         _uiState.update { RegisterUiState.Loading }
         viewModelScope.launch {
             val effect = when (val result = registerUseCase(username, password, repassword)) {
-                is AuthResult.Success -> RegisterUiEffect.Registered(result.message)
+                is AuthResult.Success -> RegisterUiEffect.Registered(result.message, attempt, result.commitId)
                 is AuthResult.Error -> RegisterUiEffect.ShowError(result.message)
             }
             // 先回 Idle 再发副作用：失败后必须可重试，且不能让 UI 停在 Loading。

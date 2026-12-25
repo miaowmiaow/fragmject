@@ -60,7 +60,7 @@ class RegisterUseCaseTest {
 
         val result = registerUseCase(gateway)("alice", "password", "password")
 
-        assertEquals(AuthResult.Success("注册成功"), result)
+        assertEquals(AuthResult.Success("注册成功", 1L), result)
         assertEquals(1, gateway.registerCallCount)
         assertEquals(listOf("alice", "password", "password"), gateway.lastArguments)
     }

@@ -1,6 +1,7 @@
 package com.miaowmiaow.app.navigation
 
 import com.miaowmiaow.core.navigation.contract.ArticleNavigator
+import com.miaowmiaow.core.navigation.contract.AuthAttemptToken
 import com.miaowmiaow.core.navigation.contract.AuthNavigator
 import com.miaowmiaow.core.navigation.contract.CalendarNavigator
 import com.miaowmiaow.core.navigation.contract.AuthenticatorExportMode
@@ -78,7 +79,8 @@ class AppAuthNavigator @Inject constructor(
 ) : AuthNavigator {
     override fun openLogin() = dispatcher.navigate(LoginNavKey)
     override fun openRegister() = dispatcher.navigate(RegisterNavKey)
-    override fun onAuthSuccess() = dispatcher.onAuthSuccess()
+    override fun onAuthSuccess(attempt: AuthAttemptToken, commitId: Long) =
+        dispatcher.onAuthSuccess(attempt, commitId)
 }
 
 @Singleton

@@ -12,6 +12,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -34,15 +36,18 @@ import com.miaowmiaow.feature.otp.impl.R
 fun AuthenticatorExportQrScreen(
     ids: List<Long>,
     batch: Boolean,
+    canRender: () -> Boolean,
     viewModel: AuthenticatorExportQrViewModel = hiltViewModel(),
 ) {
     // 二维码即账户种子，导出页全程禁止截屏与录屏
     SecureWindowEffect()
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val latestState by viewModel.uiState.collectAsStateWithLifecycle()
+    val selection = remember(ids, batch) { ExportQrSelection(ids.toList(), batch) }
+    val uiState = latestState.forSelection(selection)
     val onNavigateUp = LocalOnNavigateUp.current
 
-    LaunchedEffect(ids, batch) {
-        viewModel.setSelection(ids = ids, batch = batch)
+    LaunchedEffect(selection) {
+        viewModel.setSelection(selection.ids, selection.batch)
     }
 
     Scaffold(
@@ -89,12 +94,15 @@ fun AuthenticatorExportQrScreen(
                     }
                 }
             } else {
-                QrCodeScreen(
-                    items = uiState.items,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                )
+                key(selection) {
+                    QrCodeScreen(
+                        items = uiState.items,
+                        canRender = { canRender() && viewModel.uiState.value == uiState },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    )
+                }
             }
         }
     }

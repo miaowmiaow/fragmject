@@ -24,4 +24,22 @@ enum class AuthStatus {
  */
 interface AuthState {
     val status: StateFlow<AuthStatus>
+
+    /** Navigation verifies the age of its observation against the current session change. */
+    val observation: StateFlow<AuthObservation>? get() = null
 }
+
+/** In-process marker; a fresh user-store observation is associated with exactly one change. */
+sealed interface AuthSessionChange {
+    val cleanupGeneration: Long
+
+    data object Restored : AuthSessionChange {
+        override val cleanupGeneration: Long = 0
+    }
+
+    data class Cleaning(override val cleanupGeneration: Long) : AuthSessionChange
+    data class Cleared(override val cleanupGeneration: Long) : AuthSessionChange
+    data class Committed(val id: Long, val userId: Long, override val cleanupGeneration: Long) : AuthSessionChange
+}
+
+data class AuthObservation(val change: AuthSessionChange, val status: AuthStatus)

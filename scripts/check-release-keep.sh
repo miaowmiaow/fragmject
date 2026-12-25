@@ -1,65 +1,123 @@
 #!/usr/bin/env bash
-# 第 7 项：release mapping 完整性检查。
-# 关键反射注册点（Firebase 组件发现）与 native 方法名不得被 R8 重命名。
-# 用法：scripts/check-release-keep.sh [mapping.txt]    退出码 0=通过，1=失败
+# 用法：bash scripts/check-release-keep.sh [mapping.txt] [app-release.apk]
 set -euo pipefail
 
 MAPPING="${1:-app/build/outputs/mapping/release/mapping.txt}"
-if [[ ! -f "$MAPPING" ]]; then
-    echo "FAIL: mapping 不存在：$MAPPING（先执行 ./gradlew :app:assembleRelease）"
+APK="${2:-app/build/outputs/apk/release/app-release.apk}"
+for file in "$MAPPING" "$APK"; do
+    if [[ ! -s "$file" ]]; then
+        echo "FAIL: 制品不存在或为空：$file（先执行 ./gradlew :app:assembleRelease）" >&2
+        exit 1
+    fi
+done
+
+find_dexdump() {
+    if [[ -n "${DEXDUMP:-}" ]]; then
+        command -v "$DEXDUMP"
+        return
+    fi
+    local sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}" tool
+    while IFS= read -r tool; do
+        if [[ -x "$tool" ]]; then
+            printf '%s\n' "$tool"
+            return
+        fi
+    done < <(printf '%s\n' "$sdk"/build-tools/*/dexdump | sort -Vr)
+    command -v dexdump
+}
+
+if ! dexdump=$(find_dexdump); then
+    echo 'FAIL: 未找到 dexdump；请安装 Android SDK Build-Tools 并设置 ANDROID_HOME 或 DEXDUMP' >&2
     exit 1
 fi
 
-# 类内成员被重命名的判定：getComponents / native 方法行的新名必须与原名一致
-check_members() {
-    local cls="$1"; shift
-    local members=("$@")
-    local block
-    block=$(awk -v k="$cls" 'index($0, k " ->") == 1 { p = 1; next } /^[^ #]/ { p = 0 } p' "$MAPPING")
-    if [[ -z "$block" ]]; then
-        echo "FAIL: $cls 不在 mapping 中（类被裁剪或改名）"
-        return 1
-    fi
-    local bad=0
-    for m in "${members[@]}"; do
-        local renamed
-        renamed=$(echo "$block" | awk -v m="$m(" '
-            index($0, m) > 0 && / -> / {
-                n = split($0, a, " -> "); name = a[n]; sub(/[[:space:]]+$/, "", name)
-                if (name != "'"$m"'") print name
-            }')
-        if [[ -n "$renamed" ]]; then
-            echo "FAIL: $cls.$m 被重命名为：$(echo "$renamed" | head -1)"
-            bad=1
-        fi
-    done
-    return $bad
-}
-
-fail=0
-check_members "com.google.mlkit.vision.barcode.internal.BarcodeRegistrar" getComponents || fail=1
-check_members "com.google.mlkit.vision.common.internal.VisionCommonRegistrar" getComponents || fail=1
-check_members "com.google.mlkit.common.internal.CommonComponentRegistrar" getComponents || fail=1
-
-NATIVE_METHODS=(
-    installAntiPtrace readTracerPid countAnonymousExecSegments findFridaInMaps findRootInMaps
-    findFridaThreads findFridaFiles findRootFiles verifyLibcTextCrc verifySelfSoTextCrc
-    verifySelfSoDataCrc killSelf hardenProcess countPltHooks verifyApkSignature
-    hasExpectedSignaturePin
+SYMBOLS=$(cat <<'EOF'
+com.google.mlkit.vision.barcode.internal.BarcodeRegistrar|getComponents|()Ljava/util/List;|PUBLIC
+com.google.mlkit.vision.common.internal.VisionCommonRegistrar|getComponents|()Ljava/util/List;|PUBLIC
+com.google.mlkit.common.internal.CommonComponentRegistrar|getComponents|()Ljava/util/List;|PUBLIC
+com.miaowmiaow.core.database.AppDatabase_Impl
+com.miaowmiaow.security.SecurityNative|installAntiPtrace|()I|NATIVE
+com.miaowmiaow.security.SecurityNative|readTracerPid|()I|NATIVE
+com.miaowmiaow.security.SecurityNative|countAnonymousExecSegments|()I|NATIVE
+com.miaowmiaow.security.SecurityNative|findFridaInMaps|()I|NATIVE
+com.miaowmiaow.security.SecurityNative|findRootInMaps|()I|NATIVE
+com.miaowmiaow.security.SecurityNative|findFridaThreads|()I|NATIVE
+com.miaowmiaow.security.SecurityNative|findFridaFiles|()I|NATIVE
+com.miaowmiaow.security.SecurityNative|findRootFiles|()I|NATIVE
+com.miaowmiaow.security.SecurityNative|verifyLibcTextCrc|()I|NATIVE
+com.miaowmiaow.security.SecurityNative|verifySelfSoTextCrc|(Ljava/lang/String;)I|NATIVE
+com.miaowmiaow.security.SecurityNative|verifySelfSoDataCrc|(Ljava/lang/String;)I|NATIVE
+com.miaowmiaow.security.SecurityNative|killSelf|()V|NATIVE
+com.miaowmiaow.security.SecurityNative|hardenProcess|()I|NATIVE
+com.miaowmiaow.security.SecurityNative|countPltHooks|()I|NATIVE
+com.miaowmiaow.security.SecurityNative|verifyApkSignature|()I|NATIVE
+com.miaowmiaow.security.SecurityNative|hasExpectedSignaturePin|()Z|NATIVE
+EOF
 )
-check_members "com.miaowmiaow.security.SecurityNative" "${NATIVE_METHODS[@]}" || fail=1
 
-# Room3 生成实现类必须保留（实体 / DAO 由包级 keep 覆盖，此处防回归）
-if grep -q "^com.miaowmiaow.core.database.AppDatabase_Impl ->" "$MAPPING"; then
-    :
-else
-    echo "FAIL: com.miaowmiaow.core.database.AppDatabase_Impl 不在 mapping 中"
-    fail=1
-fi
+export SYMBOLS
+# R8 mapping 不是完整符号表；缺失条目不能当作裁剪证据。已记录的类重命名仍直接拦截。
+awk '
+    BEGIN {
+        n = split(ENVIRON["SYMBOLS"], specs, "\n")
+        for (i = 1; i <= n; i++) {
+            split(specs[i], spec, "[|]")
+            expected[spec[1]] = 1
+        }
+    }
+    $2 == "->" && $1 in expected && $3 != $1 ":" {
+        print "FAIL: 类在 R8 mapping 中被重命名：" $1 " -> " $3
+        failed = 1
+    }
+    END { exit failed }
+' "$MAPPING"
 
-if [[ $fail -eq 0 ]]; then
-    echo "PASS: 关键注册类与 native 方法名在 mapping 中保持不变"
-else
-    echo "FAIL: 存在被 R8 重命名的关键成员，请检查 app/proguard-rules.pro 与 security/consumer-rules.pro"
-fi
-exit $fail
+# 以 APK 中实际声明的 owning class、方法名、DEX 签名及访问标记为准。
+"$dexdump" -n "$APK" | awk '
+    BEGIN {
+        quote = sprintf("%c", 39)
+        n = split(ENVIRON["SYMBOLS"], specs, "\n")
+        for (i = 1; i <= n; i++) {
+            split(specs[i], spec, "[|]")
+            classes[spec[1]] = 1
+            if (spec[2] != "") flags[spec[1], spec[2], spec[3]] = spec[4]
+        }
+    }
+    function quoted_value(line, parts) {
+        split(line, parts, quote)
+        return parts[2]
+    }
+    /^[[:space:]]+Class descriptor[[:space:]]*:/ {
+        cls = quoted_value($0)
+        cls = substr(cls, 2, length(cls) - 2)
+        gsub(/\//, ".", cls)
+        if (cls in classes) seen_class[cls] = 1
+        in_methods = 0
+        next
+    }
+    !(cls in classes) { next }
+    /^[[:space:]]+(Direct|Virtual) methods[[:space:]]*-/ { in_methods = 1; next }
+    /^[[:space:]]+(Static|Instance) fields[[:space:]]*-/ { in_methods = 0; next }
+    in_methods && /^[[:space:]]+#[0-9]+[[:space:]]*:/ { name = ""; signature = ""; next }
+    in_methods && /^[[:space:]]+name[[:space:]]*:/ { name = quoted_value($0); next }
+    in_methods && /^[[:space:]]+type[[:space:]]*:/ { signature = quoted_value($0); next }
+    in_methods && /^[[:space:]]+access[[:space:]]*:/ {
+        key = cls SUBSEP name SUBSEP signature
+        if (key in flags && $0 ~ ("[( ]" flags[key] "[ )]")) seen_method[key] = 1
+    }
+    END {
+        for (cls in classes) {
+            if (cls in seen_class) continue
+            print "FAIL: APK DEX 缺少类：" cls
+            failed = 1
+        }
+        for (i = 1; i <= n; i++) {
+            split(specs[i], spec, "[|]")
+            if (spec[2] == "" || !(spec[1] in seen_class) || (spec[1], spec[2], spec[3]) in seen_method) continue
+            print "FAIL: APK DEX 缺少符合要求的方法：" spec[1] "." spec[2] spec[3] "（" spec[4] "）"
+            failed = 1
+        }
+        exit failed
+    }
+'
+echo 'PASS: APK DEX 中关键类和方法的名称、签名及标记符合要求'

@@ -25,16 +25,18 @@ internal fun buildHtmlResponse(cachePath: String, fileName: String, file: File):
  * 同源时优先取带凭据条目（更贴近当前账号），没有再退到匿名条目。
  */
 internal fun firstCachedEntry(
-    cachePath: String,
+    anonymousDir: File,
+    credentialedDir: File?,
     url: String,
     referer: String?,
     request: WebResourceRequest,
 ): File? {
     val sameHost = WebCachePolicy.isSameHost(referer ?: request.headerValue("Origin"), url)
-    return WebCachePolicy.resourceEntryNames(url, sameHost)
-        .asSequence()
-        .map { File(cachePath, it) }
-        .firstOrNull { it.isFile && it.length() > 0L }
+    val credentialed = credentialedDir?.takeIf { sameHost }
+        ?.let { File(it, WebCachePolicy.resourceEntryName(url, credentialed = true)) }
+    return credentialed?.takeIf { it.isFile && it.length() > 0L }
+        ?: File(anonymousDir, WebCachePolicy.resourceEntryName(url, credentialed = false))
+            .takeIf { it.isFile && it.length() > 0L }
 }
 
 /**

@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="session_expired_relogin">登录已过期，请重新登录</string>
+    <string name="session_confirmation_retry">无法确认登录状态，请重新提交</string>
 </resources>

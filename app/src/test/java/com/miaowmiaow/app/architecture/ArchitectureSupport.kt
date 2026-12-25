@@ -183,6 +183,20 @@ internal object ArchitectureSupport {
 
     private const val PROJECT_ROOT = "com.miaowmiaow"
 
+    private val appDataPackages = listOf("network", "database", "data.repository", "data.contract")
+        .map { "$PROJECT_ROOT.core.$it." }
+
+    fun isAppDataReference(name: String): Boolean = appDataPackages.any { name.startsWith(it) }
+
+    fun KoFileDeclaration.appDataImports(): List<String> = imports
+        .map { if (it.isWildcard) "${it.name}.*" else it.name }
+        .filter(::isAppDataReference)
+
+    fun unregisteredAppDataReferences(fileName: String, references: List<String>): List<String> {
+        val allowedReferences = APP_DATA_IMPORT_ALLOWLIST[fileName].orEmpty()
+        return references.filterNot { it in allowedReferences }
+    }
+
     /** ASCII 标识符字符（与 `[A-Za-z0-9_]` 一致），FQN 分段判定用。 */
     private fun isFqnSegmentChar(c: Char): Boolean =
         c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '_'
@@ -198,21 +212,20 @@ internal object ArchitectureSupport {
         var i = 0
         val n = source.length
         while (i < n) {
-            val c = source[i]
-            when {
-                // 块注释（与旧正则一致：匹配到最近的 */）
-                c == '/' && i + 1 < n && source[i + 1] == '*' -> {
+            when (// 块注释（与旧正则一致：匹配到最近的 */）
+                val c = source[i]) {
+                '/' if i + 1 < n && source[i + 1] == '*' -> {
                     i += 2
                     while (i + 1 < n && !(source[i] == '*' && source[i + 1] == '/')) i++
                     i = if (i + 1 < n) i + 2 else n
                 }
                 // 行注释
-                c == '/' && i + 1 < n && source[i + 1] == '/' -> {
+                '/' if i + 1 < n && source[i + 1] == '/' -> {
                     i += 2
                     while (i < n && source[i] != '\n') i++
                 }
                 // Kotlin 原始字符串 """..."""
-                c == '"' && i + 2 < n && source[i + 1] == '"' && source[i + 2] == '"' -> {
+                '"' if i + 2 < n && source[i + 1] == '"' && source[i + 2] == '"' -> {
                     append("\"\"")
                     i += 3
                     while (i < n) {
@@ -226,7 +239,7 @@ internal object ArchitectureSupport {
                     }
                 }
                 // 普通字符串字面量（保留转义语义）
-                c == '"' -> {
+                '"' -> {
                     append("\"\"")
                     i++
                     while (i < n) {
@@ -236,13 +249,14 @@ internal object ArchitectureSupport {
                                 i++
                                 break
                             }
+
                             source[i] == '\n' -> break
                             else -> i++
                         }
                     }
                 }
                 // 字符字面量整体跳过，避免内部的引号被误判为字符串起点
-                c == '\'' -> {
+                '\'' -> {
                     append(c)
                     i++
                     while (i < n) {
@@ -257,6 +271,7 @@ internal object ArchitectureSupport {
                         }
                     }
                 }
+
                 else -> {
                     append(c)
                     i++

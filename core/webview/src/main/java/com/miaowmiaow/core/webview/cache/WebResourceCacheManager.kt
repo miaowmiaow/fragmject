@@ -5,369 +5,268 @@ import android.util.Log
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import com.miaowmiaow.core.android.platform.app.AppCoroutineScope
-import com.miaowmiaow.core.android.platform.cache.CacheDirs
-import com.miaowmiaow.core.android.platform.cache.CacheUtils
-import com.miaowmiaow.core.android.platform.file.FileUtils
 import com.miaowmiaow.core.android.platform.log.LogSanitizer
+import com.miaowmiaow.core.domain.repository.CacheFillDownload
 import com.miaowmiaow.core.domain.repository.DownloadRepository
 import com.miaowmiaow.core.domain.session.CookieStore
 import com.miaowmiaow.core.domain.system.WebCacheCleaner
-import com.miaowmiaow.core.webview.settings.WebCacheSettings
-import dagger.hilt.android.qualifiers.ApplicationContext
+import com.miaowmiaow.core.webview.settings.SharedPreferencesWebCacheSettings
+import com.miaowmiaow.core.webview.settings.WebCacheSnapshot
+import java.io.File
+import java.io.IOException
+import java.net.InetAddress
+import java.net.URI
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.coroutines.CoroutineContext
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import java.net.InetAddress
-import java.net.URI
-import java.util.concurrent.ConcurrentHashMap
-import javax.inject.Inject
-import javax.inject.Singleton
-import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * WebView 资源缓存实现：本地静态资源磁盘缓存 + HTML 主文档缓存 + 加载优化。
- *
- * 缓存策略由 [WebCachePolicy] 的纯函数决定，本类只负责 IO 与生命周期：
- * - 不设主机级例外：任何主机的内容都可缓存，身份隔离改由「HTML 键含 Cookie + 资源条目分级 + 同源闸」承担；
- * - 静态资源按 mtime + 文件数/总字节双上限淘汰，冷启动零开销；
- * - HTML 主文档采用 stale-while-revalidate：命中返回缓存并后台刷新，保证首屏提速的同时内容不永久陈旧。
- * - 用户总开关 [WebCacheSettings.webCacheEnabled] 关闭时全部旁路（不判定、不命中、不填充）并清空已有缓存。
- *
- * 与 WebView 原生 HTTP 缓存的边界（重要）：
- * `shouldInterceptRequest` 在原生缓存之前接管请求，因此**源站的缓存指令必须由我们自己执行**。
- * 落盘前的判定（`Cache-Control` / `Vary` / `Content-Type`）与命中后的响应头回填都不可省略，
- * 否则就是在用一套私有策略覆盖 Chromium 的隐私规则。
- */
+/** 应用自管的静态资源与 HTML 缓存。返回响应前在共享闸门内打开文件；已交付的流不可撤回。 */
 @Singleton
-internal class WebResourceCacheManager @Inject constructor(
-    @ApplicationContext private val appContext: Context,
+internal class WebResourceCacheManager internal constructor(
     private val downloader: DownloadRepository,
     private val cookieStore: CookieStore,
     private val fetcher: WebResourceFetcher,
-    private val settings: WebCacheSettings,
-    private val appScope: AppCoroutineScope,
+    private val settings: SharedPreferencesWebCacheSettings,
+    private val files: WebCacheFiles,
+    private val appScope: CoroutineScope,
+    private val ioContext: CoroutineContext,
 ) : WebResourceCache, WebCacheCleaner {
 
-    companion object {
-        private const val TAG = "WebResourceCache"
-    }
+    @Inject
+    constructor(
+        @CacheFillDownload downloader: DownloadRepository,
+        cookieStore: CookieStore,
+        fetcher: WebResourceFetcher,
+        settings: SharedPreferencesWebCacheSettings,
+        files: WebCacheFiles,
+        appScope: AppCoroutineScope,
+    ) : this(downloader, cookieStore, fetcher, settings, files, appScope, Dispatchers.IO)
 
-    /** 正在下载中的缓存任务，按缓存 key 去重，避免并发重复下载同一资源。 */
-    private val inFlightDownloads: ConcurrentHashMap<String, Job> = ConcurrentHashMap()
-
-    /** 后台填充的全局并发闸门：资源与 HTML 共用，避免一次性打满网络。 */
+    private val inFlightDownloads = ConcurrentHashMap<String, Job>()
     private val downloadSemaphore = Semaphore(MAX_CONCURRENT_DOWNLOADS)
 
-    /**
-     * 静态资源缓存目录（解析一次）。
-     *
-     * 每次拦截都调 CacheUtils.getDirPath 会执行 mkdirs 并产生多轮磁盘 stat，
-     * 叠加在 shouldInterceptRequest 线程上拖慢首屏，故在此缓存。
-     */
-    private val webCachePath: String by lazy { CacheUtils.getDirPath(appContext, CacheDirs.WEB) }
+    override fun borrowSession(): Long? = settings.borrowSession()
 
-    /**
-     * HTML 主文档缓存目录，固定落在 internal `cacheDir`。
-     *
-     * 与静态资源不同：主文档内容可能含个人信息（第三方站点同样可能带账号态），
-     * 而 `externalCacheDir` 在部分设备上对 shell / 备份工具可读，保护强度低于 internal storage。
-     */
-    private val htmlCachePath: String by lazy {
-        CacheUtils.getInternalDirPath(appContext, CacheDirs.WEB_HTML)
-    }
+    override suspend fun awaitSession(): Long = settings.awaitSession()
 
-    init {
-        // 用户关闭「登录态缓存」后，已落盘的带凭据条目要立即清掉：
-        // 否则开关看似生效、磁盘上却仍留着上一账号的图片。
-        //
-        // 不能 drop(1)：上次退出前已关闭开关时，StateFlow 初值就是 false，
-        // 丢掉首值会让磁盘上的旧 .cred 条目永远不被清理。
-        appScope.launch(Dispatchers.IO) {
-            settings.credentialedCachingEnabled
-                .filter { enabled -> !enabled }
-                .collect {
-                    fetcher.purgeCredentialed(webCachePath)
-                    // 开关关闭时不再相信旧的主机判定；重新打开后重新探测
-                    fetcher.reset()
-                }
-        }
-        // 总开关关闭：取消在途填充并清空全部缓存；启动时已是关闭状态也要清掉上次遗留的缓存。
-        appScope.launch(Dispatchers.IO) {
-            settings.webCacheEnabled
-                .filter { enabled -> !enabled }
-                .collect { clearAll() }
-        }
-    }
-
-    override fun isCacheableHtml(request: WebResourceRequest): Boolean {
-        // 总开关关闭：不接管请求，交给 WebView 原生网络路径（同时不再写本地缓存）
-        return settings.webCacheEnabled.value && WebCachePolicy.isCacheableHtml(
+    override fun isCacheableHtml(request: WebResourceRequest): Boolean =
+        settings.snapshot().web && WebCachePolicy.isCacheableHtml(
             method = request.method,
             isForMainFrame = request.isForMainFrame,
             url = request.url.toString(),
             accept = request.headerValue("Accept"),
         )
-    }
 
-    override fun cacheHtmlRequest(
-        context: Context,
-        request: WebResourceRequest,
-    ): WebResourceResponse? {
-        if (!settings.webCacheEnabled.value) return null
+    override fun cacheHtmlRequest(request: WebResourceRequest, session: Long?): WebResourceResponse? {
         val url = request.url.toString()
-        return try {
-            val cachePath = htmlCachePath
-            val fileName = WebCachePolicy.htmlCacheKey(url, cookieStore.getCookie(url))
-            val file = File(cachePath, fileName)
-            if (!file.isFile || file.length() <= 0L) {
-                // 无缓存或是残留的空文件：回源，同时后台填充
-                if (file.exists()) file.delete()
-                debugLog("html MISS(empty) key=${fileName.take(8)}")
-                scheduleHtmlDownload(cachePath, fileName, url, request)
-                return null
-            }
-            val age = System.currentTimeMillis() - file.lastModified()
-            if (age >= HTML_HARD_EXPIRE_MS) {
-                // 硬过期：强制回源，避免后台刷新持续失败导致永久陈旧
-                file.delete()
-                WebHtmlCacheMeta.delete(cachePath, fileName)
-                debugLog("html MISS(expired) key=${fileName.take(8)}")
-                scheduleHtmlDownload(cachePath, fileName, url, request)
-                return null
-            }
-            val needRefresh = age >= HTML_MIN_REFRESH_INTERVAL_MS
-            debugLog("html HIT key=${fileName.take(8)} refresh=$needRefresh")
-            // 距上次成功刷新过近时不再后台刷新，否则短时重复访问会各自触发一次完整下载
-            if (needRefresh) {
-                scheduleHtmlDownload(cachePath, fileName, url, request)
-            }
-            buildHtmlResponse(cachePath, fileName, file)
+        val cookie = try {
+            // CookieManager 可能跨线程等待；只在闸门外读取，打开文件前重新验证借用与设置。
+            cookieStore.getCookie(url)?.takeIf { it.isNotBlank() }
         } catch (e: Exception) {
-            Log.e(TAG, "cacheHtmlRequest failed: ${LogSanitizer.url(request.url.toString())}", e)
-            null
+            Log.w(TAG, "Could not obtain HTML cache key: ${LogSanitizer.url(url)}", e)
+            return null
+        }
+        return intercept(url, session) { snapshot ->
+            val dir = files.html(snapshot.generations)
+            val name = WebCachePolicy.htmlCacheKey(url, cookie)
+            val file = File(dir, name)
+            val age = System.currentTimeMillis() - file.lastModified()
+            if (!file.isFile || file.length() <= 0L || age >= HTML_HARD_EXPIRE_MS ||
+                !WebHtmlCacheMeta.file(dir.path, name).isFile
+            ) {
+                file.delete()
+                WebHtmlCacheMeta.delete(dir.path, name)
+                scheduleHtmlDownload(HtmlFill(snapshot, dir, name, url, htmlFillHeaders(request, cookie)))
+                null
+            } else {
+                if (age >= HTML_MIN_REFRESH_INTERVAL_MS) {
+                    scheduleHtmlDownload(HtmlFill(snapshot, dir, name, url, htmlFillHeaders(request, cookie)))
+                }
+                buildHtmlResponse(dir.path, name, file)
+            }
         }
     }
 
-    override fun isCacheableResource(request: WebResourceRequest): Boolean {
-        return settings.webCacheEnabled.value && WebCachePolicy.isCacheableResource(
+    override fun isCacheableResource(request: WebResourceRequest): Boolean =
+        settings.snapshot().web && WebCachePolicy.isCacheableResource(
             method = request.method,
             extension = request.getExtensionFromUrl(),
             accept = request.headerValue("Accept"),
         )
-    }
 
     override fun cacheResourceRequest(
-        context: Context,
         request: WebResourceRequest,
         referer: String?,
+        session: Long?,
     ): WebResourceResponse? {
-        if (!settings.webCacheEnabled.value) return null
-        return try {
-            val url = request.url.toString()
-            val cachePath = webCachePath
-            val file = firstCachedEntry(cachePath, url, referer, request)
+        val url = request.url.toString()
+        return intercept(url, session) { snapshot ->
+            val anonymousDir = files.anonymous(snapshot.generations)
+            val credentialedDir = if (snapshot.credentialed) files.credentialed(snapshot.generations) else null
+            val file = firstCachedEntry(anonymousDir, credentialedDir, url, referer, request)
             if (file == null) {
-                // 未命中：return null 让 WebView 走自带 HTTP 缓存，同时后台异步填充
-                scheduleResourceDownload(cachePath, url, referer, request)
-                return null
+                val fill = WebResourceFill(snapshot, url, referer, request.requestHeaders, request.url.host.orEmpty())
+                val key = "resource:${snapshot.generations.anonymous}:${credentialedDir?.name}:$url"
+                launchDeduped(key) { downloadSemaphore.withPermit { fetcher.fetch(fill) } }
+                null
+            } else {
+                val now = System.currentTimeMillis()
+                if (now - file.lastModified() > MTIME_TOUCH_INTERVAL_MS) file.setLastModified(now)
+                buildResourceResponse(request, file)
             }
-            // 命中：仅在距上次 touch 超过 [MTIME_TOUCH_INTERVAL_MS] 时才回写 mtime。
-            // 原实现每次命中都写一次 utimes，100 资源的页面就是 100 次同步写系统调用。
-            val now = System.currentTimeMillis()
-            if (now - file.lastModified() > MTIME_TOUCH_INTERVAL_MS) {
-                file.setLastModified(now)
-            }
-            buildResourceResponse(request, file)
-        } catch (e: Exception) {
-            Log.e(TAG, "cacheResourceRequest failed: ${LogSanitizer.url(request.url.toString())}", e)
-            null
         }
     }
 
+    private inline fun intercept(
+        url: String,
+        session: Long?,
+        action: (WebCacheSnapshot) -> WebResourceResponse?,
+    ): WebResourceResponse? = try {
+        synchronized(settings.gate) {
+            val snapshot = settings.snapshot()
+            if (session == null || session != settings.borrowSession() || !snapshot.web) null else action(snapshot)
+        }
+    } catch (e: Exception) {
+        Log.e(TAG, "Cache intercept failed: ${LogSanitizer.url(url)}", e)
+        null
+    }
+
     override fun prefetchDns(url: String) {
-        try {
-            val host = URI(url).host ?: return
-            appScope.launch(Dispatchers.IO) {
-                try {
-                    InetAddress.getByName(host)
-                } catch (_: Exception) {
-                }
-            }
-        } catch (_: Exception) {
+        val host = runCatching { URI(url).host }.getOrNull() ?: return
+        appScope.launch {
+            runCatching { InetAddress.getByName(host) }
         }
     }
 
     override fun evictByMtimeIfNeeded(context: Context) {
-        appScope.launch(Dispatchers.IO) {
-            try {
-                // 旧版本把 HTML 缓存放在 externalCacheDir；改到 internal 后遗留目录不再被读取，
-                // 主动删除，避免升级后用户设备上一直留着一份明文网页缓存
-                appContext.externalCacheDir?.let { FileUtils.delete(File(it, CacheDirs.WEB_HTML)) }
-                WebCacheEviction.byMtime(webCachePath, WEB_CACHE_MAX_FILES, WEB_CACHE_MAX_BYTES)
-                WebCacheEviction.byMtime(htmlCachePath, HTML_CACHE_MAX_FILES, HTML_CACHE_MAX_BYTES)
-            } catch (_: Exception) {
-            }
+        appScope.launch {
+            val snapshot = settings.snapshot()
+            if (!snapshot.web) return@launch
+            WebCacheEviction.byMtime(
+                listOf(files.anonymous(snapshot.generations), files.credentialed(snapshot.generations)),
+                WEB_CACHE_MAX_FILES,
+                WEB_CACHE_MAX_BYTES,
+                settings.gate,
+            )
+            evictHtml(snapshot)
         }
     }
 
-    /** 设置页「清除缓存」入口：取消在途下载并删除静态资源 + HTML 缓存。 */
     override suspend fun clearWebCaches() = clearAll()
 
-    /**
-     * 清除全部本地缓存（含在途下载），用于登出 / 换号等会话变更。
-     *
-     * 先取消在途任务再删目录：否则已发出的下载会在删除后把响应重新写回磁盘，
-     * 清缓存变成「清了个寂寞」。目录随后续写入按需重建，这里立即重建以保持
-     * [webCachePath] / [htmlCachePath] 这类 `by lazy` 路径一直可用。
-     */
-    override suspend fun clearAll(): Unit = withContext(Dispatchers.IO) {
-        inFlightDownloads.values.forEach { it.cancel() }
-        inFlightDownloads.clear()
-        // 主机结论属于上一个会话：换号后必须重新探测，否则会把「需要登录」错记成匿名
-        fetcher.reset()
-        FileUtils.delete(File(webCachePath))
-        FileUtils.delete(File(htmlCachePath))
-        CacheUtils.getDirFile(appContext, CacheDirs.WEB)
-        CacheUtils.getInternalDirFile(appContext, CacheDirs.WEB_HTML)
-    }
-
-    /**
-     * 后台填充一个静态资源。
-     *
-     * 具体策略（匿名优先 / 失败带凭据重试 / 按主机记忆结论）由 [WebResourceFetcher] 承担；
-     * 本类只负责按 URL 去重、不阻塞 `shouldInterceptRequest` 线程，以及与 HTML 缓存共用生命周期。
-     */
-    private fun scheduleResourceDownload(
-        cachePath: String,
-        url: String,
-        referer: String?,
-        request: WebResourceRequest,
-    ) {
-        val headers = request.requestHeaders
-        val host = request.url.host.orEmpty()
-        val key = cacheKey(cachePath, WebCachePolicy.resourceEntryName(url, credentialed = false))
-        launchDeduped(key) {
+    override suspend fun clearAll() {
+        val oldJobs = synchronized(settings.gate) {
+            settings.retireAll()
+            inFlightDownloads.values.toList()
+        }
+        // 正确性由代次保证，不等待无法及时取消的网络任务。
+        oldJobs.forEach { it.cancel() }
+        withContext(ioContext) {
+            val saveFailure = if (!settings.persist()) IOException("Could not save retired WebView cache generations") else null
             try {
-                downloadSemaphore.withPermit {
-                    fetcher.fetch(cachePath, url, referer, headers, host)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "resource fill failed: ${LogSanitizer.url(url)}", e)
+                settings.sweep()
+            } catch (e: IOException) {
+                if (saveFailure == null) throw e
+                saveFailure.addSuppressed(e)
             }
+            saveFailure?.let { throw it }
         }
     }
 
-    /** 按 key 去重启动后台下载：同一 key 只保留首个任务，其余取消。 */
+    override suspend fun <T> endSession(cleanup: suspend () -> T): T {
+        settings.beginSessionCleanup()
+        return try {
+            cleanup()
+        } finally {
+            settings.finishSessionCleanup()
+        }
+    }
+
     private fun launchDeduped(key: String, block: suspend () -> Unit) {
-        val job = appScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
-            try {
-                block()
-            } finally {
-                // 仅当表项仍是本协程时才移除，防止被取消的协程误删正在运行的表项
-                coroutineContext[Job]?.let { inFlightDownloads.remove(key, it) }
-            }
-        }
-        // putIfAbsent 保证并发安全：仅当成功插入（无并发下载）时才启动，避免重复下载
-        val existing = inFlightDownloads.putIfAbsent(key, job)
-        if (existing != null) {
+        val job = appScope.launch(start = CoroutineStart.LAZY) { block() }
+        if (inFlightDownloads.putIfAbsent(key, job) != null) {
             job.cancel()
-        } else {
-            job.start()
+            return
         }
+        // invokeOnCompletion 也处理任务尚未开始就被取消的情况。
+        job.invokeOnCompletion { inFlightDownloads.remove(key, job) }
+        job.start()
     }
 
-    /**
-     * 后台异步下载 HTML 主文档（stale-while-revalidate 的下载侧）。
-     *
-     * - 复用 [inFlightDownloads] 按 key 去重，命中刷新与未命中下载共用；
-     * - 先写临时文件、判定通过后原子 rename，避免下载失败损坏旧缓存，也避免源站
-     *   标记为不可缓存的响应（`no-store` / `private` / 无法复现的 `Vary`）落盘；
-     * - 成功后 touch mtime 作为「最近一次成功刷新时间」，供硬过期判断；
-     * - `Content-Type` 写入 `.meta` 旁注，命中时回填 mime + charset。
-     */
-    private fun scheduleHtmlDownload(
-        cachePath: String,
-        fileName: String,
-        url: String,
-        request: WebResourceRequest,
-    ) {
-        val headers = htmlFillHeaders(
-            request = request,
-            cookie = cookieStore.getCookie(url)?.takeIf { it.isNotBlank() },
-        )
-        val tmpFileName = fileName + HTML_TMP_SUFFIX
-        val tmpFile = File(cachePath, tmpFileName)
-        launchDeduped(cacheKey(cachePath, fileName)) {
+    private fun scheduleHtmlDownload(fill: HtmlFill) {
+        launchDeduped(File(fill.dir, fill.name).path) {
+            val temp = File(fill.dir, "${fill.name}.${UUID.randomUUID()}$HTML_TMP_SUFFIX")
             try {
                 val resource = withTimeoutOrNull(WEB_CACHE_FILL_TIMEOUT_MS.milliseconds) {
                     downloadSemaphore.withPermit {
-                        downloader.downloadResource(url, cachePath, tmpFileName, headers)
+                        if (!fill.canCommit(settings.snapshot())) return@withPermit null
+                        downloader.downloadResource(fill.url, fill.dir.path, temp.name, fill.headers)
                     }
+                }.takeIfDownloaded(temp) ?: return@launchDeduped
+                currentCoroutineContext().ensureActive()
+                val type = resource.responseHeaders.headerValue("Content-Type")
+                if (!WebHtmlCacheMeta.write(fill.dir.path, temp.name, type)) return@launchDeduped
+                val stored = synchronized(settings.gate) {
+                    val current = settings.snapshot()
+                    if (!fill.canCommit(current) || !isStorableHtml(resource.responseHeaders, current.privatePage)) {
+                        return@synchronized false
+                    }
+                    val target = File(fill.dir, fill.name)
+                    val meta = WebHtmlCacheMeta.file(fill.dir.path, fill.name)
+                    // 先撤掉旧旁注：即使进程在两次 rename 间退出，也不会用旧 charset 读取新正文。
+                    if (meta.exists() && !meta.delete()) return@synchronized false
+                    if (!temp.renameTo(target)) return@synchronized false
+                    if (!WebHtmlCacheMeta.file(fill.dir.path, temp.name).renameTo(meta)) {
+                        target.delete()
+                        WebHtmlCacheMeta.delete(fill.dir.path, fill.name)
+                        return@synchronized false
+                    }
+                    target.setLastModified(System.currentTimeMillis())
+                    true
                 }
-                // 下载期间用户关闭了总开关：不再落盘，丢弃临时文件
-                if (!settings.webCacheEnabled.value) {
-                    tmpFile.delete()
-                    return@launchDeduped
-                }
-                val downloaded = resource.takeIfDownloaded(tmpFile)
-                if (downloaded == null) {
-                    debugLog("html fill MISS key=${fileName.take(8)} result=${resource?.result?.success}")
-                    tmpFile.delete()
-                    return@launchDeduped
-                }
-                // 用户显式开启后，才允许缓存 private HTML；no-store 仍始终拒绝
-                if (!isStorableHtml(
-                        headers = downloaded.responseHeaders,
-                        allowPrivate = settings.privatePageCachingEnabled.value,
-                    )
-                ) {
-                    debugLog(
-                        "html fill REJECT key=${fileName.take(8)} cc=" +
-                            "${downloaded.responseHeaders.headerValue("Cache-Control")} " +
-                            "vary=${downloaded.responseHeaders.headerValue("Vary")} " +
-                            "ct=${downloaded.responseHeaders.headerValue("Content-Type")}",
-                    )
-                    tmpFile.delete()
-                    return@launchDeduped
-                }
-                val target = File(cachePath, fileName)
-                if (target.exists()) target.delete()
-                if (!tmpFile.renameTo(target)) {
-                    debugLog("html fill RENAME FAIL key=${fileName.take(8)}")
-                    tmpFile.delete()
-                    return@launchDeduped
-                }
-                debugLog("html fill STORED key=${fileName.take(8)}")
-                target.setLastModified(System.currentTimeMillis())
-                WebHtmlCacheMeta.write(cachePath, fileName, downloaded.responseHeaders.headerValue("Content-Type"))
-                // HTML 缓存无独立淘汰时机，下载成功后同步检查并淘汰超出上限的文件
-                WebCacheEviction.byMtime(cachePath, HTML_CACHE_MAX_FILES, HTML_CACHE_MAX_BYTES)
+                if (stored) evictHtml(fill.snapshot)
             } catch (e: CancellationException) {
-                // 取消原样抛出，与同文件其他协程边界保持一致的取消语义
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Html download failed: ${LogSanitizer.url(url)}", e)
-                tmpFile.delete()
+                Log.e(TAG, "HTML fill failed: ${LogSanitizer.url(fill.url)}", e)
+            } finally {
+                temp.delete()
+                WebHtmlCacheMeta.delete(fill.dir.path, temp.name)
             }
         }
     }
 
-    /** 诊断日志：release 的 proguard 规则会裁掉 Log.d，不进入线上包。 */
-    private fun debugLog(message: String) {
-        Log.d(TAG, message)
+    private fun evictHtml(snapshot: WebCacheSnapshot) = WebCacheEviction.byMtime(
+        listOf(files.html(snapshot.generations)), HTML_CACHE_MAX_FILES, HTML_CACHE_MAX_BYTES, settings.gate,
+    )
+
+    private data class HtmlFill(
+        val snapshot: WebCacheSnapshot,
+        val dir: File,
+        val name: String,
+        val url: String,
+        val headers: Map<String, String>,
+    ) {
+        fun canCommit(current: WebCacheSnapshot) = current.web && current.session == snapshot.session &&
+            current.generations.html == snapshot.generations.html
     }
 
-    private fun cacheKey(cachePath: String, fileName: String): String =
-        cachePath + File.separator + fileName
-
+    private companion object {
+        const val TAG = "WebResourceCache"
+    }
 }

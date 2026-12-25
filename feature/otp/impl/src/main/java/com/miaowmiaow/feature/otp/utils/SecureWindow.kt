@@ -8,6 +8,7 @@ import android.view.Window
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
@@ -27,32 +28,50 @@ import java.util.WeakHashMap
  */
 @Composable
 internal fun SecureWindowEffect() {
+    val acquire = rememberSecureWindowLease()
+    DisposableEffect(acquire) {
+        val lease = acquire()
+        onDispose { lease?.close() }
+    }
+}
+
+/** 渲染器独立持有保护，保证 native 帧隐藏并销毁之后才归还其引用。 */
+@Composable
+internal fun rememberSecureWindowLease(): () -> AutoCloseable? {
     val view = LocalView.current
     val context = LocalContext.current
-    DisposableEffect(view, context) {
-        val window = findDialogWindow(view) ?: context.findActivity()?.window
-        if (window != null) acquireSecure(window)
-        onDispose {
-            if (window != null) releaseSecure(window)
+    return remember(view, context) {
+        {
+            val window = findDialogWindow(view) ?: context.findActivity()?.window
+            window?.let {
+                acquireSecure(it)
+                AutoCloseable { releaseSecure(it) }
+            }
         }
     }
 }
 
-private val secureRefCounts = WeakHashMap<Window, Int>()
+private class SecureWindowLease(val addedFlag: Boolean, var count: Int = 1)
+
+private val secureLeases = WeakHashMap<Window, SecureWindowLease>()
 
 private fun acquireSecure(window: Window) {
-    val count = secureRefCounts[window] ?: 0
-    secureRefCounts[window] = count + 1
-    if (count == 0) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    val existing = secureLeases[window]
+    if (existing != null) {
+        existing.count++
+        return
+    }
+    val flag = WindowManager.LayoutParams.FLAG_SECURE
+    val needsFlag = window.attributes.flags and flag == 0
+    if (needsFlag) window.addFlags(flag)
+    secureLeases[window] = SecureWindowLease(addedFlag = needsFlag)
 }
 
 private fun releaseSecure(window: Window) {
-    val count = secureRefCounts[window] ?: return
-    if (count > 1) {
-        secureRefCounts[window] = count - 1
-    } else {
-        secureRefCounts.remove(window)
-        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    val lease = secureLeases[window] ?: return
+    if (--lease.count == 0) {
+        secureLeases.remove(window)
+        if (lease.addedFlag) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 }
 

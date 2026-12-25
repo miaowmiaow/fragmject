@@ -107,6 +107,34 @@ class AuthenticatorAddViewModelTest {
     }
 
     @Test
+    fun `overflowing HOTP counter blocks save until corrected`() = runTest {
+        val repo = FakeOtpAccountRepository()
+        val viewModel = AuthenticatorAddViewModel(repo)
+        val raw = OtpAuthUri.generate(
+            OtpAuthUri(type = OtpType.HOTP, secret = "JBSWY3DPEHPK3PXP", accountName = "test", counter = 7),
+        )
+        assertEquals(ScanOutcome.Filled, viewModel.applyScan(raw))
+        assertEquals("7", viewModel.uiState.value.counterText)
+
+        viewModel.updateCounter("9223372036854775808")
+        viewModel.save()
+        assertEquals(UiText.Res(R.string.authenticator_counter_invalid), viewModel.uiState.value.counterError)
+        assertTrue(repo.added.isEmpty())
+
+        viewModel.updateCounter("4a2")
+        assertEquals("42", viewModel.uiState.value.counterText)
+        assertNull(viewModel.uiState.value.counterError)
+        viewModel.updateDigits(8)
+        viewModel.save()
+
+        val saved = repo.added.single()
+        assertEquals(OtpType.HOTP, saved.type)
+        assertEquals(42L, saved.counter)
+        assertEquals(8, saved.digits)
+        assertEquals(AuthenticatorAddUiEffect.Saved, viewModel.effects.first())
+    }
+
+    @Test
     fun `duplicate save is ignored while the first write is in flight`() = runTest {
         val gate = CompletableDeferred<Unit>()
         val repo = FakeOtpAccountRepository(addGate = gate)

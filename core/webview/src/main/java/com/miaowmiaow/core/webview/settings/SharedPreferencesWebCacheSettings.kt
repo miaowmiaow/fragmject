@@ -1,5 +1,6 @@
 package com.miaowmiaow.core.webview.settings
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
@@ -134,6 +135,7 @@ internal class SharedPreferencesWebCacheSettings internal constructor(
         _privatePageCachingEnabled.value = desired.privatePage
     }
 
+    @SuppressLint("UseKtx", "ApplySharedPref") // 后台持久化必须读取 commit 的结果，失败时保留重试状态。
     suspend fun persist(): Boolean = saveMutex.withLock {
         val state = synchronized(gate) {
             if (_saveState.value == WebCacheSaveState.SAVED) return@withLock true
@@ -150,8 +152,9 @@ internal class SharedPreferencesWebCacheSettings internal constructor(
                 // commit 失败仍会更新 prefs 内存副本；同值重试必须产生真正的磁盘写入。
                 .putString(KEY_WRITE_ID, UUID.randomUUID().toString())
                 .commit()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             Log.w(TAG, "Could not save WebView cache settings", e)
             false
         }

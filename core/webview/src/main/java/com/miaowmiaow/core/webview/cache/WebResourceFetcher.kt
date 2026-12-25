@@ -73,9 +73,8 @@ internal class WebResourceFetcher @Inject constructor(
             val downloaded = resource.takeIfDownloaded(temp)
             synchronized(settings.gate) {
                 val current = settings.snapshot()
-                if (!fill.canCommit(current, credentialed) || downloaded == null ||
-                    !isStorable(downloaded.responseHeaders) || !temp.renameTo(File(dir, entry))
-                ) return false
+                if (!fill.canCommit(current, credentialed) || downloaded == null) return false
+                if (!isStorable(downloaded.responseHeaders) || !temp.renameTo(File(dir, entry))) return false
 
                 if (fill.canCommit(current, credentialed = true) &&
                     decisionGeneration == fill.snapshot.generations.credentialed

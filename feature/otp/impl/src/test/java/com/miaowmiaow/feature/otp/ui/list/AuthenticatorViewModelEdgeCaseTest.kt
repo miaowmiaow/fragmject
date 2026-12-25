@@ -177,6 +177,35 @@ class AuthenticatorViewModelEdgeCaseTest {
         effectJob.cancel()
     }
 
+    @Test
+    fun `HOTP write failure leaves the counter unchanged and permits retry`() = runTest {
+        val repo = MutableOtpRepository(mutableListOf(TOTP, HOTP, INVALID.copy(type = OtpType.HOTP)))
+        val viewModel = createViewModel(repo)
+        val effects = mutableListOf<AuthenticatorEffect>()
+        backgroundScope.launch { viewModel.uiState.collect { } }
+        backgroundScope.launch { viewModel.effects.collect { effects += it } }
+        testScheduler.runCurrent()
+
+        viewModel.onNextHotpCode(999)
+        viewModel.onNextHotpCode(TOTP.id)
+        viewModel.onNextHotpCode(INVALID.id)
+        assertTrue(repo.hotpWrites.isEmpty())
+
+        repo.hotpError = IllegalStateException("test write failure")
+        viewModel.onNextHotpCode(HOTP.id)
+        testScheduler.runCurrent()
+        assertEquals(listOf(AuthenticatorEffect.HotpAdvanceFailed), effects)
+        assertEquals(HOTP.counter, viewModel.uiState.value.items.single { it.account.id == HOTP.id }.account.counter)
+
+        repo.hotpError = null
+        viewModel.onNextHotpCode(HOTP.id)
+        testScheduler.runCurrent()
+        val retriedWrite = HOTP.id to HOTP.counter
+        assertEquals(listOf(retriedWrite, retriedWrite), repo.hotpWrites)
+        assertEquals(HOTP.counter + 1, viewModel.uiState.value.items.single { it.account.id == HOTP.id }.account.counter)
+        assertEquals(listOf(AuthenticatorEffect.HotpAdvanceFailed), effects)
+    }
+
     private fun createViewModel(
         repository: OtpAccountRepository = MutableOtpRepository(mutableListOf(TOTP)),
     ): AuthenticatorViewModel = AuthenticatorViewModel(
@@ -209,8 +238,10 @@ private class MutableOtpRepository(
     val updated = mutableListOf<OtpAccount>()
     val deleted = mutableListOf<Long>()
     val swaps = mutableListOf<Swap>()
+    val hotpWrites = mutableListOf<Pair<Long, Long>>()
     var deleteError: Exception? = null
     var reorderError: Exception? = null
+    var hotpError: Exception? = null
 
     override fun observeAll(): Flow<List<OtpAccount>> = flow {
         if (failing) throw IllegalStateException("db read failed")
@@ -239,6 +270,8 @@ private class MutableOtpRepository(
     }
 
     override suspend fun advanceHotpCounter(id: Long, expected: Long): Boolean {
+        hotpWrites += id to expected
+        hotpError?.let { throw it }
         val current = accounts.value
         val target = current.firstOrNull { it.id == id } ?: return false
         if (target.counter != expected) return false

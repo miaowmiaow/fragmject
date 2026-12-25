@@ -86,9 +86,8 @@ internal class WebResourceCacheManager internal constructor(
             val name = WebCachePolicy.htmlCacheKey(url, cookie)
             val file = File(dir, name)
             val age = System.currentTimeMillis() - file.lastModified()
-            if (!file.isFile || file.length() <= 0L || age >= HTML_HARD_EXPIRE_MS ||
-                !WebHtmlCacheMeta.file(dir.path, name).isFile
-            ) {
+            val hasBody = file.isFile && file.length() > 0L
+            if (!hasBody || age >= HTML_HARD_EXPIRE_MS || !WebHtmlCacheMeta.file(dir.path, name).isFile) {
                 file.delete()
                 WebHtmlCacheMeta.delete(dir.path, name)
                 scheduleHtmlDownload(HtmlFill(snapshot, dir, name, url, htmlFillHeaders(request, cookie)))

@@ -71,23 +71,26 @@ internal class WebCacheFiles internal constructor(
         }
         for (root in roots) {
             try {
-                val entries = root.listFiles() ?: if (root.exists()) {
-                    throw IOException("Could not list ${root.name}")
-                } else continue
-                for (entry in entries) {
-                    if (!isCurrent(entry)) {
-                        try {
-                            deleteTree(entry)
-                        } catch (e: Exception) {
-                            record(e)
-                        }
-                    }
-                }
+                sweepRoot(root, isCurrent, ::record)
             } catch (e: Exception) {
                 record(e)
             }
         }
         failure?.let { throw it }
+    }
+
+    private fun sweepRoot(root: File, isCurrent: (File) -> Boolean, record: (Exception) -> Unit) {
+        val entries = root.listFiles() ?: if (root.exists()) {
+            throw IOException("Could not list ${root.name}")
+        } else return
+        for (entry in entries) {
+            if (isCurrent(entry)) continue
+            try {
+                deleteTree(entry)
+            } catch (e: Exception) {
+                record(e)
+            }
+        }
     }
 }
 

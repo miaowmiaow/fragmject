@@ -1,5 +1,6 @@
 package com.miaowmiaow.app.devtools
 
+import android.annotation.SuppressLint
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
@@ -34,6 +35,7 @@ class ShellProbeProvider : ContentProvider() {
         return true
     }
 
+    @SuppressLint("PrivateApi", "DiscouragedPrivateApi") // 仅 debug 探针需要验证非 SDK 接口兼容性。
     private fun probe(apkPath: String) {
         Log.i(TAG, "device=${Build.MANUFACTURER}/${Build.MODEL} sdk=${Build.VERSION.SDK_INT} " +
             "abi=${Build.SUPPORTED_ABIS.firstOrNull()}")

@@ -56,10 +56,10 @@ import kotlinx.coroutines.flow.StateFlow
 fun AccountCard(
     item: OtpCodeItem,
     nowMillis: StateFlow<Long>,
+    modifier: Modifier = Modifier,
     onCopy: () -> Unit,
     onLongClick: () -> Unit,
     onNext: () -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
